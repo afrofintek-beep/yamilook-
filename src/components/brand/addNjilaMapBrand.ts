@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import wordmark from '@/assets/brand/njila-wordmark.svg';
+import wordmark from '@/assets/brand/njila-wordmark.png';
 
 /** Add before zoom so Leaflet stacks the controls without overlap on narrow screens. */
 export function addNjilaMapBrand(map: L.Map) {
@@ -16,8 +16,8 @@ export function addNjilaMapBrand(map: L.Map) {
   const logo = document.createElement('img');
   logo.src = wordmark;
   logo.alt = 'NJILA';
-  logo.width = 78;
-  logo.height = 24;
+  logo.width = 184;
+  logo.height = 57;
   logo.draggable = false;
   const owner = document.createElement('span');
   owner.textContent = 'AFROFINTEK GmbH';
