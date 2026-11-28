@@ -43,21 +43,22 @@ test('mobile owner card shares a protected PNG QR, updates data and keeps contac
  await page.goto('/afroloc/cartao');
  const share=page.getByRole('button',{name:'Partilhar cartão'});
  const ownerCard=page.locator('section[aria-label="Cartão AFROLOC"]');
+ const cardGraphic=ownerCard.locator('svg[role=img][aria-label]');
  await expect(ownerCard).toBeVisible();
- await expect(ownerCard.locator('svg[role=img] a')).toHaveAttribute('href',protectedUrl(firstHandle));
+ await expect(cardGraphic.locator('a')).toHaveAttribute('href',protectedUrl(firstHandle));
  await expect.poll(()=>requests.includes('locaccess_action')).toBe(true);
  try{await expect(share).toBeEnabled({timeout:30000});}catch(error){
   // Only synthetic fixture data; avoid logging tokens, headers or private addresses.
   console.log('Card readiness diagnostics',JSON.stringify({blockers:await share.getAttribute('data-card-blockers'),pathname:new URL(page.url()).pathname,requests:[...new Set(requests)],errors,alerts:await page.getByRole('alert').allTextContents(),statuses:await page.getByRole('status').allTextContents()}));throw error;
  }
- await expect(ownerCard.locator('svg[role=img]')).toHaveAttribute('aria-label',new RegExp(code));
+ await expect(cardGraphic).toHaveAttribute('aria-label',new RegExp(code));
  await expect(ownerCard.locator('image[data-card-photo]')).toHaveAttribute('href',/^data:image\/png/);
- await expect(page.locator('section[aria-label="Cartão AFROLOC"] svg[role=img] a')).toHaveAttribute('href',protectedUrl(firstHandle));
+ await expect(cardGraphic.locator('a')).toHaveAttribute('href',protectedUrl(firstHandle));
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  const photoBox=await ownerCard.locator('[data-card-photo]').boundingBox();const codeBox=await ownerCard.locator('[data-card-code]').boundingBox();
  expect(codeBox!.y).toBeGreaterThanOrEqual(photoBox!.y+photoBox!.height);
- await expect(ownerCard.locator('svg[role=img]')).not.toContainText('Africa/Luanda');
- await expect(ownerCard.locator('svg[role=img]')).toContainText('Cartão gerado em');
+ await expect(cardGraphic).not.toContainText('Africa/Luanda');
+ await expect(cardGraphic).toContainText('Cartão gerado em');
  await share.click();
  // Decode the exported pixels, not the owner's on-screen code.
  const readShared=()=>page.evaluate(async()=>{
@@ -75,12 +76,12 @@ test('mobile owner card shares a protected PNG QR, updates data and keeps contac
  await page.getByRole('checkbox',{name:'Telefone',exact:true}).check();await expect(share).toBeEnabled();await share.click();
  expect((await readShared()).text).toContain('923123456');
  currentCode='AO-ZU-G10-ABC-DEF';await page.getByRole('button',{name:'Opções do cartão'}).click();await page.getByRole('menuitem',{name:'Actualizar cartão'}).click();
- await expect(ownerCard.locator('svg[role=img]')).toHaveAttribute('aria-label',new RegExp(currentCode));await expect(share).toBeEnabled();await share.click();
+ await expect(cardGraphic).toHaveAttribute('aria-label',new RegExp(currentCode));await expect(share).toBeEnabled();await share.click();
  const latest=await readShared();expect(latest.reference).toEqual({kind:'access',url:protectedUrl(nextHandle)});expect(latest.text).not.toContain(currentCode);
  // A different address whose protected access is denied must never be shareable.
  denyAccess=true;currentCode='AO-ZU-G10-NEW-DENIED';
  await page.getByRole('button',{name:'Opções do cartão'}).click();await page.getByRole('menuitem',{name:'Actualizar cartão'}).click();
- await expect(ownerCard.locator('svg[role=img]')).toHaveAttribute('aria-label',new RegExp(currentCode));
+ await expect(cardGraphic).toHaveAttribute('aria-label',new RegExp(currentCode));
  await expect(page.getByRole('alert').filter({hasText:'Volta a entrar na Yamilook.'})).toBeVisible();
  await expect(share).toBeDisabled();
 });
