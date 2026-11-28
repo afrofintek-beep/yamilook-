@@ -3,6 +3,7 @@ import wordmark from '@/assets/brand/njila-wordmark.svg';
 
 /** Add before zoom so Leaflet stacks the controls without overlap on narrow screens. */
 export function addNjilaMapBrand(map: L.Map) {
+ map.attributionControl.setPrefix(false);
  const brand = new L.Control({ position: 'topleft' });
  brand.onAdd = () => {
   const badge = L.DomUtil.create('div', 'njila-map-brand');
