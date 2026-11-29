@@ -89,6 +89,7 @@ function PaposRuntime() {
       <Route path="/papos" element={null} />
       <Route path="/chat/:conversationId" element={<Chat />} />
       </Route>
+      <Route path="/share/afroloc/:addressCode" element={<SharePostToKosolola />} />
       <Route path="/share/post/:postId" element={<SharePostToKosolola />} />
       <Route path="/facturacao" element={<WalletAccessGate><BillingPilot /></WalletAccessGate>} />
       <Route path="/payment-point" element={<WalletAccessGate><PaymentPoint /></WalletAccessGate>} />

@@ -56,14 +56,16 @@ import {
 
 interface CreatePostSheetProps {
   open: boolean;
+  initialContent?: string;
   onOpenChange: (open: boolean) => void;
 }
 
-export function CreatePostSheet({ open, onOpenChange }: CreatePostSheetProps) {
+export function CreatePostSheet({ open, initialContent = '', onOpenChange }: CreatePostSheetProps) {
   useUiLocale();
   const viewport = useKeyboardViewport(open);
   const { t } = useTranslation();
   const { user, profile } = useAuth();
+  const draftId = user && initialContent ? `${user.id}:shared:${initialContent}` : user?.id;
   const { createPost } = usePosts({ autoLoad: false });
   const { toast } = useToast();
 
@@ -74,7 +76,7 @@ export function CreatePostSheet({ open, onOpenChange }: CreatePostSheetProps) {
     { value: 'only_me', label: t('privacy.onlyMe'), icon: Lock },
   ];
 
-  const [content, setContent] = useState('');
+  const [content, setContent] = useState(initialContent);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [filePreviews, setFilePreviews] = useState<string[]>([]);
   const [privacy, setPrivacy] = useState<'everyone' | 'contacts' | 'close_friends' | 'only_me'>('contacts');
@@ -100,11 +102,10 @@ export function CreatePostSheet({ open, onOpenChange }: CreatePostSheetProps) {
   const [editingVideoIndex, setEditingVideoIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    const userId = user?.id;
-    if (!open || !userId || restoredDraftFor.current === userId) return;
-    restoredDraftFor.current = userId;
+    if (!open || !draftId || restoredDraftFor.current === draftId) return;
+    restoredDraftFor.current = draftId;
     let current = true;
-    void loadPostDraft(userId).then(draft => {
+    void loadPostDraft(draftId).then(draft => {
       if (!current || !draft) return;
       setContent(draft.content);
       setPrivacy(draft.privacy);
@@ -124,7 +125,7 @@ export function CreatePostSheet({ open, onOpenChange }: CreatePostSheetProps) {
       });
     });
     return () => { current = false; };
-  }, [open, t, toast, user?.id]);
+  }, [open, t, toast, draftId]);
   // Fechar o editor propaga um clique/foco para fora da Sheet DEPOIS de o
   // estado mudar; sem esta janela de guarda, a Sheet interpretava-o como
   // "interagiu fora" e fechava, perdendo o post inteiro.
@@ -307,7 +308,7 @@ export function CreatePostSheet({ open, onOpenChange }: CreatePostSheetProps) {
     if (!user?.id || isSavingDraft) return;
     setIsSavingDraft(true);
     try {
-      const result = await savePostDraft(user.id, {
+      const result = await savePostDraft(draftId ?? user.id, {
         content,
         privacy,
         location,
@@ -331,7 +332,7 @@ export function CreatePostSheet({ open, onOpenChange }: CreatePostSheetProps) {
   };
 
   const handleDiscardDraft = async () => {
-    if (user?.id) await clearPostDraft(user.id);
+    if (user?.id) await clearPostDraft(draftId ?? user.id);
     resetComposer();
     setShowDraftDialog(false);
     onOpenChange(false);
@@ -430,7 +431,7 @@ export function CreatePostSheet({ open, onOpenChange }: CreatePostSheetProps) {
       });
 
       // Reset form
-      if (user?.id) await clearPostDraft(user.id);
+      if (user?.id) await clearPostDraft(draftId ?? user.id);
       resetComposer();
       onOpenChange(false);
     } catch (error) {

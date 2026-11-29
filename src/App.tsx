@@ -32,6 +32,7 @@ const ActiveCallProvider = lazy(() => import("@/components/calls/ActiveCallProvi
 const DangereuxPilot = lazy(() => import('./features/dangereux/Access'));
 const pilotRoutesElements = pilotRoutes.map(path => <Route key={path} path={path} element={<DangereuxPilot />} />);
 const AccessVisit = lazy(() => import("./features/locaccess/AccessVisit"));
+const ShareAfrolocToYamilook = lazy(() => import("./features/sharing/ShareAfrolocToYamilook"));
 const CurrentAfrolocCard = lazy(() => import("./features/afroloc-card/CurrentAfrolocCard"));
 const AfrolocRegistry = lazy(() => import("./features/afroloc-experience/AfrolocRegistry"));
 const AfrolocExperience = lazy(() => import("./features/afroloc-experience/AfrolocExperience"));
@@ -276,7 +277,7 @@ function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.Rea
 
   // Redirect to onboarding if not completed (except on the onboarding page itself)
   if (!skipOnboardingCheck && profile && !profile.onboarding_completed) {
-    return <Navigate to={(protectedLocation.pathname.startsWith("/afroloc/acesso/") || (protectedLocation.pathname==="/notifications" || protectedLocation.pathname==="/meus-negocios")) ? `/onboarding?next=${encodeURIComponent(protectedLocation.pathname+protectedLocation.search+(protectedLocation.hash==='#njila'?'#njila':''))}` : "/onboarding"} replace />;
+    return <Navigate to={(protectedLocation.pathname.startsWith("/afroloc/acesso/") || protectedLocation.pathname.startsWith("/afroloc/partilhar/") || (protectedLocation.pathname==="/notifications" || protectedLocation.pathname==="/meus-negocios")) ? `/onboarding?next=${encodeURIComponent(protectedLocation.pathname+protectedLocation.search+(protectedLocation.hash==='#njila'?'#njila':''))}` : "/onboarding"} replace />;
   }
   
   return <>{children}</>;
@@ -373,6 +374,7 @@ function AnimatedRoutes() {
           <Route path="/admin/acessos" element={<ProtectedRoute><AccessDashboard /></ProtectedRoute>} />
           <Route path="/admin/monetization" element={<ProtectedRoute><AdminAreaGuard area="admin_monetization"><AdminMonetization /></AdminAreaGuard></ProtectedRoute>} />
           <Route path="/admin/applications" element={<ProtectedRoute><AdminAreaGuard area="admin_creators"><AdminApplications /></AdminAreaGuard></ProtectedRoute>} />
+          <Route path="/afroloc/partilhar/:code" element={<ProtectedRoute><ShareAfrolocToYamilook /></ProtectedRoute>} />
           <Route path="/afroloc/acesso/:handle" element={<ProtectedRoute><AccessVisit /></ProtectedRoute>} />
           <Route path="/afroloc/cartao" element={<ProtectedRoute><CurrentAfrolocCard /></ProtectedRoute>} />
           <Route path="/afroloc" element={<ProtectedRoute><CurrentAfrolocCard /></ProtectedRoute>} />

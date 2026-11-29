@@ -18,3 +18,10 @@ it('preserves friendship review after login without accepting arbitrary redirect
  expect(afrolocReturn('?next='+encodeURIComponent('/notifications?tab=requests'))).toBe('/notifications?tab=requests');
  for(const bad of ['//evil.invalid/notifications','/notifications?request=bad',target+'&accept=true','/notifications?next=https://evil.invalid']) expect(afrolocReturn('?next='+encodeURIComponent(bad))).toBeNull();
 });
+it('resumes a public AFROLOC share composer after sign-in and rejects additional parameters', () => {
+ const share = '/afroloc/partilhar/AO-LDA-SAM-DIG-G10-35H2-N24OZ-0001';
+ expect(afrolocReturn('?next='+encodeURIComponent(share.toLowerCase()))).toBe(share);
+ for (const target of [share+'?token=x', '//evil.invalid'+share, share+'/extra']) {
+   expect(afrolocReturn('?next='+encodeURIComponent(target))).toBeNull();
+ }
+});
