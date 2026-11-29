@@ -132,6 +132,24 @@ describe('CreatePostSheet', () => {
     expect(defaultProps.onOpenChange).not.toHaveBeenCalled();
   });
 
+  it('opens a shared address in a separate draft without overwriting the saved post', async () => {
+    const regularDraft = JSON.stringify({
+      version: 1, content: 'Rascunho anterior', privacy: 'contacts', location: '',
+      selectedTopics: [], savedAt: Date.now(),
+    });
+    const draftKey = 'yamilook_post_draft_v1:test-user-id';
+    localStorage.setItem(draftKey, regularDraft);
+    const url = 'https://afroloc.ao/a/AO-LDA-SAM-DIG-G10-35H2-N24OZ-0001';
+    render(<CreatePostSheet {...defaultProps} initialContent={url} />);
+    expect(screen.getByPlaceholderText("O que se passa na tua vizinhança?")).toHaveValue(url);
+    expect(mockCreatePost).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Cancelar'));
+    await screen.findByText('Guardar rascunho');
+    fireEvent.click(screen.getByText('Guardar rascunho'));
+    await waitFor(() => expect(localStorage.getItem(draftKey + ':shared:' + url)).toContain(url));
+    expect(localStorage.getItem(draftKey)).toBe(regularDraft);
+  });
+
   it('saves and restores a post draft for the signed-in account', async () => {
     const first = render(<CreatePostSheet {...defaultProps} />);
     fireEvent.change(screen.getByPlaceholderText("O que se passa na tua vizinhança?"), {

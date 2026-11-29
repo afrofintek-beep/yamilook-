@@ -10,13 +10,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import PostSharePreview, { fetchSharedPost } from '@/components/sharing/PostSharePreview';
-import { sendSharedPost } from './send-shared-post';
+import { sendSharedLink, sendSharedPost } from './send-shared-post';
+import { publicAfrolocUrl } from './public-afroloc';
 import { isPostId } from '../../../shared/public-post.mjs';
 
 type Recipient = { key: string; name: string; avatar?: string | null; conversationId?: string; contactId?: string; group?: boolean };
 export default function SharePostToKosolola() {
   useUiLocale();
-  const { postId = '' } = useParams();
+  const { postId = '', addressCode } = useParams();
+  const addressUrl = addressCode === undefined ? null : publicAfrolocUrl(addressCode);
+  const isValid = addressCode === undefined ? isPostId(postId) : Boolean(addressUrl);
   const { user } = useAuth();
   const navigate = useNavigate();
   const { conversations, loading: conversationsLoading, refresh } = useConversations();
@@ -41,18 +44,20 @@ export default function SharePostToKosolola() {
   }
   const visibleRecipients = recipients.filter(recipient => recipient.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const send = async () => {
-    if (!selected || !user || !post || sending.current) return;
+    if (!selected || !user || (!post && !addressUrl) || sending.current) return;
     sending.current = true; setBusy(true); setError('');
     try {
-      // Revalidate public visibility at the time the user confirms sending.
-      if (!await fetchSharedPost(postId, AbortSignal.timeout(10000))) throw new Error(uiText("Esta publicação já não é pública."));
-      if (!pending.current || pending.current.key !== `${user.id}:${postId}:${selected.key}`) pending.current = { key: `${user.id}:${postId}:${selected.key}`, messageId: crypto.randomUUID(), conversationId: selected.conversationId };
+      // Public AFROLOC links are resolved by the public catalogue when opened.
+      if (!addressUrl && !await fetchSharedPost(postId, AbortSignal.timeout(10000))) throw new Error(uiText("Esta publicação já não é pública."));
+      if (!pending.current || pending.current.key !== `${user.id}:${addressUrl ?? postId}:${selected.key}`) pending.current = { key: `${user.id}:${addressUrl ?? postId}:${selected.key}`, messageId: crypto.randomUUID(), conversationId: selected.conversationId };
       if (!pending.current.conversationId) {
         const result = await createChatConversation([selected.contactId!]);
         if (result.error || !result.data) throw new Error(uiText("Não foi possível abrir a conversa."));
         pending.current.conversationId = result.data.id;
       }
-      await sendSharedPost({ id: pending.current.messageId, postId, conversationId: pending.current.conversationId, userId: user.id });
+      const target = { id: pending.current.messageId, conversationId: pending.current.conversationId, userId: user.id };
+      if (addressUrl) await sendSharedLink({ ...target, content: addressUrl });
+      else await sendSharedPost({ ...target, postId });
       void refresh();
       navigate(`/chat/${pending.current.conversationId}`, { replace: true });
     } catch (failure) { setError(failure instanceof Error ? failure.message : uiText("Não foi possível enviar. Tenta novamente.")); }
@@ -61,10 +66,15 @@ export default function SharePostToKosolola() {
   return <main className="h-screen-safe safe-top safe-bottom flex flex-col bg-background">
     <header className="flex shrink-0 items-center justify-between border-b p-4"><h1 className="font-semibold">{uiText("Partilhar na KOSOLOLA")}</h1><Link to="/papos" aria-disabled={busy} onClick={event => { if (busy) event.preventDefault(); }}>{uiText("Cancelar")}</Link></header>
     <div className="min-h-0 flex-1 overflow-y-auto p-4"><div className="mx-auto max-w-lg space-y-4">
-      {!isPostId(postId) ? <p role="alert">{uiText("Ligação inválida.")}</p> : <>
-        <PostSharePreview id={postId} />
+      {!isValid ? <p role="alert">{uiText("Ligação inválida.")}</p> : <>
+        {addressUrl
+          ? <div className="space-y-1 rounded-xl border p-3">
+              <p className="font-semibold">AFROLOC</p>
+              <a href={addressUrl} target="_blank" rel="noreferrer" className="break-all text-sm underline">{addressUrl}</a>
+            </div>
+          : <PostSharePreview id={postId} />}
         {isError && <Button variant="outline" onClick={() => void refetch()}>{uiText("Tentar novamente")}</Button>}
-        {post && <><Input aria-label={uiText("Procurar contacto ou grupo")} placeholder={uiText("Procurar contacto ou grupo…")} value={search} disabled={busy} onChange={event => setSearch(event.target.value)} />
+        {(post || addressUrl) && <><Input aria-label={uiText("Procurar contacto ou grupo")} placeholder={uiText("Procurar contacto ou grupo…")} value={search} disabled={busy} onChange={event => setSearch(event.target.value)} />
           {(conversationsLoading || contactsLoading) && <p role="status">{uiText("A carregar contactos e conversas…")}</p>}
           {contactsError && <p role="alert">{uiText("Não foi possível carregar todos os contactos.")}</p>}
           <div className="space-y-1">{visibleRecipients.map(recipient => <button key={recipient.key} type="button" disabled={busy} aria-pressed={selected?.key === recipient.key} onClick={() => { setSelected(recipient); setError(''); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left ${selected?.key === recipient.key ? 'border-primary bg-primary/10' : 'border-transparent'}`}>
@@ -75,6 +85,6 @@ export default function SharePostToKosolola() {
         </>}
       </>}
     </div></div>
-    <footer className="shrink-0 border-t bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"><div className="mx-auto max-w-lg">{error && <p role="alert" className="mb-2 text-sm text-destructive">{error}</p>}<Button className="min-h-12 w-full" disabled={!selected || busy || !post || isPending} onClick={() => void send()}>{busy ? uiText("A enviar…") : selected ? uiText('Enviar para {{name}}', { name: selected.name }) : uiText("Seleciona um contacto ou grupo")}</Button></div></footer>
+    <footer className="shrink-0 border-t bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"><div className="mx-auto max-w-lg">{error && <p role="alert" className="mb-2 text-sm text-destructive">{error}</p>}<Button className="min-h-12 w-full" disabled={!selected || busy || (!addressUrl && (!post || isPending))} onClick={() => void send()}>{busy ? uiText("A enviar…") : selected ? uiText('Enviar para {{name}}', { name: selected.name }) : uiText("Seleciona um contacto ou grupo")}</Button></div></footer>
   </main>;
 }
