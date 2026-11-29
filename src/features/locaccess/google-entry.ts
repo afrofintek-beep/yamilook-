@@ -16,12 +16,18 @@ export type ExternalRoute = { status: 'denied' } | {
   status: 'ready'; entryPoint: Coordinates; expiresAt: string;
 };
 
-export function googleEntryUrl(route: ExternalRoute, now = Date.now()): string | null {
+export function publicEntryPoint(route: ExternalRoute, now = Date.now()): Coordinates | null {
   if (route.status !== 'ready' || !route.entryPoint || !validPoint(route.entryPoint)) return null;
   const expiresAt = Date.parse(route.expiresAt);
   if (!Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > now + 25000) return null;
 
-  const { lat, lon } = route.entryPoint;
+  return route.entryPoint;
+}
+
+export function googleEntryUrl(route: ExternalRoute, now = Date.now()): string | null {
+  const point = publicEntryPoint(route, now);
+  if (!point) return null;
+  const { lat, lon } = point;
   const params = new URLSearchParams({ api: '1', destination: `${lat},${lon}`, dir_action: 'navigate' });
   return `https://www.google.com/maps/dir/?${params}`;
 }
