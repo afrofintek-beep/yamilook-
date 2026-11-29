@@ -1,25 +1,18 @@
 import {MaguelaPickupVisit} from './MaguelaPickup';
 import {useIntegrationAccess} from '@/features/integration-access/useIntegrationAccess';
-import {prepareJourneyCompass} from '../locaccess/useJourneyCompass';
 import {uiText as t,useUiLocale} from '@/i18n/ui-copy';
 import {NjilaJourney} from './NjilaJourney';
 import {useEffect,useRef,useState} from 'react';import {Link,useParams} from 'react-router-dom';
-import {Button} from '@/components/ui/button';import {locaccess,validHandle} from './api';import {AccessMap,type MapPoint} from './AccessMap';
+import {Button} from '@/components/ui/button';import {locaccess,validHandle} from './api';import type {MapPoint} from './AccessMap';
 import {googleEntryUrl,openGoogleEntry,type ExternalRoute} from './google-entry';
 import {readVisitLease,visitDeadline,type AccessVisitResult} from './visit-lease';
 type Result=AccessVisitResult;
 type Fix=MapPoint&{accuracy:number;timestamp:number};
 export default function AccessVisit(){
  const {handle=''}=useParams();
- const [journey,setJourney]=useState(window.location.hash==='#njila');
- return journey?<JourneyVisit onBack={()=>setJourney(false)}/>:<LocationVisit key={handle} onJourney={()=>{prepareJourneyCompass();setJourney(true)}}/>;
+ return <LocationVisit key={handle}/>;
 }
-function JourneyVisit({onBack}:{onBack:()=>void}){
- useUiLocale();
- const {handle=''}=useParams();
- return <main className="mx-auto max-w-3xl space-y-3 p-3"><Button variant="outline" onClick={onBack}>{t('Voltar ao endereço')}</Button><h1 className="text-xl font-semibold">NJILA · AFROLOC</h1><NjilaJourney key={handle} handle={handle}/></main>;
-}
-function LocationVisit({onJourney}:{onJourney:()=>void}){
+function LocationVisit(){
  useUiLocale();
  const integrationAccess=useIntegrationAccess();
  const googleMaps=!integrationAccess.loading&&integrationAccess.googleMaps;
@@ -87,8 +80,7 @@ function LocationVisit({onJourney}:{onJourney:()=>void}){
    </Button>
   </header>
   <h1 className="text-xl font-semibold">{t("Localização AFROLOC")}</h1><p className="text-sm text-muted-foreground">{t("LOCACCESS · Consulta experimental protegida")}</p><p role="status">{t(message,{distance:result?.radius||0})}</p>
-  {(result?.status==='ready'||result?.status==='proximity')&&<Button onClick={onJourney}>{t('Abrir na NJILA')}</Button>}
-  {result?.status==='ready'&&result.point?<AccessMap point={result.point}/>:result?.status==='proximity'&&result.area?<AccessMap point={result.area} approximate/>:null}
+  <NjilaJourney key={handle} handle={handle} planRoute={window.location.hash==='#njila'}/>
   {googleMaps&&result?.hasExternalRoute===true&&(
    <details className="rounded-lg border p-3">
     <summary className="cursor-pointer font-medium">{t('Formas de lá chegar')}</summary>
