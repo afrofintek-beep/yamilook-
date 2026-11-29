@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import {publicEntryPoint,type ExternalRoute} from './google-entry';
 import {locaccess, validHandle} from './api';
 import {uiLocale, uiText as t} from '@/i18n/ui-copy';
 import {journeyCompassPermission,useJourneyCompass} from './useJourneyCompass';
@@ -9,7 +10,7 @@ type Point = {lat:number; lon:number};
 type Fix = Point & {accuracy:number; timestamp:number};
 
 /** The signed-in parent renews every lease through LOCACCESS. Credentials never cross the frame. */
-export function NjilaJourney({handle}:{handle:string}) {
+export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:boolean}) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [expanded, setExpanded] = useState(true);
   useEffect(() => {
@@ -78,6 +79,15 @@ export function NjilaJourney({handle}:{handle:string}) {
         if(document.hidden||!connected||!navigator.onLine||connection!==connectionGeneration)return;
         const issued=readVisitLease(result);
         if(!issued)throw new Error('expired');
+        let entryPoint:Point|null=null;
+        if(issued.precision==='area'&&result.hasExternalRoute){
+          const route=await locaccess<ExternalRoute>('external_route',{handle}).catch(()=>null);
+          if(!active||revision!==generation||document.hidden||!connected||!navigator.onLine||connection!==connectionGeneration)return;
+          if(route?.status==='ready'&&(entryPoint=publicEntryPoint(route))){
+            issued.expiresAt=Math.min(issued.expiresAt,Date.parse(route.expiresAt));
+            issued.offlineContinuation='forbidden';
+          }
+        }
         const deadline=visitDeadline(issued,startedAt,startedWall,lastDeadline);
         if(deadline<=performance.now()){expire();return;}
         if(!held)void startCompass(permission.current);
@@ -85,7 +95,7 @@ export function NjilaJourney({handle}:{handle:string}) {
         held={expiresAt:issued.expiresAt,deadline,offlineContinuation:issued.offlineContinuation};
         lastDeadline={expiresAt:issued.expiresAt,deadline};
         channel.current=audience;
-        post({type:'locaccess-lease',audience,point:issued.point,precision:issued.precision,radius:result.radius,
+        post({type:'locaccess-lease',audience,entryPoint,point:issued.point,precision:issued.precision,radius:result.radius,
           expiresAt:new Date(issued.expiresAt).toISOString(),offlineContinuation:issued.offlineContinuation});
         lease=setTimeout(expire,deadline-performance.now());
         setMessage(result.status==='ready'?'Acesso autorizado.':'A área indicada é aproximada. A morada exacta depende da proximidade autorizada.');
@@ -143,7 +153,7 @@ export function NjilaJourney({handle}:{handle:string}) {
       </button>
     </div>
     <p role="status" className="text-sm font-medium leading-snug">{t(message)}</p>
-    <iframe ref={frame} title="NJILA" src={NJILA+'/?from=yamilook&purpose=locaccess&embedded=1&lang='+encodeURIComponent(uiLocale())}
+    <iframe ref={frame} title="NJILA" src={NJILA+'/?from=yamilook&purpose=locaccess&embedded=1&lang='+encodeURIComponent(uiLocale())+(planRoute?'&intent=route':'')}
       className={expanded ? 'min-h-0 w-full flex-1 border-0' : 'w-full rounded-xl border'} style={expanded ? undefined : {height:'80dvh'}} referrerPolicy="origin"
       sandbox="allow-scripts allow-same-origin" allow="geolocation; camera; accelerometer; gyroscope; magnetometer"/>
   </section>;
