@@ -1,12 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import type { User } from '@supabase/supabase-js';
 import '@/i18n';
 import Onboarding from './Onboarding';
+import type { Tables } from '@/integrations/supabase/types';
 import { createSignupOnboarding } from '@/lib/signup-onboarding';
 import { saveOnboardingDraft } from '@/lib/onboarding-draft';
 
-const state = vi.hoisted(() => ({ user: null as any, profile: null as any, signUp: vi.fn(), rpc: vi.fn() }));
+const state = vi.hoisted(() => ({
+  user: null as Partial<User> | null,
+  profile: null as Partial<Tables<'profiles'>> | null,
+  signUp: vi.fn(),
+  rpc: vi.fn(),
+}));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ ...state, loading: false, refreshProfile: vi.fn() }) }));
 // Personal signup has no business-registration access; that permission has its own hook tests.
 vi.mock('@/hooks/useBusinessRegistrationAccess', () => ({ useBusinessRegistrationAccess: () => ({ data: false, isLoading: false }) }));
@@ -37,6 +44,33 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('email confirmation continuation', () => {
+  it('shows live requirements on the invitation signup step before any password is entered', async () => {
+    saveOnboardingDraft(input); mount();
+    const password = await screen.findByPlaceholderText('••••••••');
+    const minimum = screen.getByText('Pelo menos 8 caracteres');
+    const uppercase = screen.getByText('Uma letra maiúscula');
+    const lowercase = screen.getByText('Uma letra minúscula');
+    const number = screen.getByText('Um número');
+    const signup = screen.getByRole('button', { name: /Entrar na comunidade/i });
+
+    expect(password).toHaveAccessibleDescription(/Pelo menos 8 caracteres/);
+    for (const criterion of [minimum, uppercase, lowercase, number]) {
+      expect(criterion).toHaveClass('text-muted-foreground');
+    }
+    expect(signup).toBeDisabled();
+
+    fireEvent.change(password, { target: { value: 'Aa123456' } });
+    for (const criterion of [minimum, uppercase, lowercase, number]) {
+      expect(criterion).toHaveClass('text-green-600');
+    }
+    expect(signup).toBeEnabled();
+
+    fireEvent.change(password, { target: { value: 'a1234567' } });
+    expect(uppercase).toHaveClass('text-muted-foreground');
+    expect(minimum).toHaveClass('text-green-600');
+    expect(signup).toBeDisabled();
+  });
+
   it('sends the collected fields with signup even when no session is issued', async () => {
     saveOnboardingDraft(input); mount();
     fireEvent.change(await screen.findByPlaceholderText('••••••••'), { target: { value: 'Password123' } });

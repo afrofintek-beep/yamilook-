@@ -1115,13 +1115,16 @@ export default function Onboarding() {
 
               {/* Password */}
               <div>
-                <label className="text-sm font-medium text-foreground mb-1.5 block">{t("auth.password")}</label>
+                <label htmlFor="onboarding-password" className="text-sm font-medium text-foreground mb-1.5 block">{t("auth.password")}</label>
                 <div className="relative">
                   <Lock className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                   <Input
+                    id="onboarding-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    aria-describedby="onboarding-password-requirements"
                     placeholder="••••••••"
                     className="ps-10 pe-10 h-12 rounded-xl bg-secondary/50 border-0 focus:ring-2 focus:ring-primary"
                     disabled={isRegistering}
@@ -1135,9 +1138,7 @@ export default function Onboarding() {
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
-                {password && (
-                  <PasswordRequirementList requirements={passwordRequirements} className="mt-2" />
-                )}
+                <PasswordRequirementList id="onboarding-password-requirements" requirements={passwordRequirements} className="mt-2" />
               </div>
             </div>
 
