@@ -177,3 +177,31 @@ it('ignores a stale response from an earlier audience after a new frame handshak
  expect(lastLease(post)).toBeUndefined();expect(post.mock.lastCall?.[0]).toEqual({type:'locaccess-clear',audience:replacement});
  expect(frame.src).not.toContain('test');
 });
+
+it('keeps approximate precision and bounds an authorised public entrance by its shorter expiry',async()=>{
+ const expiresAt=new Date(Date.now()+7000).toISOString();
+ api.call.mockImplementation(async action=>action==='external_route'
+  ?{status:'ready',entryPoint:{lat:-8.8,lon:13.3},expiresAt}
+  :issued({status:'proximity',point:{lat:-9,lon:14},area:{lat:-8,lon:13},radius:250,hasExternalRoute:true,offlineContinuation:'permitted'}));
+ const {send,post}=await show();await send({type:'locaccess-ready',audience});
+ expect(lastLease(post)).toMatchObject({precision:'area',point:{lat:-8,lon:13},radius:250,entryPoint:{lat:-8.8,lon:13.3},expiresAt,offlineContinuation:'forbidden'});
+ expect(JSON.stringify(lastLease(post))).not.toContain('"lat":-9');
+ api.call.mockImplementation(()=>new Promise(()=>{}));
+ await act(async()=>vi.advanceTimersByTimeAsync(7000));
+ expect(post.mock.lastCall?.[0]).toEqual({type:'locaccess-clear',audience});
+});
+
+it.each(['denied','expired','invalid'])('does not forward a public entrance when its authorization is %s',async outcome=>{
+ api.call.mockImplementation(async action=>action==='external_route'
+  ?outcome==='denied'?{status:'denied'}:{status:'ready',entryPoint:{lat:outcome==='invalid'?100:-8.8,lon:13.3},expiresAt:new Date(Date.now()+(outcome==='expired'?-1000:7000)).toISOString()}
+  :issued({status:'proximity',point:undefined,area:{lat:-8,lon:13},radius:250,hasExternalRoute:true}));
+ const {send,post}=await show();await send({type:'locaccess-ready',audience});
+ expect(lastLease(post)).toMatchObject({precision:'area',point:{lat:-8,lon:13},entryPoint:null});
+});
+
+it('does not request a public entrance unless the visit authorizes that capability',async()=>{
+ api.call.mockResolvedValue(issued({status:'proximity',point:undefined,area:{lat:-8,lon:13},radius:250,hasExternalRoute:false}));
+ const {send,post}=await show();await send({type:'locaccess-ready',audience});
+ expect(api.call).toHaveBeenCalledExactlyOnceWith('visit',{handle:'test'});
+ expect(lastLease(post)).toMatchObject({precision:'area',entryPoint:null});
+});
