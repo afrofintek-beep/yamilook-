@@ -29,6 +29,7 @@ import { CallChatPanel } from './CallChatPanel';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { useToast } from '@/hooks/use-toast';
 import { useCallViewport } from '@/hooks/useCallViewport';
+import { hasCallVideo } from '@/lib/call-media';
 
 interface VideoCallProps {
   conversationId?: string | null;
@@ -93,6 +94,7 @@ export function VideoCall({
   // Use the shared WebRTC state from ActiveCallProvider context
   const {
     webRTCState: state,
+    canEnableCameraInVoiceCall,
     callIndicator,
     toggleMute,
     toggleVideo,
@@ -105,6 +107,11 @@ export function VideoCall({
   } = useActiveCallRequired();
 
   const hasSharedScreen = state.isScreenSharing || !!state.remoteScreenStreams?.size;
+  const cameraEnabled = state.isVideoEnabled && (callType === 'video' || hasCallVideo(state.localStream));
+  const showLocalPreview = callType === 'video' || cameraEnabled;
+  useEffect(() => {
+    if (!showLocalPreview) setEnlargeSelf(false);
+  }, [showLocalPreview]);
 
   // Check if user is host
   useEffect(() => {
@@ -239,12 +246,12 @@ export function VideoCall({
         screenStream={state.screenStream}
         remoteScreenStreams={state.remoteScreenStreams}
         isScreenSharing={state.isScreenSharing}
-        callType={callType}
+        callType={showLocalPreview ? 'video' : 'voice'}
       />
       </div>
 
       {/* Local Video (Picture-in-Picture style) */}
-      {callType === 'video' && !hasSharedScreen && (participants.length > 0 || state.remoteStreams.size > 0) && (
+      {showLocalPreview && !hasSharedScreen && (participants.length > 0 || state.remoteStreams.size > 0) && (
         <button
           type="button"
           aria-label={enlargeSelf ? uiText("Reduzir o meu vídeo") : uiText("Ampliar o meu vídeo")}
@@ -364,18 +371,20 @@ export function VideoCall({
                 </Button>
 
                 {/* Video Toggle */}
-                {callType === 'video' && (
+                {(callType === 'video' || canEnableCameraInVoiceCall) && (
                   <Button
                     variant="outline"
                     size="icon"
                     className={cn(
                       "h-11 w-11 shrink-0 rounded-full border-white/20 bg-white/10 hover:bg-white/20",
-                      !state.isVideoEnabled && "bg-red-500 hover:bg-red-600 border-red-500"
+                      cameraEnabled && "bg-primary hover:bg-primary/90 border-primary"
                     )}
                     onClick={toggleVideo}
-                    aria-label={state.isVideoEnabled ? uiText("Desligar câmara") : uiText("Ligar câmara")}
+                    disabled={state.isCameraChanging || (callType === 'voice' && state.callStatus !== 'connected')}
+                    aria-label={cameraEnabled ? uiText("Desligar câmara") : uiText("Ligar câmara")}
+                    aria-pressed={cameraEnabled}
                   >
-                    {state.isVideoEnabled ? (
+                    {cameraEnabled ? (
                       <Video className="h-6 w-6 text-white" />
                     ) : (
                       <VideoOff className="h-6 w-6 text-white" />
@@ -394,12 +403,13 @@ export function VideoCall({
                 </Button>
 
                 {/* Flip Camera */}
-                {callType === 'video' && !compactChat && (
+                {showLocalPreview && !compactChat && (
                   <Button
                     variant="outline"
                     size="icon"
                     className="h-11 w-11 shrink-0 rounded-full border-white/20 bg-white/10 hover:bg-white/20"
                     onClick={flipCamera}
+                    disabled={state.isCameraChanging}
                     aria-label={uiText("Trocar câmara")}
                   >
                     <FlipHorizontal2 className="h-6 w-6 text-white" />

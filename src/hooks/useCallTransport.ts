@@ -41,6 +41,7 @@ export function useCallTransport() {
   };
   return {
     ...active,
+    canEnableCameraInVoiceCall: selected === 'livekit',
     reportInterruption: selected === 'livekit' ? livekit.reportInterruption : undefined,
     heldId: alternate.state.callId,
     canHold: selected === 'livekit' && active.state.callStatus === 'connected' && !alternate.state.callId,

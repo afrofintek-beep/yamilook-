@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { MicOff, Hand, Pin } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
+import { hasCallVideo } from '@/lib/call-media';
 
 interface Participant {
   id: string;
@@ -145,7 +146,6 @@ export function ParticipantGrid({
           <ParticipantTile
             participant={participant}
             stream={remoteStreams.get(participant.user_id)}
-            callType={callType}
             isSpotlight={participant.user_id === spotlightParticipant?.user_id}
             onSelect={() => selectParticipant(participant.user_id)}
           />
@@ -174,18 +174,13 @@ export function ParticipantGrid({
 interface ParticipantTileProps {
   participant: Participant;
   stream?: MediaStream;
-  callType: 'voice' | 'video';
   isSpotlight?: boolean;
   onSelect?: () => void;
 }
 
-function ParticipantTile({ participant, stream, callType, isSpotlight, onSelect }: ParticipantTileProps) {
+function ParticipantTile({ participant, stream, isSpotlight, onSelect }: ParticipantTileProps) {
   useUiLocale();
-  // Check if stream has active video track - don't rely only on database state
-  const hasVideoTrack = stream?.getVideoTracks().some(track => track.enabled && track.readyState === 'live');
-  const hasAudioTrack = stream?.getAudioTracks().some(track => track.enabled);
-  const showVideo = !!stream && !!hasVideoTrack;
-  const hasStream = !!stream;
+  const showVideo = hasCallVideo(stream);
 
   // Log stream state for debugging
   React.useEffect(() => {
@@ -204,7 +199,7 @@ function ParticipantTile({ participant, stream, callType, isSpotlight, onSelect 
       isSpotlight && "border-2 border-primary"
     )}>
       {/* Always render video/audio element if we have a stream - even for voice calls (for audio) */}
-      {hasStream && <CallRemoteMedia stream={stream!} showVideo={showVideo} />}
+      {stream && <CallRemoteMedia stream={stream} showVideo={showVideo} />}
 
       {/* Show avatar when no video (or voice call) */}
       {!showVideo && (

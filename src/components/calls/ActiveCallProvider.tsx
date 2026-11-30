@@ -17,6 +17,7 @@ import { callErrorCode, playCallTone, stopCallTone } from '@/lib/call-feedback';
 import { unlockCallAudio } from '@/lib/audio-context';
 import { AudioInterruption } from './AudioInterruption';
 import { CallRemoteMedia } from './CallRemoteMedia';
+import { hasCallVideo } from '@/lib/call-media';
 import { Button } from '@/components/ui/button';
 import { logger } from '@/lib/logger';
 import { Phone, PhoneOff, Video, User } from 'lucide-react';
@@ -41,6 +42,7 @@ interface ActiveCallContextType {
   markUserInteracted: () => void;
   // Expose WebRTC state and methods for VideoCall component
   webRTCState: CallState;
+  canEnableCameraInVoiceCall: boolean;
   toggleMute: () => void;
   toggleVideo: () => void;
   toggleScreenShare: () => Promise<void>;
@@ -132,6 +134,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
   const webRTC = useCallTransport();
   const {
     state: webRTCState,
+    canEnableCameraInVoiceCall,
     initiateCall,
     answerCall,
     endAndAnswerCall,
@@ -382,6 +385,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
     markUserInteracted,
     // Expose WebRTC state and methods
     webRTCState,
+    canEnableCameraInVoiceCall,
     toggleMute,
     toggleVideo,
     toggleScreenShare,
@@ -392,7 +396,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
     raiseHand,
     sendReaction,
     endCall,
-  }), [returnToCall, callIndicator, starting, answering, webRTC.heldId, isInCall, currentCallId, startCall, joinCall, endCurrentCall, markUserInteracted, webRTCState, toggleMute, toggleVideo, toggleScreenShare, flipCamera, setVirtualBackground, setCallEffects, setAudioProcessing, raiseHand, sendReaction, endCall]);
+  }), [returnToCall, callIndicator, starting, answering, webRTC.heldId, isInCall, currentCallId, startCall, joinCall, endCurrentCall, markUserInteracted, webRTCState, canEnableCameraInVoiceCall, toggleMute, toggleVideo, toggleScreenShare, flipCamera, setVirtualBackground, setCallEffects, setAudioProcessing, raiseHand, sendReaction, endCall]);
   const callWaiting = !!incomingCall && !!currentCallId && isInCall && incomingCall.id !== currentCallId;
 
   return (
@@ -411,7 +415,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
       {webRTCState.peerOnHold && <p role="status" className="fixed left-3 top-16 z-[90] rounded-xl bg-background p-2">{uiText("Em espera")}</p>}
       {webRTC.recoverAudio && currentCallId && <AudioInterruption key={currentCallId} report={webRTC.reportInterruption} stream={webRTCState.localStream} muted={webRTCState.isMuted} recover={webRTC.recoverAudio} />}
       {((starting && setupMinimized) || (currentCallId && isInCall && location.pathname !== `/call/${currentCallId}`)) && <aside className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-3 z-[150] max-w-48 rounded-xl border bg-background p-2 shadow-lg">
-        {Array.from(webRTCState.remoteStreams ?? [], ([peer, stream]) => <div key={peer} className="relative max-h-24 overflow-hidden"><CallRemoteMedia stream={stream} showVideo={webRTCState.callType === 'video'} /></div>)}
+        {Array.from(webRTCState.remoteStreams ?? [], ([peer, stream]) => <div key={peer} className="relative max-h-24 overflow-hidden"><CallRemoteMedia stream={stream} showVideo={hasCallVideo(stream)} /></div>)}
         <p className="px-2 text-sm font-medium">{callIndicator}</p>
         <Button onClick={returnToCall}>{uiText("Voltar à chamada")}</Button>
         {!dialing && <Button variant="ghost" onClick={toggleMute}>{webRTCState.isMuted ? uiText("Ligar microfone") : uiText("Desligar microfone")}</Button>}
