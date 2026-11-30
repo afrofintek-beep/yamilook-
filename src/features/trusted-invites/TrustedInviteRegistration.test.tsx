@@ -40,6 +40,41 @@ it('only previews on opening and never asks for or confirms an email', async () 
   expect(screen.getByRole('button', { name: 'Activar a minha conta' })).toBeDisabled();
 });
 
+it('updates each password criterion as the invitee types and deletes characters', async () => {
+  show();
+  const password = await screen.findByLabelText('Palavra-passe');
+  fireEvent.change(screen.getByLabelText('Nome de utilizador'), { target: { value: 'pessoa_teste' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: /Aceito os/ }));
+  const minimum = screen.getByText('Pelo menos 12 caracteres');
+  const uppercase = screen.getByText('Uma letra maiúscula');
+  const lowercase = screen.getByText('Uma letra minúscula');
+  const number = screen.getByText('Um número');
+  const activate = screen.getByRole('button', { name: 'Activar a minha conta' });
+
+  for (const criterion of [minimum, uppercase, lowercase, number]) {
+    expect(criterion).toHaveClass('text-muted-foreground');
+  }
+  fireEvent.change(password, { target: { value: 'Aa1' } });
+  for (const criterion of [uppercase, lowercase, number]) {
+    expect(criterion).toHaveClass('text-green-600');
+  }
+  expect(minimum).toHaveClass('text-muted-foreground');
+  expect(activate).toBeDisabled();
+
+  fireEvent.change(password, { target: { value: 'Aa1234567890' } });
+  expect(minimum).toHaveClass('text-green-600');
+  expect(activate).toBeEnabled();
+
+  fireEvent.change(password, { target: { value: 'Aa1' + 'á'.repeat(35) } });
+  expect(screen.getByRole('alert')).toHaveTextContent('A palavra-passe é demasiado longa.');
+  expect(activate).toBeDisabled();
+
+  fireEvent.change(password, { target: { value: 'a12345678901' } });
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(uppercase).toHaveClass('text-muted-foreground');
+  expect(activate).toBeDisabled();
+});
+
 it.each([
   ['shared code', token],
   ['complete old link', `https://www.yamilook.com/register?lang=pt#trusted=${token}`],

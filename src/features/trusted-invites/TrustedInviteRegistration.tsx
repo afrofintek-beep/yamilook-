@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Copy, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
+import { PasswordRequirementList } from '@/components/auth/PasswordRequirementList';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import YamilookLogo from '@/components/brand/YamilookLogo';
@@ -9,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useUiLocale } from '@/i18n/ui-copy';
 import { changeAppLanguage } from '@/i18n';
 import { afrolocReturn } from '@/features/locaccess/return-path';
-import { isTrustedPasswordValid } from '@/lib/trusted-account-login';
+import { getTrustedPasswordRequirements } from '@/lib/trusted-account-login';
 import {
   invitationState, readTrustedInvitationInput, readTrustedInvitationToken, trustedInvitationRequest, trustedInviteLanguage,
   type TrustedActivation, type TrustedInvitationPreview,
@@ -20,6 +22,7 @@ export default function TrustedInviteRegistration() {
   const location = useLocation();
   const navigate = useNavigate();
   const locale = useUiLocale();
+  const { t } = useTranslation(undefined, { lng: trustedInviteLanguage(locale) });
   const copy = trustedCopy(locale);
   const id = useId();
   const { user, loading: authLoading } = useAuth();
@@ -88,8 +91,16 @@ export default function TrustedInviteRegistration() {
   }, [retryAt]);
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
   const normalizedUsername = username.trim().replace(/^@/, '').toLowerCase();
+  const passwordRequirements = getTrustedPasswordRequirements(password);
+  const passwordCriteria = [
+    { label: copy.passwordMinLength, met: passwordRequirements.minLength },
+    { label: t('auth.uppercase'), met: passwordRequirements.uppercase },
+    { label: t('auth.lowercase'), met: passwordRequirements.lowercase },
+    { label: t('auth.number'), met: passwordRequirements.number },
+  ];
+  const isPasswordValid = passwordCriteria.every(({ met }) => met) && passwordRequirements.withinByteLimit;
   const validFields = displayName.trim().length >= 2 && displayName.trim().length <= 100 &&
-    /^[a-z0-9][a-z0-9_]{2,19}$/.test(normalizedUsername) && isTrustedPasswordValid(password) && acceptedTerms;
+    /^[a-z0-9][a-z0-9_]{2,19}$/.test(normalizedUsername) && isPasswordValid && acceptedTerms;
 
   async function requestOtp() {
     if (!token || busy || remaining || user || preview?.mode !== 'phone') return;
@@ -188,7 +199,19 @@ export default function TrustedInviteRegistration() {
       <form onSubmit={activate} className="space-y-4" aria-busy={busy}>
         <label className="block space-y-1 text-sm font-medium" htmlFor={id + '-name'}>{copy.displayName}<Input id={id + '-name'} value={displayName} onChange={event => setDisplayName(event.target.value)} autoComplete="name" required minLength={2} maxLength={100} disabled={busy} className="min-h-12 text-base" /></label>
         <div className="space-y-1"><label className="block text-sm font-medium" htmlFor={id + '-username'}>{copy.username}</label><Input id={id + '-username'} value={username} onChange={event => setUsername(event.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required minLength={3} maxLength={21} disabled={busy} aria-describedby={id + '-username-hint'} className="min-h-12 text-base" placeholder="@nome" /><span id={id + '-username-hint'} className="block text-xs font-normal text-muted-foreground">{copy.usernameHint}</span></div>
-        <div className="space-y-1"><label htmlFor={id + '-password'} className="text-sm font-medium">{copy.password}</label><div className="relative"><Input id={id + '-password'} type={showPassword ? 'text' : 'password'} value={password} onChange={event => setPassword(event.target.value)} autoComplete="new-password" required minLength={12} maxLength={72} disabled={busy} aria-describedby={id + '-password-hint'} className="min-h-12 pr-12 text-base" /><button type="button" aria-label={showPassword ? copy.hidePassword : copy.showPassword} onClick={() => setShowPassword(value => !value)} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button></div><p id={id + '-password-hint'} className="text-xs text-muted-foreground">{copy.passwordHint}</p></div>
+        <div className="space-y-1">
+          <label htmlFor={id + '-password'} className="text-sm font-medium">{copy.password}</label>
+          <div className="relative">
+            <Input id={id + '-password'} type={showPassword ? 'text' : 'password'} value={password} onChange={event => setPassword(event.target.value)} autoComplete="new-password" required minLength={12} maxLength={72} disabled={busy} aria-describedby={id + '-password-hint'} aria-invalid={!passwordRequirements.withinByteLimit} className="min-h-12 pr-12 text-base" />
+            <button type="button" aria-label={showPassword ? copy.hidePassword : copy.showPassword} onClick={() => setShowPassword(value => !value)} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            </button>
+          </div>
+          <div id={id + '-password-hint'} className="space-y-1 pt-1">
+            <PasswordRequirementList requirements={passwordCriteria} />
+            {!passwordRequirements.withinByteLimit && <p role="alert" className="text-xs text-destructive">{copy.passwordTooLong}</p>}
+          </div>
+        </div>
         {preview.mode === 'phone' && <section className="space-y-3 rounded-xl border p-4"><p className="text-sm">{copy.otpDestination} <strong>{preview.masked_phone}</strong>.</p>
           <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy || remaining > 0} onClick={() => void requestOtp()}>{remaining > 0 ? `${copy.wait} ${remaining} ${copy.seconds}` : otpRequested ? copy.requestAgain : copy.requestOtp}</Button>
           <label className="block space-y-1 text-sm font-medium" htmlFor={id + '-otp'}>{copy.otp}<Input id={id + '-otp'} value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, ''))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} minLength={6} required disabled={busy} className="min-h-12 text-center font-mono text-xl tracking-widest" /></label>

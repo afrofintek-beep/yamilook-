@@ -17,9 +17,18 @@ export function isValidLoginIdentifier(value: string): boolean {
   return isTrustedUsername(value) || emailPattern.test(value.trim());
 }
 
+export function getTrustedPasswordRequirements(value: string) {
+  return {
+    minLength: Array.from(value).length >= 12,
+    uppercase: /[A-Z]/.test(value),
+    lowercase: /[a-z]/.test(value),
+    number: /[0-9]/.test(value),
+    withinByteLimit: new TextEncoder().encode(value).length <= 72,
+  };
+}
+
 export function isTrustedPasswordValid(value: string): boolean {
-  const bytes = new TextEncoder().encode(value).length;
-  return Array.from(value).length >= 12 && bytes <= 72 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9]/.test(value);
+  return Object.values(getTrustedPasswordRequirements(value)).every(Boolean);
 }
 
 /** Keep ordinary e-mail sign-in on the existing native Auth path. */
