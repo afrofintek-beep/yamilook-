@@ -265,5 +265,14 @@
   "Coordenadas da portaria ou entrada pública": "Kordinɛ ya porte to ya ekotelo ya bato nyonso",
   "Opcional. Introduz apenas um ponto público que autorizas enviar ao Google Maps.": "Ezali ya kopona. Kɔtisá bobele esika ya bato nyonso oyo ondimi kokabola na Google Maps.",
   "Indica coordenadas válidas para a entrada pública.": "Kɔtisá kordinɛ ya solo ya ekotelo ya bato nyonso.",
-  "Escolhe uma entrada pública diferente da morada.": "Poná ekotelo ya bato nyonso oyo ekeseni na adresi."
+  "Escolhe uma entrada pública diferente da morada.": "Poná ekotelo ya bato nyonso oyo ekeseni na adresi.",
+  "Apagar endereço": "Longola adrese",
+  "Apagar endereço temporário": "Longola adrese ya ntango mokuse",
+  "Os links e códigos QR de acesso deixam de abrir o endereço apagado.": "Ba lien ya kokɔta mpe ba code QR ekofungola lisusu adrese oyo elongolami te.",
+  "Não foi possível carregar os endereços.": "Tokokaki te komema ba adrese.",
+  "Não foi possível apagar o endereço. Tenta novamente.": "Tokokaki te kolongola adrese. Meká lisusu.",
+  "Não tens endereços temporários para apagar.": "Ozali na adrese ya ntango mokuse ya kolongola te.",
+  "Selecciona o endereço a apagar": "Pona adrese ya kolongola",
+  "A apagar…": "Ezali kolongolama…",
+  "Endereço temporário apagado.": "Adrese ya ntango mokuse elongolami."
 }

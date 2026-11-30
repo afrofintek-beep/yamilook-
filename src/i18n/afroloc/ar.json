@@ -265,5 +265,14 @@
   "Coordenadas da portaria ou entrada pública": "إحداثيات البوابة أو المدخل العام",
   "Opcional. Introduz apenas um ponto público que autorizas enviar ao Google Maps.": "اختياري. أدخل فقط موقعًا عامًا تسمح بمشاركته مع خرائط Google.",
   "Indica coordenadas válidas para a entrada pública.": "أدخل إحداثيات صالحة للمدخل العام.",
-  "Escolhe uma entrada pública diferente da morada.": "اختر مدخلًا عامًا مختلفًا عن العنوان."
+  "Escolhe uma entrada pública diferente da morada.": "اختر مدخلًا عامًا مختلفًا عن العنوان.",
+  "Apagar endereço": "حذف العنوان",
+  "Apagar endereço temporário": "حذف عنوان مؤقت",
+  "Os links e códigos QR de acesso deixam de abrir o endereço apagado.": "لن تفتح روابط الوصول ورموز QR العنوان المحذوف بعد الآن.",
+  "Não foi possível carregar os endereços.": "تعذّر تحميل العناوين.",
+  "Não foi possível apagar o endereço. Tenta novamente.": "تعذّر حذف العنوان. حاول مرة أخرى.",
+  "Não tens endereços temporários para apagar.": "ليس لديك عناوين مؤقتة لحذفها.",
+  "Selecciona o endereço a apagar": "اختر العنوان الذي تريد حذفه",
+  "A apagar…": "جارٍ الحذف…",
+  "Endereço temporário apagado.": "تم حذف العنوان المؤقت."
 }

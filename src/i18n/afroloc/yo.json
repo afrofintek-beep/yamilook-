@@ -265,5 +265,14 @@
   "Coordenadas da portaria ou entrada pública": "Àwọn nọ́mbà ipò ẹnubodè tàbí ẹnu-ọ̀nà gbogbogbò",
   "Opcional. Introduz apenas um ponto público que autorizas enviar ao Google Maps.": "Àṣàyàn ni. Tẹ ibi gbogbogbò tí o gbà láti pín pẹ̀lú Google Maps nìkan.",
   "Indica coordenadas válidas para a entrada pública.": "Tẹ àwọn nọ́mbà ipò tó pé fún ẹnu-ọ̀nà gbogbogbò.",
-  "Escolhe uma entrada pública diferente da morada.": "Yan ẹnu-ọ̀nà gbogbogbò tí ó yàtọ̀ sí àdírẹ́sì náà."
+  "Escolhe uma entrada pública diferente da morada.": "Yan ẹnu-ọ̀nà gbogbogbò tí ó yàtọ̀ sí àdírẹ́sì náà.",
+  "Apagar endereço": "Pa àdírẹ́sì rẹ́",
+  "Apagar endereço temporário": "Pa àdírẹ́sì ìgbà díẹ̀ rẹ́",
+  "Os links e códigos QR de acesso deixam de abrir o endereço apagado.": "Àwọn ìjápọ̀ ìwọlé àti kóòdù QR kò ní ṣí àdírẹ́sì tí a parẹ́ mọ́.",
+  "Não foi possível carregar os endereços.": "A kò lè ṣàgbéjáde àwọn àdírẹ́sì.",
+  "Não foi possível apagar o endereço. Tenta novamente.": "A kò lè pa àdírẹ́sì náà rẹ́. Gbìyànjú lẹ́ẹ̀kan sí i.",
+  "Não tens endereços temporários para apagar.": "O kò ní àdírẹ́sì ìgbà díẹ̀ láti parẹ́.",
+  "Selecciona o endereço a apagar": "Yan àdírẹ́sì tí o fẹ́ parẹ́",
+  "A apagar…": "Ó ń parẹ́…",
+  "Endereço temporário apagado.": "A ti pa àdírẹ́sì ìgbà díẹ̀ rẹ́."
 }

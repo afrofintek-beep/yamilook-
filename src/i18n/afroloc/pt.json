@@ -265,5 +265,14 @@
   "Coordenadas da portaria ou entrada pública": "Coordenadas da portaria ou entrada pública",
   "Opcional. Introduz apenas um ponto público que autorizas enviar ao Google Maps.": "Opcional. Introduz apenas um ponto público que autorizas enviar ao Google Maps.",
   "Indica coordenadas válidas para a entrada pública.": "Indica coordenadas válidas para a entrada pública.",
-  "Escolhe uma entrada pública diferente da morada.": "Escolhe uma entrada pública diferente da morada."
+  "Escolhe uma entrada pública diferente da morada.": "Escolhe uma entrada pública diferente da morada.",
+  "Apagar endereço": "Apagar endereço",
+  "Apagar endereço temporário": "Apagar endereço temporário",
+  "Os links e códigos QR de acesso deixam de abrir o endereço apagado.": "Os links e códigos QR de acesso deixam de abrir o endereço apagado.",
+  "Não foi possível carregar os endereços.": "Não foi possível carregar os endereços.",
+  "Não foi possível apagar o endereço. Tenta novamente.": "Não foi possível apagar o endereço. Tenta novamente.",
+  "Não tens endereços temporários para apagar.": "Não tens endereços temporários para apagar.",
+  "Selecciona o endereço a apagar": "Selecciona o endereço a apagar",
+  "A apagar…": "A apagar…",
+  "Endereço temporário apagado.": "Endereço temporário apagado."
 }

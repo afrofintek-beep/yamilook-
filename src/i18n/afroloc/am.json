@@ -265,5 +265,14 @@
   "Coordenadas da portaria ou entrada pública": "የበር ወይም የሕዝባዊ መግቢያ መጋጠሚያዎች",
   "Opcional. Introduz apenas um ponto público que autorizas enviar ao Google Maps.": "አማራጭ። ከGoogle Maps ጋር ለማጋራት የፈቀዱትን ሕዝባዊ ቦታ ብቻ ያስገቡ።",
   "Indica coordenadas válidas para a entrada pública.": "ለሕዝባዊ መግቢያው ትክክለኛ መጋጠሚያዎችን ያስገቡ።",
-  "Escolhe uma entrada pública diferente da morada.": "ከአድራሻው የተለየ ሕዝባዊ መግቢያ ይምረጡ።"
+  "Escolhe uma entrada pública diferente da morada.": "ከአድራሻው የተለየ ሕዝባዊ መግቢያ ይምረጡ።",
+  "Apagar endereço": "አድራሻ ሰርዝ",
+  "Apagar endereço temporário": "ጊዜያዊ አድራሻ ሰርዝ",
+  "Os links e códigos QR de acesso deixam de abrir o endereço apagado.": "የመዳረሻ አገናኞችና QR ኮዶች የተሰረዘውን አድራሻ ከእንግዲህ አይከፍቱም።",
+  "Não foi possível carregar os endereços.": "አድራሻዎቹን መጫን አልተቻለም።",
+  "Não foi possível apagar o endereço. Tenta novamente.": "አድራሻውን መሰረዝ አልተቻለም። እንደገና ሞክር።",
+  "Não tens endereços temporários para apagar.": "ሊሰረዙ የሚችሉ ጊዜያዊ አድራሻዎች የሉህም።",
+  "Selecciona o endereço a apagar": "የሚሰረዘውን አድራሻ ምረጥ",
+  "A apagar…": "በመሰረዝ ላይ…",
+  "Endereço temporário apagado.": "ጊዜያዊ አድራሻው ተሰርዟል።"
 }
