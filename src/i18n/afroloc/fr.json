@@ -265,5 +265,14 @@
   "Coordenadas da portaria ou entrada pública": "Coordonnées du portail ou de l’entrée publique",
   "Opcional. Introduz apenas um ponto público que autorizas enviar ao Google Maps.": "Facultatif. Indiquez uniquement un point public que vous autorisez à partager avec Google Maps.",
   "Indica coordenadas válidas para a entrada pública.": "Indiquez des coordonnées valides pour l’entrée publique.",
-  "Escolhe uma entrada pública diferente da morada.": "Choisissez une entrée publique distincte de l’adresse."
+  "Escolhe uma entrada pública diferente da morada.": "Choisissez une entrée publique distincte de l’adresse.",
+  "Apagar endereço": "Supprimer l’adresse",
+  "Apagar endereço temporário": "Supprimer une adresse temporaire",
+  "Os links e códigos QR de acesso deixam de abrir o endereço apagado.": "Les liens d’accès et les codes QR ne permettront plus d’ouvrir l’adresse supprimée.",
+  "Não foi possível carregar os endereços.": "Impossible de charger les adresses.",
+  "Não foi possível apagar o endereço. Tenta novamente.": "Impossible de supprimer l’adresse. Réessaie.",
+  "Não tens endereços temporários para apagar.": "Tu n’as aucune adresse temporaire à supprimer.",
+  "Selecciona o endereço a apagar": "Choisis l’adresse à supprimer",
+  "A apagar…": "Suppression…",
+  "Endereço temporário apagado.": "Adresse temporaire supprimée."
 }

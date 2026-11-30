@@ -265,5 +265,14 @@
   "Coordenadas da portaria ou entrada pública": "Makodhineti egedhi kana emusuwo weveruzhinji",
   "Opcional. Introduz apenas um ponto público que autorizas enviar ao Google Maps.": "Hazvimanikidzwi. Isa chete nzvimbo yeruzhinji yaunobvumira kugovera neGoogle Maps.",
   "Indica coordenadas válidas para a entrada pública.": "Isa makodhineti akarurama emusuwo weveruzhinji.",
-  "Escolhe uma entrada pública diferente da morada.": "Sarudza musuwo weveruzhinji wakasiyana nekero."
+  "Escolhe uma entrada pública diferente da morada.": "Sarudza musuwo weveruzhinji wakasiyana nekero.",
+  "Apagar endereço": "Dzima kero",
+  "Apagar endereço temporário": "Dzima kero yenguva pfupi",
+  "Os links e códigos QR de acesso deixam de abrir o endereço apagado.": "Manongedzo ekuwana nemakodhi eQR haachavhuri kero yakadzimwa.",
+  "Não foi possível carregar os endereços.": "Hatina kukwanisa kutora kero.",
+  "Não foi possível apagar o endereço. Tenta novamente.": "Hatina kukwanisa kudzima kero. Edza zvakare.",
+  "Não tens endereços temporários para apagar.": "Hauna kero dzenguva pfupi dzekudzima.",
+  "Selecciona o endereço a apagar": "Sarudza kero yekudzima",
+  "A apagar…": "Kudzima…",
+  "Endereço temporário apagado.": "Kero yenguva pfupi yadzimwa."
 }

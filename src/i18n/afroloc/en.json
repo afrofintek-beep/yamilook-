@@ -265,5 +265,14 @@
   "Coordenadas da portaria ou entrada pública": "Coordinates of the gate or public entrance",
   "Opcional. Introduz apenas um ponto público que autorizas enviar ao Google Maps.": "Optional. Enter only a public point you authorize sharing with Google Maps.",
   "Indica coordenadas válidas para a entrada pública.": "Enter valid coordinates for the public entrance.",
-  "Escolhe uma entrada pública diferente da morada.": "Choose a public entrance separate from the address."
+  "Escolhe uma entrada pública diferente da morada.": "Choose a public entrance separate from the address.",
+  "Apagar endereço": "Delete address",
+  "Apagar endereço temporário": "Delete temporary address",
+  "Os links e códigos QR de acesso deixam de abrir o endereço apagado.": "Access links and QR codes will stop opening the deleted address.",
+  "Não foi possível carregar os endereços.": "Could not load addresses.",
+  "Não foi possível apagar o endereço. Tenta novamente.": "Could not delete the address. Try again.",
+  "Não tens endereços temporários para apagar.": "You have no temporary addresses to delete.",
+  "Selecciona o endereço a apagar": "Select the address to delete",
+  "A apagar…": "Deleting…",
+  "Endereço temporário apagado.": "Temporary address deleted."
 }

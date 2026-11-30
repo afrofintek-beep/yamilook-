@@ -265,5 +265,14 @@
   "Coordenadas da portaria ou entrada pública": "Kuratibu za lango au kiingilio cha umma",
   "Opcional. Introduz apenas um ponto público que autorizas enviar ao Google Maps.": "Si lazima. Weka tu eneo la umma ambalo unaruhusu kushirikiwa na Google Maps.",
   "Indica coordenadas válidas para a entrada pública.": "Weka kuratibu sahihi za kiingilio cha umma.",
-  "Escolhe uma entrada pública diferente da morada.": "Chagua kiingilio cha umma tofauti na anwani."
+  "Escolhe uma entrada pública diferente da morada.": "Chagua kiingilio cha umma tofauti na anwani.",
+  "Apagar endereço": "Futa anwani",
+  "Apagar endereço temporário": "Futa anwani ya muda",
+  "Os links e códigos QR de acesso deixam de abrir o endereço apagado.": "Viungo vya ufikiaji na misimbo ya QR havitafungua tena anwani iliyofutwa.",
+  "Não foi possível carregar os endereços.": "Imeshindwa kupakia anwani.",
+  "Não foi possível apagar o endereço. Tenta novamente.": "Imeshindwa kufuta anwani. Jaribu tena.",
+  "Não tens endereços temporários para apagar.": "Huna anwani za muda za kufuta.",
+  "Selecciona o endereço a apagar": "Chagua anwani ya kufuta",
+  "A apagar…": "Inafuta…",
+  "Endereço temporário apagado.": "Anwani ya muda imefutwa."
 }
