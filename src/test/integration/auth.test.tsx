@@ -224,22 +224,30 @@ describe('Authentication Flow', () => {
       expect(screen.getByRole('button', { name: /criar conta/i })).toBeInTheDocument();
     });
 
-    it('shows password requirements as user types', async () => {
+    it('shows pending password requirements before typing and updates each one live', async () => {
       renderWithAuth(<RegisterForm />);
 
       const passwordInput = screen.getByPlaceholderText('••••••••');
+      const minimum = screen.getByText('Pelo menos 8 caracteres');
+      const uppercase = screen.getByText('Uma letra maiúscula');
+      const lowercase = screen.getByText('Uma letra minúscula');
+      const number = screen.getByText('Um número');
+      for (const criterion of [minimum, uppercase, lowercase, number]) {
+        expect(criterion).toHaveClass('text-muted-foreground');
+      }
 
-      // Initially no requirements shown
-      expect(screen.queryByText(/pelo menos 8 caracteres/i)).not.toBeInTheDocument();
-
-      // Type a password to show requirements
-      fireEvent.change(passwordInput, { target: { value: 'a' } });
-
+      fireEvent.change(passwordInput, { target: { value: 'Aa123456' } });
       await waitFor(() => {
-        expect(screen.getByText(/pelo menos 8 caracteres/i)).toBeInTheDocument();
-        expect(screen.getByText(/uma letra maiúscula/i)).toBeInTheDocument();
-        expect(screen.getByText(/uma letra minúscula/i)).toBeInTheDocument();
-        expect(screen.getByText(/um número/i)).toBeInTheDocument();
+        for (const criterion of [minimum, uppercase, lowercase, number]) {
+          expect(criterion).toHaveClass('text-green-600');
+        }
+      });
+      fireEvent.change(passwordInput, { target: { value: 'Aa' } });
+      await waitFor(() => {
+        expect(minimum).toHaveClass('text-muted-foreground');
+        expect(number).toHaveClass('text-muted-foreground');
+        expect(uppercase).toHaveClass('text-green-600');
+        expect(lowercase).toHaveClass('text-green-600');
       });
     });
 

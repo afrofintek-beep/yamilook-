@@ -4,7 +4,7 @@ import { getYamilookPublicUrl } from '@/lib/public-site';
 import { registrationEmailLanguage } from '@/lib/registration-email';
 import { captureReferralCode, getReferralCode, clearReferralCode } from '@/lib/referral';
 import { buildInvitationSignupMetadata, createRegisterSchema, hasInviteCodeInSearch, accessCodeSchema, type RegisterFormValues } from '@/lib/invitation-registration';
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useId, useRef, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Eye, EyeOff, Loader2, Mail, Lock, User, AtSign, Check, X, KeyRound } from 'lucide-react';
@@ -24,6 +24,7 @@ import { toast } from 'sonner';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
+import { PasswordRequirementList } from './PasswordRequirementList';
 import { SocialLoginButtons } from './SocialLoginButtons';
 import { triggerCelebrationConfetti } from '@/lib/confetti';
 
@@ -31,6 +32,7 @@ import { triggerCelebrationConfetti } from '@/lib/confetti';
 export function RegisterForm() {
   useUiLocale();
   const { t, i18n } = useTranslation();
+  const passwordId = useId();
   const [isInvitationSignup] = useState(() => hasInviteCodeInSearch(window.location.search));
   const registerSchema = useMemo(() => createRegisterSchema(isInvitationSignup), [isInvitationSignup, uiLocale()]);
   const [showPassword, setShowPassword] = useState(false);
@@ -43,13 +45,6 @@ export function RegisterForm() {
   const navigate = useNavigate();
   const returnToCommunity = afrolocReturn(useLocation().search);
   const communitySearch = returnToCommunity ? `?next=${(encodeURIComponent(returnToCommunity))}` : "";
-
-  const passwordRequirements = [
-    { regex: /.{8,}/, label: t('auth.passwordRequirements.minLength') },
-    { regex: /[A-Z]/, label: t('auth.passwordRequirements.uppercase') },
-    { regex: /[a-z]/, label: t('auth.passwordRequirements.lowercase') },
-    { regex: /[0-9]/, label: t('auth.passwordRequirements.number') },
-  ];
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -68,6 +63,14 @@ export function RegisterForm() {
   };
 
   const password = form.watch('password');
+  const passwordRequirementsId = passwordId + '-requirements';
+  const passwordErrorId = passwordId + '-error';
+  const passwordRequirements = [
+    { met: password.length >= 8, label: t('auth.passwordRequirements.minLength') },
+    { met: /[A-Z]/.test(password), label: t('auth.passwordRequirements.uppercase') },
+    { met: /[a-z]/.test(password), label: t('auth.passwordRequirements.lowercase') },
+    { met: /[0-9]/.test(password), label: t('auth.passwordRequirements.number') },
+  ];
 
   const checkAccessCode = async (code: string) => {
     const version = ++codeCheckVersion.current;
@@ -436,10 +439,11 @@ export function RegisterForm() {
                   <div className={fieldState.error ? "animate-shake" : ""}>
                     <div className="relative">
                       <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                      <FormControl>
+                      <FormControl aria-describedby={fieldState.error ? `${passwordRequirementsId} ${passwordErrorId}` : passwordRequirementsId}>
                         <Input
                           {...field}
                           type={showPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
                           placeholder="••••••••"
                           className={`pl-10 pr-10 h-12 rounded-xl bg-secondary/50 border-0 focus:ring-2 focus:ring-primary ${fieldState.error ? 'ring-2 ring-destructive' : ''}`}
                           disabled={isLoading}
@@ -458,30 +462,8 @@ export function RegisterForm() {
                       </button>
                     </div>
                   </div>
-                {password && (
-                  <div className="mt-3 space-y-2">
-                    {passwordRequirements.map((req, i) => {
-                      const isMet = req.regex.test(password);
-                      return (
-                        <div
-                          key={i}
-                          className={cn(
-                            'flex items-center gap-2 text-sm transition-colors',
-                            isMet ? 'text-green-600' : 'text-muted-foreground'
-                          )}
-                        >
-                          {isMet ? (
-                            <Check className="w-4 h-4" />
-                          ) : (
-                            <div className="w-4 h-4 rounded-full border-2 border-current" />
-                          )}
-                          {req.label}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-                <FormMessage />
+                <PasswordRequirementList id={passwordRequirementsId} requirements={passwordRequirements} />
+                <FormMessage id={passwordErrorId} />
               </FormItem>
             )}
           />

@@ -2,13 +2,14 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface PasswordRequirementListProps {
+  id?: string;
   requirements: { label: string; met: boolean }[];
   className?: string;
 }
 
-export function PasswordRequirementList({ requirements, className }: PasswordRequirementListProps) {
+export function PasswordRequirementList({ id, requirements, className }: PasswordRequirementListProps) {
   return (
-    <ul className={cn('space-y-1', className)}>
+    <ul id={id} className={cn('space-y-1', className)}>
       {requirements.map(({ label, met }) => (
         <li key={label} className={cn('flex items-center gap-2 text-xs transition-colors', met ? 'text-green-600' : 'text-muted-foreground')}>
           {met ? (
