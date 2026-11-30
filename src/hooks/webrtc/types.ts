@@ -18,6 +18,7 @@ export interface CallState {
   peerOnHold?: boolean;
   isMuted: boolean;
   isVideoEnabled: boolean;
+  isCameraChanging?: boolean;
   isScreenSharing: boolean;
   screenStream: MediaStream | null;
   remoteScreenStreams?: Map<string, MediaStream>;

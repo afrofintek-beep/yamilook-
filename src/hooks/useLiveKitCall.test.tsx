@@ -355,15 +355,44 @@ it('keeps an answered voice connection when the optional camera fails', async ()
   expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Câmara indisponível' }));
 });
 
-it('keeps remote streams stable when only the local camera changes', async () => {
+it('adds and removes video in the same connected voice call without interrupting audio', async () => {
   const { result } = renderHook(useLiveKitCall);
   await act(async () => { await result.current.initiateCall('other', 'voice'); });
   const room = m.rooms[0];
   room.remoteParticipants.set('other', { identity: 'other', trackPublications: new Map([['audio', { isSubscribed: true, track: { kind: 'audio', mediaStreamTrack: { kind: 'audio' } } }]]) });
   act(() => room.emit('TrackSubscribed'));
+  expect(room.localParticipant.setCameraEnabled).not.toHaveBeenCalled();
+  expect(result.current.state.isVideoEnabled).toBe(false);
   const before = result.current.state.remoteStreams.get('other');
   await act(async () => { await result.current.toggleVideo(); });
+  expect(result.current.state.isVideoEnabled).toBe(true);
+  expect(m.media).toHaveBeenLastCalledWith('call-id', 'me', undefined, true);
+  await act(async () => { await result.current.toggleVideo(); });
+  expect(result.current.state.isVideoEnabled).toBe(false);
+  expect(m.media).toHaveBeenLastCalledWith('call-id', 'me', undefined, false);
+  expect(result.current.state).toMatchObject({ callType: 'voice', callId: 'call-id', callStatus: 'connected' });
   expect(result.current.state.remoteStreams.get('other')).toBe(before);
+  expect(room.localParticipant.setMicrophoneEnabled).not.toHaveBeenCalled();
+  expect(room.disconnect).not.toHaveBeenCalled();
+});
+
+it('stops a camera authorized after hangup and ignores repeated taps during permission', async () => {
+  let allow!: () => void;
+  m.camera.mockImplementation(() => new Promise<void>(resolve => { allow = resolve; }));
+  const { result } = renderHook(useLiveKitCall);
+  await act(async () => { await result.current.initiateCall('other', 'voice'); });
+  const room = m.rooms[0];
+  const stop = vi.fn();
+  room.localParticipant.getTrackPublication = () => ({ videoTrack: { stop } });
+  let pending!: Promise<void>;
+  act(() => { pending = result.current.toggleVideo(); });
+  expect(result.current.state.isCameraChanging).toBe(true);
+  await act(async () => { await result.current.toggleVideo(); });
+  expect(m.camera).toHaveBeenCalledTimes(1);
+  await act(async () => { await result.current.endCall(); allow(); await pending; });
+  expect(stop).toHaveBeenCalledOnce();
+  expect(m.media).not.toHaveBeenCalled();
+  expect(result.current.state.callStatus).toBe('ended');
 });
 it('separates remote screen video from camera without claiming local sharing', async () => {
   const { result } = renderHook(useLiveKitCall);

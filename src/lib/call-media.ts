@@ -26,6 +26,10 @@ export function sameTracks(a: readonly MediaStreamTrack[], b: readonly MediaStre
   return a.length === b.length && a.every((track, index) => track === b[index]);
 }
 
+export function hasCallVideo(stream?: MediaStream | null) {
+  return stream?.getVideoTracks().some(track => track.enabled && track.readyState === 'live') ?? false;
+}
+
 /** Reuse unchanged streams, but publish a new snapshot when tracks are replaced. */
 export function reconcileCallStream(previous: MediaStream | undefined, tracks: readonly Track[]) {
   const mediaTracks = tracks.map(track => track.mediaStreamTrack);

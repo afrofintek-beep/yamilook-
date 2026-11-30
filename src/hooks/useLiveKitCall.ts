@@ -40,6 +40,7 @@ export function useLiveKitCall() {
   const parked = useRef<{ mic: boolean; camera: boolean } | null>(null);
   const streams = useRef(new Map<string, MediaStream>());
   const roomRef = useRef<Room | null>(null);
+  const changingCamera = useRef<Room | null>(null);
   const sdkRef = useRef<typeof import('livekit-client')>();
   const callRef = useRef<string | null>(null);
   const generation = useRef(0);
@@ -80,6 +81,7 @@ export function useLiveKitCall() {
     effects.current = { ...DEFAULT_EFFECTS };
     const room = roomRef.current;
     roomRef.current = null;
+    changingCamera.current = null;
     // Stop hardware synchronously, even if disconnect/network never completes.
     room?.localParticipant.trackPublications.forEach(p => p.track?.stop());
     room?.removeAllListeners();
@@ -375,16 +377,43 @@ export function useLiveKitCall() {
     catch { toast({ title: uiText("Não foi possível alterar o microfone"), variant: 'destructive' }); }
   }, [refresh, user]);
   const toggleVideo = useCallback(async () => {
-    const room = roomRef.current; if (!room) return;
+    const room = roomRef.current;
+    const id = callRef.current;
+    if (!room || !id || !microphonePublished.current || parked.current || changingCamera.current === room) return;
+    const enable = !room.localParticipant.isCameraEnabled;
+    changingCamera.current = room;
+    setState(s => ({ ...s, isCameraChanging: true }));
     try {
       const track = room.localParticipant.getTrackPublication(sdkRef.current!.Track.Source.Camera)?.videoTrack;
       if (track && rawCamera.current) await track.replaceTrack(rawCamera.current, true);
+      if (roomRef.current !== room || parked.current) return;
       processor.current?.stop(); processor.current = null; rawCamera.current = null;
       effects.current = { ...DEFAULT_EFFECTS };
-      await room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled); refresh(room);
-      if (callRef.current && user) await lifecycleRef.current.updateMediaStatus(callRef.current, user.id, undefined, room.localParticipant.isCameraEnabled);
+      await room.localParticipant.setCameraEnabled(enable);
+      if (roomRef.current !== room) {
+        room.localParticipant.getTrackPublication(sdkRef.current!.Track.Source.Camera)?.videoTrack?.stop();
+        return;
+      }
+      if (parked.current) {
+        if (room.localParticipant.isCameraEnabled) await room.localParticipant.setCameraEnabled(false);
+        return;
+      }
+      refresh(room);
+      if (user) await lifecycleRef.current.updateMediaStatus(id, user.id, undefined, room.localParticipant.isCameraEnabled);
+    } catch {
+      if (roomRef.current === room && !parked.current) {
+        toast({
+          title: uiText("Não foi possível alterar a câmara"),
+          description: enable ? uiText("A chamada continua por voz. Podes voltar a ligar a câmara.") : undefined,
+          variant: 'destructive',
+        });
+      }
+    } finally {
+      if (changingCamera.current === room) {
+        changingCamera.current = null;
+        setState(s => ({ ...s, isCameraChanging: false }));
+      }
     }
-    catch { toast({ title: uiText("Não foi possível alterar a câmara"), variant: 'destructive' }); }
   }, [refresh, user]);
   const toggleScreenShare = useCallback(async () => {
     const room = roomRef.current; if (!room) return;

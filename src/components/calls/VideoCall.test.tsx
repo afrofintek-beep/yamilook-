@@ -2,11 +2,27 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { VideoCall } from './VideoCall';
 const { controls, checkIsHost, callState } = vi.hoisted(() => ({
-  callState: { callStatus: 'connected', connectionState: 'connected' },
+  callState: {
+    callStatus: 'connected',
+    connectionState: 'connected',
+    isVideoEnabled: true,
+    isCameraChanging: false,
+    localStream: null as MediaStream | null,
+  },
   controls: {toggleMute:vi.fn(),toggleVideo:vi.fn(),toggleScreenShare:vi.fn(),flipCamera:vi.fn(),setVirtualBackground:vi.fn(),raiseHand:vi.fn(),sendReaction:vi.fn(),endCall:vi.fn()},
   checkIsHost:vi.fn().mockResolvedValue(false),
 }));
-vi.mock('./ActiveCallProvider',()=>({useActiveCallRequired:()=>({...controls,webRTCState:{isMuted:false,isVideoEnabled:true,isScreenSharing:false,remoteStreams:new Map(),localStream:null,...callState}})}));
+vi.mock('./ActiveCallProvider', async () => {
+  const { CallConnectionStatus } = await import('./CallConnectionStatus');
+  return {
+    useActiveCallRequired: () => ({
+      ...controls,
+      canEnableCameraInVoiceCall: true,
+      callIndicator: <CallConnectionStatus online={callState.connectionState === 'connected'} label="A estabelecer ligação…" />,
+      webRTCState: { isMuted: false, isScreenSharing: false, remoteStreams: new Map(), ...callState },
+    }),
+  };
+});
 vi.mock('@/hooks/useHostControls',()=>({useHostControls:()=>({checkIsHost})}));
 vi.mock('./ParticipantGrid',()=>({ParticipantGrid:()=> <div data-testid="call-media" />}));
 vi.mock('./CallChatPanel',()=>({CallChatPanel:()=> <div>Papo aberto</div>}));
@@ -19,7 +35,10 @@ vi.mock('./WaitingRoomPanel',()=>({WaitingRoomPanel:()=>null}));
 vi.mock('./BreakoutRoomsPanel',()=>({BreakoutRoomsPanel:()=>null}));
 vi.mock('./HostControlsPanel',()=>({HostControlsPanel:()=>null}));
 const participant={id:'p',user_id:'other',display_name:'Participante de teste',avatar_url:null,is_muted:false,is_video_enabled:true,is_screen_sharing:false,is_hand_raised:false,is_spotlight:false};
-beforeEach(()=>{callState.callStatus='connected';callState.connectionState='connected';Object.values(controls).forEach(mock=>mock.mockReset());});
+beforeEach(()=>{
+  Object.assign(callState, { callStatus: 'connected', connectionState: 'connected', isVideoEnabled: true, isCameraChanging: false, localStream: null });
+  Object.values(controls).forEach(mock=>mock.mockReset());
+});
 afterEach(cleanup);
 function setup(){const onEndCall=vi.fn();render(<VideoCall callId="call" callType="video" participants={[participant]} onEndCall={onEndCall} />);return {onEndCall};}
 it('wires microphone, camera, flip and hangup to the active call',()=>{
@@ -30,6 +49,35 @@ it('wires microphone, camera, flip and hangup to the active call',()=>{
   expect(controls.toggleMute).toHaveBeenCalledOnce();expect(controls.toggleVideo).toHaveBeenCalledOnce();expect(controls.flipCamera).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button',{name:'Desligar chamada'}));
   expect(controls.endCall).toHaveBeenCalledOnce();expect(onEndCall).toHaveBeenCalledOnce();
+});
+
+it('shows the camera control during a voice call and keeps chat open as video is added and removed', () => {
+  callState.isVideoEnabled = false;
+  const onEndCall = vi.fn();
+  const call = () => <VideoCall callId="call" callType="voice" participants={[participant]} onEndCall={onEndCall} />;
+  const { rerender } = render(call());
+  const chat = screen.getByText('Papo aberto');
+  expect(screen.queryByRole('button', { name: 'Ampliar o meu vídeo' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Ligar câmara' }));
+  expect(controls.toggleVideo).toHaveBeenCalledTimes(1);
+
+  callState.isCameraChanging = true;
+  rerender(call());
+  expect(screen.getByRole('button', { name: 'Ligar câmara' })).toBeDisabled();
+
+  callState.isCameraChanging = false;
+  callState.isVideoEnabled = true;
+  callState.localStream = { getVideoTracks: () => [{ enabled: true, readyState: 'live' }] } as unknown as MediaStream;
+  rerender(call());
+  expect(screen.getByRole('button', { name: 'Ampliar o meu vídeo' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Desligar câmara' }));
+  expect(controls.toggleVideo).toHaveBeenCalledTimes(2);
+
+  callState.isVideoEnabled = false;
+  rerender(call());
+  expect(screen.queryByRole('button', { name: 'Ampliar o meu vídeo' })).toBeNull();
+  expect(screen.getByText('Papo aberto')).toBe(chat);
+  expect(onEndCall).not.toHaveBeenCalled();
 });
 it('opens participants and settings rather than only toggling unused state',async()=>{
   setup();
