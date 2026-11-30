@@ -1,5 +1,13 @@
 name: Remote residence cards
 on:
+  pull_request:
+    paths:
+      - 'src/components/residence/**'
+      - 'src/lib/residence*'
+      - 'src/features/afroloc-card/**'
+      - 'tests/remote-residence/**'
+      - 'tests/afroloc-experience/remote-residence.test.mjs'
+      - '.github/workflows/remote-residence.yml'
   push:
     branches: [main, 'fix/remote-residence-card']
     paths:
@@ -10,6 +18,8 @@ on:
       - 'tests/afroloc-experience/remote-residence.test.mjs'
       - 'supabase/migrations/*remote_residence_map.sql'
       - '.github/workflows/remote-residence.yml'
+permissions:
+  contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest

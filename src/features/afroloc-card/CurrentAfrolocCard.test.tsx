@@ -59,7 +59,7 @@ it('opens the card of the clicked address instead of a different residence',asyn
 it('prefers the base residence card when the clicked address has the same code',async()=>{
  state.saved=[{id:'saved-address',code:state.profile.afroloc_code,label:'Casa',status:'pending',created_at:'2026-01-01',expires_at:'2099-01-01'}];
  render(<MemoryRouter initialEntries={[{pathname:'/afroloc/cartao',state:{afrolocAddressId:'saved-address'}}]}><CurrentAfrolocCard/></MemoryRouter>);
- await waitFor(()=>expect(screen.getByRole('img')).toBeVisible());expect(screen.getByRole('combobox',{name:'Endereço'})).toHaveValue('residence');expect(screen.getByRole('button',{name:'Ver no mapa'})).toBeEnabled();
+ await waitFor(()=>expect(screen.getByRole('img')).toBeVisible());expect(screen.getByRole('combobox',{name:'Endereço'})).toHaveValue('residence');expect(screen.getByRole('button',{name:'Ver na NJILA'})).toBeEnabled();
 });
 it('does not substitute a different card when the requested address is unavailable',async()=>{
  render(<MemoryRouter initialEntries={[{pathname:'/afroloc/cartao',state:{afrolocAddressId:'not-owned'}}]}><CurrentAfrolocCard/></MemoryRouter>);
@@ -70,7 +70,7 @@ it('places the card and primary actions before collapsed details and management'
  const {container}=render(<MemoryRouter><CurrentAfrolocCard/></MemoryRouter>);
  const card=await screen.findByRole('img');
  expect(card.compareDocumentPosition(screen.getByRole('button',{name:'Partilhar cartão'}))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
- await waitFor(()=>expect(screen.getByRole('button',{name:'Ver no mapa'})).toBeEnabled());
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Ver na NJILA'})).toBeEnabled());
  expect(container.querySelector('section[aria-label="Cartão AFROLOC"] a')).toHaveAttribute('href',expect.stringContaining('/afroloc/acesso/'));
  for(const panel of container.querySelectorAll('details'))expect(panel.open).toBe(false);
  expect(screen.queryByRole('menuitem',{name:'Guardar imagem'})).toBeNull();

@@ -80,7 +80,7 @@ function LocationVisit(){
    </Button>
   </header>
   <h1 className="text-xl font-semibold">{t("Localização AFROLOC")}</h1><p className="text-sm text-muted-foreground">{t("LOCACCESS · Consulta experimental protegida")}</p><p role="status">{t(message,{distance:result?.radius||0})}</p>
-  <NjilaJourney key={handle} handle={handle} planRoute={window.location.hash==='#njila'}/>
+  <NjilaJourney key={`${handle}:${retry}`} handle={handle} planRoute={window.location.hash==='#njila'}/>
   {googleMaps&&result?.hasExternalRoute===true&&(
    <details className="rounded-lg border p-3">
     <summary className="cursor-pointer font-medium">{t('Formas de lá chegar')}</summary>
