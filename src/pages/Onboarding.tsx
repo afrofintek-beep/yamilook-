@@ -4,6 +4,7 @@ import { createSignupOnboarding, recoverSignupOnboarding, resumeOnboardingStep }
 import { legalLabel } from '@/i18n/legal-labels';
 import { onboardingImage } from '@/components/auth/onboarding-images';
 import { EntryLanguageSelector } from '@/components/auth/EntryLanguageSelector';
+import { PasswordRequirementList } from '@/components/auth/PasswordRequirementList';
 import { businessDates } from '@/lib/business-dates';
 import { businessCopy } from '@/lib/business-entry';
 import { trustedCopy } from '@/features/trusted-invites/copy';
@@ -291,13 +292,13 @@ export default function Onboarding() {
 
   // Password validation
   const passwordRequirements = [
-    { regex: /.{8,}/, label: t("auth.minCharacters") },
-    { regex: /[A-Z]/, label: t("auth.uppercase") },
-    { regex: /[a-z]/, label: t("auth.lowercase") },
-    { regex: /[0-9]/, label: t("auth.number") },
+    { met: /.{8,}/.test(password), label: t("auth.minCharacters") },
+    { met: /[A-Z]/.test(password), label: t("auth.uppercase") },
+    { met: /[a-z]/.test(password), label: t("auth.lowercase") },
+    { met: /[0-9]/.test(password), label: t("auth.number") },
   ];
 
-  const isPasswordValid = passwordRequirements.every(req => req.regex.test(password));
+  const isPasswordValid = passwordRequirements.every(req => req.met);
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const isRegisterFormValid = displayName.length >= 2 && username.length >= 3 && isEmailValid && isPasswordValid && usernameAvailable !== false;
 
@@ -1135,17 +1136,7 @@ export default function Onboarding() {
                   </button>
                 </div>
                 {password && (
-                  <div className="mt-2 space-y-1">
-                    {passwordRequirements.map((req, i) => {
-                      const isMet = req.regex.test(password);
-                      return (
-                        <div key={i} className={cn('flex items-center gap-2 text-xs transition-colors', isMet ? 'text-green-600' : 'text-muted-foreground')}>
-                          {isMet ? <Check className="w-3 h-3" /> : <div className="w-3 h-3 rounded-full border border-current" />}
-                          {req.label}
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <PasswordRequirementList requirements={passwordRequirements} className="mt-2" />
                 )}
               </div>
             </div>
