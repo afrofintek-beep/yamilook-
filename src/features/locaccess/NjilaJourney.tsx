@@ -13,19 +13,21 @@ type Fix = Point & {accuracy:number; timestamp:number};
 export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:boolean}) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [expanded, setExpanded] = useState(true);
+  const [driving, setDriving] = useState(false);
+  const fullScreen = expanded || driving;
   useEffect(() => {
-    if (!expanded) return;
+    if (!fullScreen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setExpanded(false);
+      if (event.key === 'Escape' && !driving) setExpanded(false);
     };
     window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKey);
     };
-  }, [expanded]);
+  }, [fullScreen, driving]);
   const channel = useRef<string|null>(null);
   const compass=useJourneyCompass(reading=>{
     if(channel.current)frame.current?.contentWindow?.postMessage({type:'locaccess-heading',audience:channel.current,...reading},NJILA);
@@ -48,6 +50,7 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
     };
     const clear=()=>{
       stopCompass();
+      setDriving(false);
       generation++;
       pending=null;
       held=undefined;
@@ -121,6 +124,9 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
           fix={lat:p.lat,lon:p.lon,accuracy:p.accuracy,timestamp:p.timestamp};void refresh();
         }
       }
+      if(data?.type==='locaccess-driving'&&data.audience===audience&&typeof data.active==='boolean'){
+        if(!data.active||(unexpired()&&!document.hidden&&((connected&&navigator.onLine)||mayContinueOffline())))setDriving(data.active);
+      }
     };
     const pause=()=>{clear();};
     const offline=()=>{
@@ -141,20 +147,24 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
     const timer=setInterval(()=>{if(held&&!unexpired())expire();void refresh();},5000);
     return()=>{active=false;clear();clearInterval(timer);window.removeEventListener('message',receive);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',pause);window.removeEventListener('online',online);document.removeEventListener('visibilitychange',visibility);};
   },[handle,stopCompass,startCompass]);
-  return <section className={expanded
-    ? 'fixed inset-0 z-[9999] flex min-h-0 flex-col gap-2 bg-background p-2'
+  return <section className={fullScreen
+    ? 'fixed inset-x-0 top-0 z-[9999] flex h-[100dvh] min-h-0 flex-col bg-background'
     : 'flex min-w-0 flex-col gap-2'}
-    style={expanded ? {paddingTop:'max(.5rem, env(safe-area-inset-top))', paddingBottom:'max(.5rem, env(safe-area-inset-bottom))'} : undefined}>
-    <div className="flex flex-wrap items-center gap-2">
+    style={fullScreen ? {
+      paddingTop:'env(safe-area-inset-top)', paddingBottom:'env(safe-area-inset-bottom)',
+      paddingLeft:'env(safe-area-inset-left)', paddingRight:'env(safe-area-inset-right)',
+    } : undefined}>
+    {!driving && <div className={expanded ? 'flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1' : 'flex flex-wrap items-center gap-x-3 gap-y-1'}>
       <button type="button" aria-pressed={expanded}
         onClick={()=>setExpanded(value=>!value)}
-        className="min-h-11 rounded-xl bg-foreground px-4 py-2 font-semibold text-background">
+        className="min-h-11 rounded-lg border px-3 py-1 text-sm font-semibold">
         {t(expanded?'Reduzir mapa':'Ecrã inteiro')}
       </button>
-    </div>
-    <p role="status" className="text-sm font-medium leading-snug">{t(message)}</p>
+      <p role="status" className="min-w-0 flex-1 text-sm font-medium leading-snug">{t(message)}</p>
+    </div>}
+    {driving && message.startsWith('Sem rede.') && <p role="status" className="px-2 py-1 text-sm">{t(message)}</p>}
     <iframe ref={frame} title="NJILA" src={NJILA+'/?from=yamilook&purpose=locaccess&embedded=1&lang='+encodeURIComponent(uiLocale())+(planRoute?'&intent=route':'')}
-      className={expanded ? 'min-h-0 w-full flex-1 border-0' : 'w-full rounded-xl border'} style={expanded ? undefined : {height:'80dvh'}} referrerPolicy="origin"
+      className={fullScreen ? 'min-h-0 w-full flex-1 border-0' : 'w-full rounded-xl border'} style={fullScreen ? undefined : {height:'80dvh'}} referrerPolicy="origin"
       sandbox="allow-scripts allow-same-origin" allow="geolocation; camera; accelerometer; gyroscope; magnetometer"/>
   </section>;
 }
