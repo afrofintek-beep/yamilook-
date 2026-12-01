@@ -1,4 +1,4 @@
-import {act,cleanup,render,screen} from '@testing-library/react';
+import {act,cleanup,fireEvent,render,screen} from '@testing-library/react';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 const api=vi.hoisted(()=>({call:vi.fn()}));
 vi.mock('./api',()=>({locaccess:api.call,validHandle:()=>true}));
@@ -41,6 +41,30 @@ it('expires locally when renewal hangs and ignores a late response after going o
 });
 
 const issued=(extra:Record<string,unknown>={})=>({status:'ready',point:{lat:-8,lon:13},expiresAt:new Date(Date.now()+20000).toISOString(),...extra});
+
+it('expands a reduced LOCACCESS map for a verified drive and restores it when the trip ends or access expires',async()=>{
+ api.call.mockResolvedValue(issued());
+ const {send,frame}=await show();
+ fireEvent.click(screen.getByRole('button',{name:'Reduzir mapa'}));
+ const start={type:'locaccess-driving',audience,active:true};
+ await send(start);
+ expect(screen.getByRole('button',{name:'Ecrã inteiro'})).toBeVisible();
+ await send({type:'locaccess-ready',audience});
+ await send(start,'https://invalid.example');
+ await send(start,origin,window);
+ await send({...start,audience:'00000000-0000-4000-8000-000000000002'});
+ expect(screen.getByRole('button',{name:'Ecrã inteiro'})).toBeVisible();
+ await send(start);
+ expect(screen.queryByRole('button',{name:'Ecrã inteiro'})).not.toBeInTheDocument();
+ expect(frame.parentElement).toHaveClass('fixed');
+ await send({...start,active:false});
+ expect(screen.getByRole('button',{name:'Ecrã inteiro'})).toBeVisible();
+ await send(start);
+ api.call.mockImplementation(()=>new Promise(()=>{}));
+ await act(async()=>vi.advanceTimersByTimeAsync(20000));
+ expect(screen.getByRole('button',{name:'Ecrã inteiro'})).toBeVisible();
+ expect(screen.getByTitle('NJILA')).toBe(frame);
+});
 const disconnected=async()=>act(async()=>{
  Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.dispatchEvent(new Event('offline'));
 });
