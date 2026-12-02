@@ -21,6 +21,7 @@ import PaposLogin from './PaposLogin';
 import PaposInstall from './PaposInstall';
 import PaposConversations from './PaposConversations';
 import { usePaposViewport } from './usePaposViewport';
+const MaguelaAuthorization = lazy(() => import("@/features/maguela-login/Authorization"));
 const BillingPilot = lazy(() => import("@/features/billing/BillingPilot"));
 const PaymentPoint = lazy(() => import("@/features/payment-point/PaymentPoint"));
 const KumbuWallet = lazy(() => import("@/features/kumbu/routes/KumbuWallet"));
@@ -82,6 +83,7 @@ function PaposRuntime() {
     {updateReady && <aside className="fixed top-0 safe-top inset-x-0 z-[200] p-3 bg-primary text-primary-foreground flex items-center justify-between gap-3"><span className="text-sm">{uiText("Nova versão disponível. Durante uma chamada, a atualização aguarda o seu fim.")}</span><Button variant="outline" onClick={() => deferCallUpdate(() => window.location.reload())}>{uiText("Atualizar")}</Button></aside>}
     <PaposBoundary><Suspense fallback={<Loading />}><Routes>
       <Route path="/login" element={<PaposLogin />} /><Route path="/welcome" element={<Navigate to="/login" replace />} />
+      <Route path="/maguela-login" element={<MaguelaAuthorization kosolola />} />
       <Route path="/install" element={<PaposInstall />} />
       <Route element={<PaposGate><PaposCallLayout /></PaposGate>}>
       <Route path="/" element={<Navigate to="/papos" replace />} />

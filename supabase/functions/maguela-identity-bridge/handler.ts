@@ -10,9 +10,11 @@ export type BridgeDeps={
  eligible:(req:Request,subject:string)=>Promise<boolean>;
  redeem:(challenge:string,subject:string)=>Promise<{linked:false;pending:true;confirmation:string}|null>;
 };
-const reply=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":"https://www.yamilook.com","access-control-allow-headers":"authorization,apikey,content-type,x-client-info","access-control-allow-methods":"POST, OPTIONS","vary":"Origin"}});
+const response=(origin:string,value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":origin,"access-control-allow-headers":"authorization,apikey,content-type,x-client-info","access-control-allow-methods":"POST, OPTIONS","vary":"Origin"}});
 export function createBridge(deps:BridgeDeps){
  return async(req:Request)=>{
+  const kosolola=req.headers.get("Origin")==="https://kosolola.com";
+  const reply=(value:unknown,status=200)=>response(kosolola?"https://kosolola.com":"https://www.yamilook.com",value,status);
   if(req.method==="OPTIONS")return reply({});
   if(req.method!=="POST")return reply({ok:false},405);
   if(!deps.enabled()&&!deps.managementEnabled()&&!deps.loginEnabled?.())return reply({ok:false,reason:"integration_pending"},503);
@@ -24,6 +26,7 @@ export function createBridge(deps:BridgeDeps){
    while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>1024){await reader.cancel();return reply({ok:false},400)}chunks.push(value)}
    const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
    const input=JSON.parse(new TextDecoder().decode(bytes));
+   if(kosolola && input?.action!=="authorize-login")return reply({ok:false},403);
    if(input?.action==="authorize-login"){
     if(!deps.loginEnabled?.()||!deps.authorizeLogin)return reply({ok:false,reason:"integration_pending"},503);
     if(input.consent!==true||typeof input.origin!=="string"||typeof input.challenge!=="string"||!/^[a-f0-9]{64}$/.test(input.challenge)||Object.keys(input).some(k=>!["action","origin","challenge","consent"].includes(k)))return reply({ok:false,reason:"invalid_request"},400);
