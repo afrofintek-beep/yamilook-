@@ -1,3 +1,4 @@
+import { kosololaOtpRehearsal } from "./build/kosolola-otp-rehearsal.mjs";
 import { publicSharing } from "./build/public-sharing-plugin";
 import { paposApplication } from "./build/papos-plugin";
 import { defineConfig } from "vite";
@@ -30,6 +31,7 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
+    kosololaOtpRehearsal(),
     react(),
     publicSharing(),
     VitePWA({

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>KOSOLOLA · Ensaio OTP</title>
+<main><h1>KOSOLOLA · Ensaio OTP</h1><p>AFROPULSO em simulação. Número fictício terminado em 123.</p>
+<button id="issue">Pedir código</button><p id="preview"></p>
+<form><label>Código de teste <input name="otp" pattern="[0-9]{6}" inputmode="numeric" required></label>
+<button>Validar código</button></form><p role="status"></p></main>
+<script type="module">
+const session = crypto.randomUUID();
+let challenge;
+const status = document.querySelector('[role=status]');
+async function submit(action, fields) {
+  const response = await fetch(location.pathname + '/' + action, {method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({session,...fields})});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error_code || 'Erro no ensaio');
+  return result;
+}
+document.querySelector('#issue').onclick = async () => {
+  try {
+    const result = await submit('issue', {});
+    challenge = result.id;
+    document.querySelector('#preview').textContent = 'Código simulado: ' + result.code;
+    status.textContent = 'Código emitido.';
+  } catch (error) { status.textContent = error.message; }
+};
+document.querySelector('form').onsubmit = async event => {
+  event.preventDefault();
+  if (!challenge) { status.textContent = 'Peça primeiro um código.'; return; }
+  try {
+    const result = await submit('verify', {id:challenge,code:event.target.elements.otp.value});
+    status.textContent = result.verified ? 'Código validado.' : 'Código recusado.';
+  } catch (error) { status.textContent = error.message; }
+};
+</script></html>
