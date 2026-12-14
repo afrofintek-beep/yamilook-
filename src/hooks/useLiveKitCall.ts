@@ -1,3 +1,4 @@
+import { useCallCaptureAlerts } from './useCallCaptureAlerts';
 import { uiText } from '@/i18n/ui-copy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Room, Participant } from 'livekit-client';
@@ -40,6 +41,7 @@ export function useLiveKitCall() {
   const parked = useRef<{ mic: boolean; camera: boolean } | null>(null);
   const streams = useRef(new Map<string, MediaStream>());
   const roomRef = useRef<Room | null>(null);
+  useCallCaptureAlerts(roomRef.current, state.callStatus === 'connected', !!state.callId && window.location.pathname.endsWith('/call/' + state.callId) && !parked.current);
   const changingCamera = useRef<Room | null>(null);
   const sdkRef = useRef<typeof import('livekit-client')>();
   const callRef = useRef<string | null>(null);
