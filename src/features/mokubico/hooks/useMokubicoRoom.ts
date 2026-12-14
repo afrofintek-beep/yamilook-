@@ -1,3 +1,4 @@
+import { useCallCaptureAlerts } from '@/hooks/useCallCaptureAlerts';
 import { uiText } from '@/i18n/ui-copy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, Track, type Participant } from 'livekit-client';
@@ -28,6 +29,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
   const generation = useRef(0);
   const [micStream, setMicStream] = useState<MediaStream | null>(null);
   const [connected, setConnected] = useState(false);
+  useCallCaptureAlerts(roomRef.current, connected, !!conversaId && window.location.pathname.endsWith('/mokubico/conversa/' + conversaId));
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(true);
