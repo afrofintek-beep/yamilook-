@@ -11,37 +11,53 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "CallCapture")
 public class CallCapturePlugin extends Plugin {
     private Activity.ScreenCaptureCallback callback;
+    private boolean enabled;
+    private boolean resumed;
 
     @PluginMethod
-    public void capabilities(PluginCall call) {
-        JSObject result = new JSObject();
-        result.put("screenshot", Build.VERSION.SDK_INT >= 34);
-        call.resolve(result);
+    public void setMonitoring(PluginCall call) {
+        boolean requested = Boolean.TRUE.equals(call.getBoolean("enabled"));
+        getActivity().runOnUiThread(() -> {
+            enabled = requested;
+            reconcile();
+            JSObject result = new JSObject();
+            result.put("active", callback != null);
+            call.resolve(result);
+        });
     }
 
-    @Override
-    protected void handleOnResume() {
-        super.handleOnResume();
-        if (Build.VERSION.SDK_INT >= 34 && callback == null) {
-            callback = () -> {
+    private void reconcile() {
+        if (Build.VERSION.SDK_INT < 34) return;
+        if (enabled && resumed && callback == null) {
+            Activity.ScreenCaptureCallback next = () -> {
+                if (!enabled || !resumed) return;
                 JSObject event = new JSObject();
                 event.put("kind", "screenshot");
                 notifyListeners("capture", event);
             };
             try {
-                getActivity().registerScreenCaptureCallback(getActivity().getMainExecutor(), callback);
+                getActivity().registerScreenCaptureCallback(getActivity().getMainExecutor(), next);
+                callback = next;
             } catch (RuntimeException e) {
                 callback = null;
             }
+        } else if ((!enabled || !resumed) && callback != null) {
+            getActivity().unregisterScreenCaptureCallback(callback);
+            callback = null;
         }
     }
 
     @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        resumed = true;
+        reconcile();
+    }
+
+    @Override
     protected void handleOnPause() {
-        if (Build.VERSION.SDK_INT >= 34 && callback != null) {
-            getActivity().unregisterScreenCaptureCallback(callback);
-            callback = null;
-        }
+        resumed = false;
+        reconcile();
         super.handleOnPause();
     }
 }
