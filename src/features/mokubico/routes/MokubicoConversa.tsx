@@ -10,6 +10,7 @@ import { ArrowLeft, Loader2, Lock, Mic, MicOff, Send, PhoneOff, Users, Check, Ch
 import { cn } from '@/lib/utils';
 import { VideoTrack } from '@/components/live/VideoTrack';
 import { MokubicoParticipants } from '../components/MokubicoParticipants';
+import { MokubicoSalaInviteButton } from '../components/MokubicoSalaInviteButton';
 import { useMokubicoRoom } from '../hooks/useMokubicoRoom';
 import { useEndConversa } from '../hooks/useMokubicoConversas';
 import { useActiveCall } from '@/components/calls/ActiveCallProvider';
@@ -25,13 +26,20 @@ interface ConversaInfo {
   media_enabled: boolean;
 }
 
-export default function MokubicoConversa({ id, minimized, onPin }: { id: string; minimized: boolean; onPin: (id?: string) => void }) {
+export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, onPin }: {
+  id: string;
+  minimized: boolean;
+  acceptedSalaInvite: boolean;
+  onPin: (id?: string) => void;
+}) {
   useUiLocale();
 
   const navigate = useNavigate();
   const { user } = useAuth();
   const endMutation = useEndConversa();
   const endingRef = useRef(false);
+  const joinedByInvite = useRef(acceptedSalaInvite);
+  if (acceptedSalaInvite) joinedByInvite.current = true;
   const [state, setState] = useState<'loading' | 'ok' | 'denied'>('loading');
   const [conversa, setConversa] = useState<ConversaInfo | null>(null);
   const [text, setText] = useState('');
@@ -39,10 +47,10 @@ export default function MokubicoConversa({ id, minimized, onPin }: { id: string;
   const [expanded, setExpanded] = useState(false);
 
   const isHost = !!conversa && conversa.host_id === user?.id;
-  const room = useMokubicoRoom(id ?? null, conversa?.livekit_room_name ?? null, !minimized && !expanded);
+  const room = useMokubicoRoom(state === 'ok' ? id : null, conversa?.livekit_room_name ?? null, !minimized && !expanded);
   const directBusy = useActiveCall()?.mediaBusy;
   const [paused, setPaused] = useState(false);
-  const [resumeMic, setResumeMic] = useState(true);
+  const [resumeMic, setResumeMic] = useState<boolean | null>(null);
   useEffect(() => {
     const pause = () => {
       if (!room.connected && !room.connecting) return;
@@ -61,22 +69,27 @@ export default function MokubicoConversa({ id, minimized, onPin }: { id: string;
   }, [room.connected, conversa?.status]);
 
   useEffect(() => {
-    if (!id) return;
+    const controller = new AbortController();
     supabase
       .from('mokubico_conversas')
       .select('title, space, host_id, livekit_room_name, status, media_enabled')
       .eq('id', id)
+      .abortSignal(controller.signal)
       .maybeSingle()
       .then(({ data }) => {
+        if (controller.signal.aborted) return;
         if (data) { setConversa(data); setState('ok'); }
         else setState('denied');
       });
-  }, [id]);
+    return () => controller.abort();
+  }, [id, acceptedSalaInvite]);
 
   // Join the LiveKit room only when this conversa has voice/video enabled
   // (a free Quintal is text-only → no media session at all).
   useEffect(() => {
-    if (state === 'ok' && conversa?.status === 'live' && conversa?.media_enabled && !directBusy && !paused) room.connect(resumeMic);
+    if (state === 'ok' && conversa?.status === 'live' && conversa?.media_enabled && !directBusy && !paused) {
+      void room.connect(resumeMic ?? !joinedByInvite.current);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, conversa?.status, conversa?.media_enabled, directBusy, paused]);
 
@@ -162,6 +175,9 @@ export default function MokubicoConversa({ id, minimized, onPin }: { id: string;
                 : mediaStatus}
           </p>
         </div>
+        {isHost && !ended && conversa?.space === 'sala' && (
+          <MokubicoSalaInviteButton conversaId={id} />
+        )}
         {isHost && !ended && (
           <Button size="sm" variant="destructive" className="rounded-full h-8" onClick={endConversa} disabled={endMutation.isPending}>
             {endMutation.isPending ? uiText("A terminar…") : uiText("Terminar")}

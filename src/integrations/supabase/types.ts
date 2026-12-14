@@ -3132,6 +3132,41 @@ export type Database = {
           },
         ]
       }
+      mokubico_sala_invites: {
+        Row: {
+          conversa_id: string
+          created_at: string
+          resolved_at: string | null
+          status: string
+          title: string | null
+          user_id: string
+        }
+        Insert: {
+          conversa_id: string
+          created_at?: string
+          resolved_at?: string | null
+          status?: string
+          title?: string | null
+          user_id: string
+        }
+        Update: {
+          conversa_id?: string
+          created_at?: string
+          resolved_at?: string | null
+          status?: string
+          title?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mokubico_sala_invites_conversa_id_fkey"
+            columns: ["conversa_id"]
+            isOneToOne: false
+            referencedRelation: "mokubico_conversas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       muted_status_contacts: {
         Row: {
           created_at: string
@@ -6921,8 +6956,16 @@ export type Database = {
       live_session_host_id: { Args: { p_session: string }; Returns: string }
       mark_message_read: { Args: { p_message_id: string }; Returns: undefined }
       mokubico_conversa_host: { Args: { p_conversa: string }; Returns: string }
+      mokubico_invite_to_sala: {
+        Args: { p_conversa: string; p_user_ids: string[] }
+        Returns: number
+      }
       mokubico_is_guest: {
         Args: { p_conversa: string; p_user: string }
+        Returns: boolean
+      }
+      mokubico_respond_to_sala_invite: {
+        Args: { p_accept: boolean; p_conversa: string }
         Returns: boolean
       }
       podp_check_in: {

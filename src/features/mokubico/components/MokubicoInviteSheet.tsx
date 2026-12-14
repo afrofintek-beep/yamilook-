@@ -19,15 +19,20 @@ interface Props {
   /** Quarto = single (exactly one). Cozinha = multiple guests. */
   single?: boolean;
   selected: InvitedUser[];
-  onConfirm: (users: InvitedUser[]) => void;
+  onConfirm: (users: InvitedUser[]) => void | Promise<void | boolean>;
+  excludedIds?: ReadonlySet<string>;
+  requireSelection?: boolean;
 }
 
 /** Pick people to invite into a private MOKUBICO space (Quarto / Cozinha).
  *  Sources the user's contacts; single mode enforces one pick. */
-export function MokubicoInviteSheet({ open, onOpenChange, single, selected, onConfirm }: Props) {
+export function MokubicoInviteSheet({
+  open, onOpenChange, single, selected, onConfirm, excludedIds, requireSelection,
+}: Props) {
   useUiLocale();
   const { contacts, loading } = useContacts();
   const [query, setQuery] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [picked, setPicked] = useState<InvitedUser[]>(selected);
 
   // Re-seed local selection whenever the sheet is (re)opened.
@@ -37,10 +42,11 @@ export function MokubicoInviteSheet({ open, onOpenChange, single, selected, onCo
   const people = useMemo(() => {
     const q = query.trim().toLowerCase();
     return contacts
+      .filter((c) => !excludedIds || (!c.is_blocked && !excludedIds.has(c.contact_user_id)))
       .map((c) => c.profile)
       .filter((p): p is NonNullable<typeof p> => !!p?.id)
       .filter((p) => !q || (p.display_name ?? '').toLowerCase().includes(q) || (p.username ?? '').toLowerCase().includes(q));
-  }, [contacts, query]);
+  }, [contacts, excludedIds, query]);
 
   const isPicked = (id: string) => picked.some((p) => p.id === id);
 
@@ -52,14 +58,23 @@ export function MokubicoInviteSheet({ open, onOpenChange, single, selected, onCo
     setPicked((prev) => (isPicked(u.id) ? prev.filter((p) => p.id !== u.id) : [...prev, u]));
   };
 
-  const confirm = () => {
-    onConfirm(picked);
-    onOpenChange(false);
+  const confirm = async () => {
+    const result = onConfirm(picked);
+    if (!result) {
+      onOpenChange(false);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      if (await result !== false) onOpenChange(false);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="h-[80vh] p-0 flex flex-col rounded-t-2xl">
+    <Sheet open={open} onOpenChange={(next) => { if (!submitting) onOpenChange(next); }}>
+      <SheetContent aria-describedby={undefined} side="bottom" className="h-[80vh] p-0 flex flex-col rounded-t-2xl">
         <SheetHeader className="p-4 border-b border-border">
           <SheetTitle className="flex items-center gap-2 text-base">
             <Users className="w-4 h-4 text-primary" />
@@ -95,11 +110,13 @@ export function MokubicoInviteSheet({ open, onOpenChange, single, selected, onCo
                   key={p.id}
                   type="button"
                   onClick={() => toggle(u)}
+                  disabled={submitting}
+                  aria-pressed={on}
                   className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-colors ${
                     on ? 'bg-primary/10' : 'hover:bg-muted/50'
                   }`}
                 >
-                  <Avatar className="h-10 w-10">
+                  <Avatar aria-hidden="true" className="h-10 w-10">
                     <AvatarImage src={p.avatar_url ?? undefined} />
                     <AvatarFallback>{(p.display_name ?? '?').charAt(0).toUpperCase()}</AvatarFallback>
                   </Avatar>
@@ -124,9 +141,9 @@ export function MokubicoInviteSheet({ open, onOpenChange, single, selected, onCo
           <Button
             className="w-full h-12 rounded-xl"
             onClick={confirm}
-            disabled={single && picked.length !== 1}
+            disabled={submitting || (single && picked.length !== 1) || (requireSelection && picked.length === 0)}
           >
-            {single
+            {submitting ? uiText("A enviar…") : single
               ? uiText("Confirmar pessoa")
               : picked.length > 0
                 ? picked.length === 1 ? uiText('Convidar {{count}} pessoa', { count: picked.length }) : uiText('Convidar {{count}} pessoas', { count: picked.length })
