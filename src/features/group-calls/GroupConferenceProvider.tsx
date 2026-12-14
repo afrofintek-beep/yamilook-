@@ -1,3 +1,4 @@
+import { useCallCaptureAlerts } from '@/hooks/useCallCaptureAlerts';
 import {
   createContext,
   lazy,
@@ -56,6 +57,7 @@ export function GroupConferenceProvider({
   const [minimized, setMinimized] = useState(false);
   const [replying, setReplying] = useState(false);
   const media = useConferenceMedia(user?.id);
+  useCallCaptureAlerts(media.room, !!active && media.connection === 'connected', !minimized);
   const key = ["group-conference-invites", user?.id];
   const refresh = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ["group-conference-invites"] });
