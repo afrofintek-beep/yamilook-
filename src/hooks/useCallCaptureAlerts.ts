@@ -6,6 +6,7 @@ import { uiText } from '@/i18n/ui-copy';
 import { CAPTURE_TOPIC, CAPTURE_PACKET, isScreenshotReport } from '@/lib/call-capture-protocol';
 
 interface CapturePlugin {
+  setMonitoring(options: {enabled: boolean}): Promise<{active: boolean}>;
   addListener(event: 'capture', listener: (event: {kind: string}) => void): Promise<PluginListenerHandle>;
 }
 const nativeCapture = registerPlugin<CapturePlugin>('CallCapture');
@@ -14,6 +15,11 @@ const nativeCapture = registerPlugin<CapturePlugin>('CallCapture');
 export function useCallCaptureAlerts(room: Room | null, active: boolean, visible: boolean) {
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
+  useEffect(() => {
+    if (!room || !active || !visible || !Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('CallCapture')) return;
+    void nativeCapture.setMonitoring({enabled: true}).catch(() => {});
+    return () => { void nativeCapture.setMonitoring({enabled: false}).catch(() => {}); };
+  }, [room, active, visible]);
   useEffect(() => {
     if (!room || !active) return;
     let disposed = false;
@@ -42,7 +48,7 @@ export function useCallCaptureAlerts(room: Room | null, active: boolean, visible
     }
     return () => {
       disposed = true;
-      room.off(RoomEvent.DataReceived, receive);
+      room.off?.(RoomEvent.DataReceived, receive);
       void handle?.remove();
     };
   }, [room, active]);
