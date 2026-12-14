@@ -21,6 +21,7 @@ import { OnlineStatusTracker } from "@/components/OnlineStatusTracker";
 import { LiveStreamProvider } from "@/components/live/LiveStreamProvider";
 import { GlobalMessageNotifier } from "@/components/GlobalMessageNotifier";
 import { GlobalLiveInviteNotifier } from "@/components/GlobalLiveInviteNotifier";
+import { GlobalMokubicoSalaInvites } from "@/features/mokubico/components/GlobalMokubicoSalaInvites";
 import { KumbuEarnNotifier } from "@/components/KumbuEarnNotifier";
 import ThemeSync from "@/components/ThemeSync";
 import { AutomaticAccountBackup } from "@/components/AutomaticAccountBackup";
@@ -301,14 +302,14 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 }
 
 function PersistentConversa() {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const { user } = useAuth();
   const visiting = pathname.match(/^\/mokubico\/conversa\/([^/]+)\/?$/)?.[1];
   const [pinned, setPinned] = useState<string>();
   const id = visiting || pinned;
   if (!id || !user) return null;
   return <ProtectedRoute><Suspense fallback={null}><MokubicoConversa key={user.id + id} id={id}
-    minimized={!visiting} onPin={setPinned} /></Suspense></ProtectedRoute>;
+    minimized={!visiting} acceptedSalaInvite={!!visiting && state?.acceptedSalaInvite === true} onPin={setPinned} /></Suspense></ProtectedRoute>;
 }
 
 function AnimatedRoutes() {
@@ -495,6 +496,7 @@ function AppContent() {
       <OnlineStatusTracker />
       <GlobalMessageNotifier />
       <GlobalLiveInviteNotifier />
+      <GlobalMokubicoSalaInvites />
       <WalletAccessGate silent><KumbuEarnNotifier /></WalletAccessGate>
       <ThemeSync />
       <AutomaticAccountBackup />
