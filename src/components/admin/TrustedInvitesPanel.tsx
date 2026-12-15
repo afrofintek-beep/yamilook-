@@ -16,6 +16,15 @@ export function TrustedInvitesPanel() {
   const locale = useUiLocale();
   const copy = trustedCopy(locale);
   const id = useId();
+  const [replyNumber, setReplyNumber] = useState('');
+  const [includeNumber, setIncludeNumber] = useState(false);
+  const replyPhone = includeNumber ? normalizePhone(replyNumber) : null;
+  const outreach = {
+    pt: ['Expandir a minha rede de confiança', 'Convido-te a conhecer a YAMILOOK e a nossa Sala no MOKUBICO. Para receberes o teu convite pessoal, escreve-me em privado.', 'Gostaria de receber um convite pessoal para a YAMILOOK.', 'Incluir o meu número de WhatsApp na mensagem e nos reencaminhamentos', 'Escolhe os contactos no WhatsApp e confirma o envio. Verifica cada pedido antes de emitir o convite individual abaixo.'],
+    en: ['Grow my trusted network', 'Come discover YAMILOOK and our MOKUBICO living room. Message me privately for a personal invitation.', 'Please send me a personal YAMILOOK invitation.', 'Include my WhatsApp number in the message and any forwards', 'Choose contacts in WhatsApp and confirm. Check each request before issuing a private invitation below.'],
+    fr: ['Élargir mon réseau de confiance', 'Découvre YAMILOOK et notre salon MOKUBICO. Écris-moi en privé pour recevoir ton invitation personnelle.', 'Je souhaite recevoir une invitation personnelle à YAMILOOK.', 'Inclure mon numéro WhatsApp dans le message et ses transferts', 'Choisis les contacts dans WhatsApp et confirme. Vérifie chaque demande avant de créer une invitation individuelle ci-dessous.'],
+  }[trustedInviteLanguage(locale)];
+  const broadcast = outreach[1] + (replyPhone ? '\nhttps://wa.me/' + replyPhone.slice(1) + '?text=' + encodeURIComponent(outreach[2]) : '');
   const [mode, setMode] = useState<TrustedInviteMode>('direct');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -94,6 +103,21 @@ export function TrustedInvitesPanel() {
       <CardDescription>{copy.description}</CardDescription>
     </CardHeader>
     <CardContent className="space-y-6">
+      <details className="rounded-xl border p-4">
+        <summary className="cursor-pointer font-semibold">{outreach[0]}</summary>
+        <div className="mt-3 space-y-3 text-sm">
+          <p>{outreach[4]}</p>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" checked={includeNumber} onChange={e => { setIncludeNumber(e.target.checked); setReplyNumber(''); }} />
+            {outreach[3]}
+          </label>
+          {includeNumber && <Input type="tel" autoComplete="off" aria-label="WhatsApp" placeholder="+244 9XX XXX XXX" value={replyNumber} onChange={e => setReplyNumber(e.target.value)} aria-invalid={!replyPhone} />}
+          <p className="whitespace-pre-wrap break-words rounded-lg bg-muted p-3">{broadcast}</p>
+          {(!includeNumber || replyPhone) && <Button asChild type="button">
+            <a href={'https://wa.me/?text=' + encodeURIComponent(broadcast)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">WhatsApp</a>
+          </Button>}
+        </div>
+      </details>
       <form onSubmit={issue} className="space-y-4">
         <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
           <legend className="sr-only">{copy.title}</legend>
