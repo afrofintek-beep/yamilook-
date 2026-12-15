@@ -5,6 +5,14 @@ const { rpc, invoke } = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc, functions: { invoke } } }));
 vi.mock('./CampaignInvites', () => ({ CampaignInvites: () => <div>Campanhas disponíveis</div> }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'inviter' } }) }));
+const trusted = vi.hoisted(() => ({ allowed: false }));
+vi.mock('@/features/admin-areas/useAdminAreas', () => ({
+  useAdminAreas: () => ({ allowed: { admin_trusted_invites: trusted.allowed }, loading: false, error: null }),
+}));
+vi.mock('@/components/admin/TrustedInvitesPanel', () => ({
+  TrustedInvitesPanel: () => <div>Painel de confiança</div>,
+}));
+beforeEach(() => { trusted.allowed = false; });
 const code = 'A123456789ABCDEF';
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 beforeEach(() => { rpc.mockReset(); invoke.mockReset(); invoke.mockResolvedValue({ data: { ok: true }, error: null }); rpc.mockImplementation((name: string) => Promise.resolve({ data: name === 'list_invitation_permissions' ? [] : name === 'can_issue_user_invitation' ? true : { code }, error: null })); });
@@ -116,4 +124,19 @@ describe('Unique invitations', () => {
     await waitFor(() => expect(screen.getByRole('status', { name: 'Estado do convite por email' })).toHaveTextContent('Este email já tem conta. Usa a opção de entrar.'));
     expect(screen.queryByLabelText('Código único de convite')).not.toBeInTheDocument();
   });
+});
+
+it('shows trusted invitations without granting individual invitations and hides them on revocation', async () => {
+  trusted.allowed = true;
+  rpc.mockResolvedValue({ data: false, error: null });
+  const sheet = () => <InviteSheet open onOpenChange={() => {}} />;
+  const view = render(sheet());
+  expect(await screen.findByText('Painel de confiança')).toBeInTheDocument();
+  expect(screen.queryByText(/No MVP/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Gerar código único' })).not.toBeInTheDocument();
+  expect(screen.getByText('Campanhas disponíveis')).toBeInTheDocument();
+  trusted.allowed = false;
+  view.rerender(sheet());
+  expect(screen.queryByText('Painel de confiança')).not.toBeInTheDocument();
+  expect(screen.getByText(/No MVP/)).toBeInTheDocument();
 });
