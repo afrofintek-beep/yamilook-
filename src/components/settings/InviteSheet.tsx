@@ -1,5 +1,8 @@
 import { uiServerMessage } from '@/i18n/server-copy';
 import { uiText, uiLocale, useUiLocale } from '@/i18n/ui-copy';
+import { useAdminAreas } from '@/features/admin-areas/useAdminAreas';
+import { accessDashboardCopy } from '@/features/access-dashboard/copy';
+import { TrustedInvitesPanel } from '@/components/admin/TrustedInvitesPanel';
 import { CampaignInvites } from './CampaignInvites';
 import { useState, useEffect } from 'react';
 import { useAppSurface } from '@/lib/app-surface';
@@ -175,6 +178,9 @@ export function InviteSheet({ open, onOpenChange, isAdmin = false }: InviteSheet
         </SheetHeader>
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain break-words px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
           <SheetDescription>{uiText("Convida alguém pelos contactos do telemóvel, por WhatsApp ou email. Cada convite só pode ser utilizado por uma pessoa.{{value1}}", { value1: isKosolola ? uiText(" O registo é feito na Yamilook, com a mesma conta para entrar na KOSOLOLA.") : "" })}</SheetDescription>
+        {open && userId && !isKosolola && (
+          <TrustedInviteSection key={`${userId}:${user?.last_sign_in_at}`} individualAllowed={allowed} />
+        )}
         {open && userId && <CampaignInvites key={userId} />}
         {allowed ? <>
         {open && <ContactInviteActions key={userId} />}
@@ -215,7 +221,7 @@ export function InviteSheet({ open, onOpenChange, isAdmin = false }: InviteSheet
           <p className="mt-6">{uiText("Os convites destinam-se a pessoas que ainda não têm conta na Yamilook.")}</p>
         )}
         </details>
-        </> : <p className="mt-6">{uiText("No MVP, apenas o administrador e as pessoas por ele autorizadas podem enviar convites.")}</p>}
+        </> : isKosolola ? <p className="mt-6">{uiText("No MVP, apenas o administrador e as pessoas por ele autorizadas podem enviar convites.")}</p> : null}
         <p className="text-sm text-muted-foreground mt-4" role="status" aria-label={uiText("Estado do convite por email")}>{status}</p>
         {isAdmin && <section className="mt-8 space-y-3 border-t pt-4">
           <h3 className="font-semibold">{uiText("Autorizações anteriores")}</h3>
@@ -229,4 +235,16 @@ export function InviteSheet({ open, onOpenChange, isAdmin = false }: InviteSheet
       </SheetContent>
     </Sheet>
   );
+}
+
+function TrustedInviteSection({ individualAllowed }: { individualAllowed: boolean }) {
+  const access = useAdminAreas();
+  const copy = accessDashboardCopy(useUiLocale());
+  if (access.error) return <div className="mt-4" role="alert">
+    <p>{copy.accessUnavailable}</p>
+    <Button variant="outline" onClick={() => void access.retry()}>{copy.retry}</Button>
+  </div>;
+  if (access.loading) return <p role="status">{copy.checking}</p>;
+  if (access.allowed.admin_trusted_invites) return <div className="mt-4"><TrustedInvitesPanel /></div>;
+  return individualAllowed ? null : <p className="mt-6">{uiText("No MVP, apenas o administrador e as pessoas por ele autorizadas podem enviar convites.")}</p>;
 }
