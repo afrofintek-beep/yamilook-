@@ -36,6 +36,12 @@ export function ShareRegistrationInvite({ code }: { code: string }) {
     {remaining === null ? <Button variant="outline" disabled={busy} onClick={check}>{uiText('Partilhar convite')}</Button> :
       <div className="rounded-lg border p-3 space-y-2">
         <p role="status">{uiText('Vagas disponíveis: {{count}}', { count: remaining })}</p>
+        <p className="text-sm">{uiText('Quem receber esta ligação pode usar uma vaga, mesmo por reencaminhamento.')}</p>
+        <Button asChild variant="outline">
+          <a target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+            href={'https://wa.me/?text=' + encodeURIComponent(uiText('Convido-te a conhecer a YAMILOOK e a nossa Sala no MOKUBICO. Inscreve-te aqui:') + '\n' + buildInviteUrl(code))}
+            onClick={() => setTimeout(() => setRemaining(null), 0)}>WhatsApp</a>
+        </Button>{' '}
         <Button onClick={share}>{uiText('Continuar a partilhar')}</Button>{' '}
         <Button variant="ghost" onClick={() => setRemaining(null)}>{uiText('Cancelar')}</Button>
       </div>}
