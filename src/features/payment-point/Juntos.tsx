@@ -226,7 +226,7 @@ function JuntosSession({ actor }: { actor: string }) {
         <Button onClick={() => void query.refetch()}>Serviço indisponível · Tentar novamente</Button>
       ) : (
         <fieldset disabled={busy} className="min-w-0 space-y-4">
-          {tab === 4 && <JuntosCollab key={actor} actor={actor} title={title} items={items}
+          {tab === 4 && <JuntosCollab key={actor} actor={actor} title={title} items={items} invoiceTotal={total}
             onFinish={() => { void query.refetch(); setTab(2); }} />}
           {tab === 0 && !draft && (
             <>

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { money } from './api';
+import { money, parseAmount } from './api';
 import { itemAmount, type Item } from './juntos';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -15,7 +15,7 @@ async function action<T>(actor:string,verb:string,data:object={}){
  if(r.error)throw new Error(r.error.code==='40001'?'A divisão mudou. Actualiza e confirma novamente.':'Não foi possível concluir. Verifica o convite, os acessos e as confirmações.');
  return r.data as T;
 }
-export function JuntosCollab({actor,title,items,onFinish}:{actor:string;title:string;items:Item[];onFinish:()=>void}){
+export function JuntosCollab({actor,title,items,invoiceTotal,onFinish}:{actor:string;title:string;items:Item[];invoiceTotal:string;onFinish:()=>void}){
  const [id,setId]=useState('');
  const [token,setToken]=useState(()=>new URLSearchParams(window.location.hash.slice(1)).get('juntos-sala')||'');
  const [invitation,setInvitation]=useState<{id:string;title:string;owner:string}|null>(null);
@@ -40,6 +40,7 @@ export function JuntosCollab({actor,title,items,onFinish}:{actor:string;title:st
    try{
      if(!title.trim()||!items.length||items.some(i=>!i.label.trim()))throw Error('Preenche o título e os produtos na Nova despesa.');
      const prepared=items.map(i=>({label:(i.quantity||'1')+' × '+i.label,amount:itemAmount(i)}));
+     if(invoiceTotal.trim() && parseAmount(invoiceTotal)!==prepared.reduce((s,i)=>s+i.amount,0))throw Error('A soma dos produtos não corresponde ao total da factura. Revê a Nova despesa.');
      if(prepared.reduce((s,i)=>s+i.amount,0)>100000000)throw Error('Total acima do limite de teste.');
      if(window.confirm(money(prepared.reduce((s,i)=>s+i.amount,0))+' · '+prepared.length+' produtos. Abrir esta despesa para escolha de consumos? Os participantes poderão ver os produtos, nomes e parcelas. Os produtos ficam fixos nesta sessão.'))
        void run('create',{id:crypto.randomUUID(),title,items:prepared});
