@@ -9,6 +9,8 @@ import {
 } from '@testing-library/react';
 import { JuntosCapture } from './JuntosCapture';
 import { respond, summary, type Turn } from './juntos-dialogue';
+const voice = vi.hoisted(() => ({ speak: vi.fn(), stop: vi.fn() }));
+vi.mock('./juntos-speech', () => ({ createJuntosSpeaker: () => voice }));
 const contacts = [
   { id: '1', name: 'Ana Silva', alias: 'anas' },
   { id: '2', name: 'Ana Mendes', alias: 'anam' },
@@ -21,17 +23,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 it('speaks after opt-in and resolves ambiguous accounts before manual review', () => {
-  const speak = vi.fn(),
+  const speak = voice.speak,
     review = vi.fn(),
     command = vi.fn(),
     receipt = vi.fn();
-  vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() });
-  vi.stubGlobal(
-    'SpeechSynthesisUtterance',
-    class {
-      constructor(public text: string) {}
-    },
-  );
+  speak.mockClear();
   let current: any;
   vi.stubGlobal(
     'webkitSpeechRecognition',
@@ -54,7 +50,7 @@ it('speaks after opt-in and resolves ambiguous accounts before manual review', (
   fireEvent.click(screen.getByText('Conversar com o JUNTOS'));
   expect(speak).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Ouvir respostas'));
-  expect(speak.mock.calls[0][0].text).toMatch(/total da conta/);
+  expect(speak.mock.calls[0][0]).toMatch(/total da conta/);
   function say(transcript: string) {
     fireEvent.click(screen.getByText('Responder por voz'));
     act(() => {
@@ -65,7 +61,7 @@ it('speaks after opt-in and resolves ambiguous accounts before manual review', (
     });
   }
   say('A conta foi de trinta mil kwanzas.');
-  expect(speak.mock.calls.at(-1)?.[0].text).toContain('trinta mil kwanzas');
+  expect(speak.mock.calls.at(-1)?.[0]).toContain('trinta mil kwanzas');
   say('Jantar');
   say('Somos quatro');
   say('Letícia e Ana e Santos');
@@ -104,3 +100,4 @@ it('keeps the organiser, deduplicates, corrects and rejects sending', () => {
   say('Recomeçar');
   expect(t).toEqual(initial);
 });
+
