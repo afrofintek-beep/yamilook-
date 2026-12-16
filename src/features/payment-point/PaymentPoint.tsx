@@ -5,6 +5,7 @@ import { useMessageNotification } from '@/hooks/useMessageNotification';
 import { PaymentRejected } from './api';
 import { WalletSessionConfirmation } from './WalletSessionConfirmation';
 import { TransferSecurity, preferences } from './TransferSecurity';
+import { Juntos } from './Juntos';
 import { WalletHeader, WalletNavigation } from './WalletNavigation';
 import { useHiddenBalance } from './useHiddenBalance';
 import { MovementHistory } from './MovementHistory';
@@ -74,7 +75,7 @@ export default function PaymentPoint() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab') || 'wallet';
-  const tab = ['wallet', 'movements', 'business', 'admin'].includes(requestedTab) ? requestedTab : 'wallet';
+  const tab = ['wallet', 'movements', 'business', 'admin', 'juntos'].includes(requestedTab) ? requestedTab : 'wallet';
   const [hidden, setHidden] = useHiddenBalance();
   function selectTab(next: string) {
     if (id) navigate(`/payment-point?tab=${next}`);
@@ -267,7 +268,7 @@ export default function PaymentPoint() {
         </section>;
   }
   return <div className="min-h-screen bg-background pb-28 safe-top">
-    <WalletHeader security={() => setDialog('security')} section={id ? 'order' : tab} admin={overview?.admin} back={id ? '/payment-point' : '/feed'} />
+    <WalletHeader security={() => setDialog('security')} section={id ? 'order' : tab} admin={overview?.admin} back={id || tab === 'juntos' ? '/payment-point' : '/feed'} />
     <main className="max-w-xl mx-auto p-4 space-y-4">
       <div role="status" className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-foreground">
         Ambiente de testes · Valores simulados
@@ -289,6 +290,10 @@ export default function PaymentPoint() {
       </div>}
       {error && <p role="alert" className="rounded-lg border p-3 text-sm">{error}</p>}
       {!wallet && !error && <p>A carregar…</p>}
+      {!id && tab === 'juntos' && user && <>
+        <Button variant="outline" onClick={() => selectTab('wallet')}>← Carteira</Button>
+        <Juntos key={user.id} actor={user.id} />
+      </>}
       {wallet && !id && tab === 'wallet' && <>
         <section className="rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 to-background p-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -310,6 +315,7 @@ export default function PaymentPoint() {
             { label: 'Levantar', icon: ArrowUpRight, action: 'withdraw' as const },
           ].map(action => <Button key={action.action} variant={action.action === activeAction ? 'default' : 'outline'} className={`transition-colors motion-reduce:transition-none h-auto min-h-16 flex-col gap-1.5 px-1 py-2 text-xs sm:text-sm border-border ${action.action === activeAction ? 'text-primary-foreground' : 'text-foreground'}`} onClick={() => openDialog(action.action)}><action.icon className="h-5 w-5" />{action.label}</Button>)}
         </div>
+        <Button className="w-full h-auto py-3" variant="outline" onClick={() => selectTab('juntos')}>JUNTOS · Partilhar despesa</Button>
         {pendingOrders.length > 0 && <button className="w-full rounded-xl border p-3 text-left text-sm" onClick={() => selectTab('business')}>Cobranças que criei ({pendingOrders.length}) <span aria-hidden="true">→</span></button>}
       </>}
       {!id && tab === 'business' && <section className="space-y-3">
@@ -418,3 +424,4 @@ export default function PaymentPoint() {
     </Dialog>
   </div>;
 }
+
