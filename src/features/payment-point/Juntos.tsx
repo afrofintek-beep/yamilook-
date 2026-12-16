@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { useContacts } from '@/hooks/useContacts';
 import { Button } from '@/components/ui/button';
+import { allocationCheck } from './allocation-check';
 import { AmountInput } from './AmountInput';
 import { Input } from '@/components/ui/input';
 import { parseAmount, money } from './api';
@@ -103,7 +104,17 @@ export function Juntos({ actor }: { actor: string }) {
   const bills = (query.data?.bills || []).filter(
     (b) => tab === 3 || b.parts.some((p) => p.status === 'pending'),
   );
+  const [checked, setChecked] = useState(false);
+  const allocation = method === 'custom' || method === 'percent'
+    ? allocationCheck(total, participants.map(p => p.id), fields, method === 'percent') : null;
+  const allocationRef = useRef<HTMLDivElement>(null);
+  const mismatch = !!allocation && (allocation.difference !== 0 || allocation.invalid.length > 0 || allocation.missing.length > 0);
+  const invalidField = (id: string) => !!allocation && (allocation.invalid.includes(id) || (checked && allocation.missing.includes(id)));
+  const displayAllocation = (value: number) => method === 'percent'
+    ? new Intl.NumberFormat('pt-PT', {maximumFractionDigits:2}).format(value / 100) + '%' : money(value);
   function preview() {
+    setChecked(true);
+    if (mismatch) { setNotice(''); allocationRef.current?.scrollIntoView({block:'center',behavior:'smooth'}); return; }
     try {
       if (!title.trim() || chosen.some((id) => !people.has(id)))
         throw Error('Verifica o título e os participantes.');
@@ -298,8 +309,8 @@ export function Juntos({ actor }: { actor: string }) {
                   participants.map((p) => (
                     <label key={p.id} className="block">
                       {p.name} · {method === 'percent' ? '%' : 'Kz'}
-                      {method === 'custom' ? <AmountInput value={fields[p.id] || ''} onValueChange={value => setFields({...fields,[p.id]:value})} /> :
-                      <Input inputMode="decimal" value={fields[p.id] || ''} onChange={e => setFields({...fields,[p.id]:e.target.value})} />}
+                      {method === 'custom' ? <AmountInput aria-invalid={invalidField(p.id)} aria-describedby={mismatch ? 'allocation-status' : undefined} className={invalidField(p.id) ? 'border-destructive ring-1 ring-destructive' : ''} value={fields[p.id] || ''} onValueChange={value => setFields({...fields,[p.id]:value})} /> :
+                      <Input aria-invalid={invalidField(p.id)} aria-describedby={mismatch ? 'allocation-status' : undefined} className={invalidField(p.id) ? 'border-destructive ring-1 ring-destructive' : ''} inputMode="decimal" value={fields[p.id] || ''} onChange={e => setFields({...fields,[p.id]:e.target.value})} />}
                     </label>
                   ))}
                 {method === 'items' && (
@@ -335,6 +346,17 @@ export function Juntos({ actor }: { actor: string }) {
                     </Button>
                   </>
                 )}
+              </div>
+              <div ref={allocationRef}>
+                {allocation && <div id="allocation-status" role="status" aria-live="polite" className={`rounded-xl border p-3 space-y-1 ${mismatch ? 'border-amber-500 bg-amber-500/10' : 'border-primary'}`}>
+                  <p>Total esperado · <strong>{displayAllocation(allocation.expected)}</strong></p>
+                  <p>Soma introduzida · <strong>{displayAllocation(allocation.sum)}</strong></p>
+                  <p className="font-semibold">{allocation.difference > 0 ? 'Falta distribuir ' + displayAllocation(allocation.difference)
+                    : allocation.difference < 0 ? 'Excesso de ' + displayAllocation(-allocation.difference) : 'Total distribuído'}</p>
+                  {allocation.missing.length > 0 && <p>Preenche {allocation.missing.length} parcela(s) em falta.</p>}
+                  {allocation.invalid.length > 0 && <p>Corrige os campos assinalados. Usa valores válidos até ao total. As parcelas dos convidados devem ser superiores a zero.</p>}
+                  {mismatch && !allocation.invalid.length && !allocation.missing.length && <p>Ajusta uma ou mais parcelas. A diferença não permite identificar automaticamente qual delas está errada.</p>}
+                </div>}
               </div>
               <Button className="w-full" onClick={preview}>
                 Conferir divisão
