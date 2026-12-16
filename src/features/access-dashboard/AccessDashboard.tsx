@@ -1,5 +1,6 @@
+import { toggleGroup } from './groupPolicy';
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
@@ -17,7 +18,7 @@ import { featureLabel, accessReasonLabel, auditActionLabel } from './labels';
 import { PolicyEditor } from './PolicyEditor';
 import { ProfilePicker } from './ProfilePicker';
 import { formatLuanda, fromLuandaInput, toLuandaInput } from './time';
-import { adminAreaKeys } from '@/features/admin-areas/catalog';
+import { adminAreaKeys, isAdminArea } from '@/features/admin-areas/catalog';
 import { AdminAreaLinks } from '@/features/admin-areas/AdminAreas';
 import { HistoryDetails } from './HistoryDetails';
 
@@ -111,7 +112,7 @@ function Dashboard({ locale, copy }: { locale: string; copy: AccessDashboardCopy
           {data.policies.map(policy => <div key={policy.feature} hidden={selectedFeature !== policy.feature}><PolicyEditor policy={policy} groups={data.groups} busy={busy} saving={saving} copy={copy} onSave={proposed => mutate(() => savePolicy(proposed))} /></div>)}
         </section>
         <section id="access-panel-people" role="tabpanel" aria-labelledby="access-tab-people" hidden={tab !== 'people'}><PeoplePanel copy={copy} locale={locale} overrides={data.overrides} busy={busy} mutate={mutate} /></section>
-        <section id="access-panel-groups" role="tabpanel" aria-labelledby="access-tab-groups" hidden={tab !== 'groups'}><GroupsPanel copy={copy} groups={data.groups} busy={busy} mutate={mutate} /></section>
+        <section id="access-panel-groups" role="tabpanel" aria-labelledby="access-tab-groups" hidden={tab !== 'groups'}><GroupsPanel policies={data.policies} overrides={data.overrides} copy={copy} groups={data.groups} busy={busy} mutate={mutate} /></section>
         <section id="access-panel-history" role="tabpanel" aria-labelledby="access-tab-history" hidden={tab !== 'history'} className="space-y-3">
           <h2 className="text-xl font-semibold">{copy.history}</h2><p className="text-sm text-muted-foreground">{copy.luandaTime} · {copy.last100Hint}</p>
           {data.audit.length === 0 && <p>{copy.noHistory}</p>}
@@ -168,7 +169,7 @@ function PeoplePanel({ copy, locale, overrides, busy, mutate }: { copy: AccessDa
   </div>;
 }
 
-function OverrideEditor({ feature, profile, initial, busy, copy, mutate }: { feature: FeatureKey; profile: ProfileOption; initial?: ProfileOverride; busy: boolean; copy: AccessDashboardCopy; mutate: Mutate }) {
+function OverrideEditor({ feature, profile, initial, busy, copy, mutate }: { feature: FeatureKey; profile: Pick<ProfileOption, 'id' | 'isAdmin'>; initial?: ProfileOverride; busy: boolean; copy: AccessDashboardCopy; mutate: Mutate }) {
   const [effect, setEffect] = useState<'allow' | 'deny' | 'inherit'>(initial?.effect || 'inherit');
   const [expires, setExpires] = useState(toLuandaInput(initial?.expiresAt || null));
   const [note, setNote] = useState(initial?.note || '');
@@ -192,7 +193,7 @@ function OverrideEditor({ feature, profile, initial, busy, copy, mutate }: { fea
   </form>;
 }
 
-function GroupsPanel({ copy, groups, busy, mutate }: { copy: AccessDashboardCopy; groups: AccessGroup[]; busy: boolean; mutate: Mutate }) {
+function GroupsPanel({ policies, overrides, copy, groups, busy, mutate }: { policies: FeaturePolicy[]; overrides: ProfileOverride[]; copy: AccessDashboardCopy; groups: AccessGroup[]; busy: boolean; mutate: Mutate }) {
   const [name, setName] = useState('');
   const [groupId, setGroupId] = useState('');
   const [profile, setProfile] = useState<ProfileOption | null>(null);
@@ -206,7 +207,113 @@ function GroupsPanel({ copy, groups, busy, mutate }: { copy: AccessDashboardCopy
     {group && <div className="space-y-4 border-t pt-4"><h3 className="font-semibold">{group.name} · {copy.members}: {group.members.length}</h3>
       <ProfilePicker value={profile} onChange={setProfile} disabled={busy} copy={copy} />
       <Button disabled={busy || !profile || group.members.some(member => member.userId === profile.id)} onClick={() => { if (profile) void mutate(() => setGroupMember(group.id, profile.id, true)).then(ok => { if (ok) setProfile(null); }); }}>{copy.addMember}</Button>
+      <GroupMatrix key={group.id} group={group} policies={policies} overrides={overrides} copy={copy} busy={busy} mutate={mutate} />
       <div className="divide-y rounded-lg border">{group.members.map(member => <div key={member.userId} className="flex flex-wrap items-center justify-between gap-3 p-3"><div className="min-w-0"><p className="break-words text-sm font-medium">{member.displayName || member.username}</p><p dir="ltr" className="break-all text-sm text-muted-foreground">@{member.username.replace(/^@+/, '')}</p></div><Button variant="outline" disabled={busy} onClick={() => void mutate(() => setGroupMember(group.id, member.userId, false))}>{copy.removeMember}</Button></div>)}</div>
     </div>}
+  </div>;
+}
+
+type MatrixProps = {
+  group: AccessGroup;
+  policies: FeaturePolicy[];
+  overrides: ProfileOverride[];
+  copy: AccessDashboardCopy;
+  busy: boolean;
+  mutate: Mutate;
+};
+
+function GroupMatrix({ group, policies, overrides, copy, busy, mutate }: MatrixProps) {
+  const { user } = useAuth();
+  const pt = useUiLocale().toLowerCase().startsWith('pt');
+  const [offset, setOffset] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const [edit, setEdit] = useState<{ feature: FeatureKey; id: string } | null>(null);
+  const start = offset < group.members.length ? offset : 0;
+  const members = group.members.slice(start, start + 3);
+  const results = useQueries({ queries: members.map(member => ({
+    queryKey: ['access-dashboard-preview', user?.id, user?.last_sign_in_at, member.userId],
+    queryFn: () => previewAccess(member.userId),
+    enabled: checking, retry: false, gcTime: 0, staleTime: 0,
+  })) });
+  const editor = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (edit) editor.current?.scrollIntoView?.({ block: 'nearest' }); }, [edit]);
+  const index = members.findIndex(member => member.userId === edit?.id);
+  const selected = members[index];
+  const decision = results[index]?.data?.find(item => item.feature === edit?.feature);
+  const modes = { admins: copy.modeAdmins, all: copy.modeAll, selected: copy.modeSelected, criteria: copy.modeCriteria };
+  const roles = { any: copy.roleAny, user: copy.roleUser, moderator: copy.roleModerator };
+  const page = (next: number) => { setOffset(next); setEdit(null); };
+  return <div className="min-w-0 space-y-3">
+    <h4 className="font-semibold">{copy.policies} · {group.name}</h4>
+    <p className="text-sm text-muted-foreground">{pt
+      ? 'A coluna do grupo indica a regra. Verifica o acesso efectivo antes de personalizar uma célula. As excepções individuais aplicam-se ao perfil em todos os grupos. Para mudar regras globais ou pausadas, usa Funcionalidades.'
+      : 'The group column shows the rule. Check access before editing a cell. Individual overrides apply across groups. Edit global or paused rules under Features.'}</p>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button disabled={busy || !members.length || results.some(r => r.isFetching)} onClick={() => {
+        if (checking) results.forEach(r => void r.refetch()); else setChecking(true);
+      }}>{copy.preview}</Button>
+      {group.members.length > 3 && <>
+        <Button variant="outline" disabled={busy || !start} onClick={() => page(start - 3)}>←</Button>
+        <span>{start + 1}–{start + members.length} / {group.members.length}</span>
+        <Button variant="outline" disabled={busy || start + 3 >= group.members.length} onClick={() => page(start + 3)}>→</Button>
+      </>}
+    </div>
+    <div className="max-h-[60vh] overflow-auto rounded-lg border">
+      <table className="w-full text-left text-sm">
+        <thead className="sticky top-0 z-10 bg-card"><tr>
+          <th className="sticky left-0 bg-card p-2">{copy.features}</th><th className="p-2">{group.name}</th>
+          {members.map(m => <th key={m.userId} className="max-w-44 break-all p-2">@{m.username.replace(/^@+/, '')}</th>)}
+        </tr></thead>
+        <tbody>{policies.map(policy => {
+          const { feature, criteria, mode } = policy;
+          const label = featureLabel(feature, copy);
+          const included = mode === 'criteria' && criteria.groupIds.includes(group.id);
+          const next = toggleGroup(policy, group.id);
+          const restricted = mode === 'criteria' && (criteria.role !== 'any' || criteria.minAccountAgeDays > 0);
+          const action = included ? (pt ? 'Retirar grupo' : 'Remove group')
+            : restricted ? (pt ? 'Incluir com critérios' : 'Include with criteria')
+            : (pt ? 'Activar para todos do grupo' : 'Enable for whole group');
+          const admin = isAdminArea(feature);
+          return <tr key={feature} className="border-t align-top">
+            <th scope="row" className="sticky left-0 min-w-32 max-w-40 bg-card p-2">{label}
+              {admin && <small className="block text-primary">{pt ? 'Gestão administrativa' : 'Administrative access'}</small>}
+            </th>
+            <td className="min-w-44 p-2">
+              {!policy.enabled ? copy.paused : included ? (pt ? 'Grupo incluído' : 'Group included') : modes[mode]}
+              {mode === 'criteria' && <small className="block">{roles[criteria.role]} · {criteria.minAccountAgeDays} {copy.days}</small>}
+              {(policy.startsAt || policy.endsAt) && <small className="block">{policy.startsAt || '…'} → {policy.endsAt || '…'}</small>}
+              {next && <button type="button" className="min-h-11 text-left font-medium text-primary underline" disabled={busy} onClick={() => {
+                const details = [action, group.name, label, admin && (pt ? 'Autoriza operações administrativas.' : 'Allows administrative operations.'),
+                  modes[next.mode], next.mode === 'criteria' && roles[next.criteria.role], copy.save].filter(Boolean);
+                if (window.confirm(details.join('\n'))) void mutate(() => savePolicy(next));
+              }}>{action}</button>}
+            </td>
+            {members.map((member, i) => {
+              const result = results[i];
+              const item = result.data?.find(d => d.feature === feature);
+              const override = overrides.find(o => o.userId === member.userId && o.feature === feature);
+              return <td key={member.userId} className="min-w-36 p-2">
+                <small>{override ? override.effect === 'allow' ? copy.effectAllow : copy.effectDeny : copy.effectInherit}</small>
+                {checking && (result.isFetching ? <p>{copy.checking}</p> : result.isError || !item ? <p>{copy.previewError}</p> :
+                  <button type="button" className="block min-h-11 text-left" disabled={busy || item.reason === 'admin'}
+                    onClick={() => setEdit({ feature, id: member.userId })}>
+                    <strong className="block text-primary underline">{item.allowed ? copy.allowed : copy.denied}</strong>
+                    {accessReasonLabel(item.reason, copy)}
+                  </button>)}
+              </td>;
+            })}
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    {selected && edit && decision && decision.reason !== 'admin' && !results[index].isError &&
+      <div ref={editor} className="space-y-3 rounded-lg border p-3">
+        <h4 className="font-semibold">@{selected.username} · {featureLabel(edit.feature, copy)}</h4>
+        <p className="text-sm">{pt ? 'Seguir a política remove a excepção deste perfil.' : 'Following policy removes this profile override.'}</p>
+        <OverrideEditor key={edit.id + ':' + edit.feature} feature={edit.feature} profile={{ id: edit.id, isAdmin: results[index].data?.some(d => d.reason === 'admin') ?? true }}
+          initial={overrides.find(o => o.userId === edit.id && o.feature === edit.feature)}
+          busy={busy || results[index].isFetching} copy={copy} mutate={mutate} />
+        <Button variant="outline" disabled={busy} onClick={() => setEdit(null)}>{copy.discard}</Button>
+      </div>}
   </div>;
 }
