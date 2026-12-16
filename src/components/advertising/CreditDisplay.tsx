@@ -68,7 +68,7 @@ export function CreditDisplay({
       <div className="flex items-center gap-2">
         <Coins className={`text-primary ${size === 'lg' ? 'w-6 h-6' : size === 'md' ? 'w-5 h-5' : 'w-4 h-4'}`} />
         <span className={`font-bold text-primary ${sizeClasses[size].credits}`}>
-          {credits.toLocaleString(uiLocale())}
+          {credits.toLocaleString(uiLocale(), {minimumFractionDigits:2, maximumFractionDigits:2})}
         </span>
         <span className={`text-muted-foreground ${sizeClasses[size].equivalent}`}>{uiText("créditos")}</span>
       </div>
