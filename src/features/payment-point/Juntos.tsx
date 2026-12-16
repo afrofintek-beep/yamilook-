@@ -1,0 +1,592 @@
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
+import { useContacts } from '@/hooks/useContacts';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { parseAmount, money } from './api';
+import { calculate, methods, phases, type Dashboard, type Item, type Person } from './juntos';
+
+const categories = [
+  'À mesa',
+  'Compras',
+  'Casa',
+  'Mobilidade',
+  'Viagens',
+  'Presentes',
+  'Eventos',
+  'Solidariedade',
+  'Contribuições',
+  'Outras',
+];
+const tabs = ['Nova despesa', 'Grupos', 'Pendentes', 'Histórico'];
+const states: Record<string, string> = {
+  pending: 'Pendente',
+  paid: 'Pago',
+  other: 'Pago por terceiro',
+  cancelled: 'Cancelado',
+  expired: 'Expirado',
+  refunded: 'Reembolsado',
+  self: 'Parte do organizador',
+};
+const field = 'w-full min-h-11 rounded-xl border bg-background px-3';
+const panel = 'rounded-2xl border p-4 space-y-3';
+const blank = (): Item => ({ label: '', value: '', ids: [] });
+const toggle = (ids: string[], id: string) =>
+  ids.includes(id) ? ids.filter((x) => x !== id) : ids.concat(id);
+
+async function rpc<T>(actor: string, action: string, data: object = {}) {
+  const { supabase } = await import('@/integrations/supabase/client');
+  const result = await supabase.rpc(
+    'massa_juntos_test' as never,
+    { p_action: action, p_data: { ...data, actor } } as never,
+  );
+  if (result.error || !result.data)
+    throw Error('Não foi possível confirmar. Verifica os acessos e actualiza o histórico.');
+  return result.data as T;
+}
+
+export function Juntos({ actor }: { actor: string }) {
+  const initial = new URLSearchParams(window.location.hash.slice(1)).get('juntos') || '';
+  const [tab, setTab] = useState(initial ? 1 : 0);
+  const [token, setToken] = useState(initial);
+  const [invite, setInvite] = useState<{ title: string; owner: string }>();
+  const [group, setGroup] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const [title, setTitle] = useState('');
+  const [total, setTotal] = useState('');
+  const [category, setCategory] = useState(categories[0]);
+  const [phase, setPhase] = useState<keyof typeof phases>('after');
+  const [method, setMethod] = useState<keyof typeof methods>('equal');
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [items, setItems] = useState([blank()]);
+  const [search, setSearch] = useState('');
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [draft, setDraft] = useState<{
+    id: string;
+    total: number;
+    parts: (Person & { amount: number })[];
+  }>();
+  const { contacts, loading, error } = useContacts();
+  const query = useQuery({
+    queryKey: ['massa-juntos', actor],
+    queryFn: () => rpc<Dashboard>(actor, 'list'),
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 30000,
+  });
+  const groups = query.data?.groups || [];
+  const people = new Map<string, Person>();
+  for (const g of groups) for (const p of g.members) people.set(p.id, p);
+  const aliases = new Map<string, string>();
+  const favourites = new Set<string>();
+  for (const c of contacts) {
+    if (c.is_favorite) favourites.add(c.contact_user_id);
+    aliases.set(c.contact_user_id, c.profile?.username || '');
+    const id = c.contact_user_id;
+    if (c.is_blocked) people.delete(id);
+    else
+      people.set(id, {
+        id,
+        name: c.nickname || c.profile?.display_name || c.profile?.username || 'Contacto',
+      });
+  }
+  people.delete(actor);
+  const participants = [
+    { id: actor, name: 'Eu' },
+    ...chosen.map((id) => people.get(id) || { id, name: 'Indisponível' }),
+  ];
+  const bills = (query.data?.bills || []).filter(
+    (b) => tab === 3 || b.parts.some((p) => p.status === 'pending'),
+  );
+  function preview() {
+    try {
+      if (!title.trim() || chosen.some((id) => !people.has(id)))
+        throw Error('Verifica o título e os participantes.');
+      const cents = parseAmount(total);
+      const amounts = calculate(
+        cents,
+        participants.map((p) => p.id),
+        method,
+        fields,
+        items,
+      );
+      setDraft({
+        id: crypto.randomUUID(),
+        total: cents,
+        parts: participants.map((p, i) => ({ ...p, amount: amounts[i] })),
+      });
+      setNotice('');
+    } catch (e) {
+      setNotice((e as Error).message);
+    }
+  }
+  async function act(action: string, data: object, done?: () => void) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setNotice('');
+    try {
+      if (action === 'inspect')
+        setInvite(await rpc<{ title: string; owner: string }>(actor, action, data));
+      else {
+        await rpc<Dashboard>(actor, action, data);
+        done?.();
+        await query.refetch();
+      }
+    } catch {
+      setNotice(
+        action === 'inspect' || action === 'join'
+          ? 'Convite inválido, fechado ou expirado.'
+          : 'Não foi possível confirmar. Consulta o histórico antes de repetir. Verifica se todos têm acesso à carteira.',
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  function update(i: number, patch: Partial<Item>) {
+    setItems(items.map((it, j) => (i === j ? { ...it, ...patch } : it)));
+  }
+  return (
+    <section className="space-y-4">
+      <header className="rounded-2xl bg-primary p-4 text-primary-foreground">
+        <h2 className="text-xl font-bold">MASSA JUNTOS</h2>
+        <p className="text-sm">Despesas e objectivos partilhados · Simulação</p>
+      </header>
+      <div className="grid grid-cols-2 gap-2">
+        {tabs.map((name, i) => (
+          <Button
+            key={name}
+            variant={tab === i ? 'default' : 'outline'}
+            disabled={busy}
+            onClick={() => {
+              setNotice('');
+              setTab(i);
+            }}
+          >
+            {name}
+          </Button>
+        ))}
+      </div>
+      {query.isPending ? (
+        <p>A carregar…</p>
+      ) : query.isError ? (
+        <Button onClick={() => void query.refetch()}>Serviço indisponível · Tentar novamente</Button>
+      ) : (
+        <fieldset disabled={busy} className="min-w-0 space-y-4">
+          {tab === 0 && !draft && (
+            <>
+              <div className={panel}>
+                <label className="block">
+                  Finalidade
+                  <select
+                    className={field}
+                    value={phase}
+                    onChange={(e) => setPhase(e.target.value as typeof phase)}
+                  >
+                    {Object.entries(phases).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <select
+                  aria-label="Categoria"
+                  className={field}
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                >
+                  {categories.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+                <Input
+                  placeholder="Nome da despesa ou objectivo"
+                  aria-label="Nome da despesa"
+                  maxLength={70}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+                <Input
+                  inputMode="decimal"
+                  placeholder="Total em Kz"
+                  aria-label="Total em Kz"
+                  value={total}
+                  onChange={(e) => setTotal(e.target.value)}
+                />
+              </div>
+              <div className={panel}>
+                <h3 className="font-semibold">Quem participa? · {participants.length}/50</h3>
+                <div className="flex flex-wrap gap-2">
+                  {participants.slice(1).map((p) => (
+                    <button
+                      key={p.id}
+                      className="rounded-full bg-primary/10 px-3 py-2"
+                      onClick={() => setChosen(toggle(chosen, p.id))}
+                    >
+                      {p.name} ×
+                    </button>
+                  ))}
+                </div>
+                {groups
+                  .filter((g) => g.own && g.members.length > 0)
+                  .map((g) => (
+                    <Button
+                      key={g.id}
+                      variant="outline"
+                      onClick={() => {
+                        const ids = Array.from(new Set([...chosen, ...g.members.map((m) => m.id)]));
+                        if (ids.length > 49) return setNotice('Máximo de 50 pessoas contigo.');
+                        setChosen(ids);
+                      }}
+                    >
+                      + {g.title}
+                    </Button>
+                  ))}
+                <Input
+                  placeholder="Pesquisar contacto ou membro"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {loading && <p>A carregar…</p>}
+                {error && <p>Contactos indisponíveis.</p>}
+                <div className="max-h-48 overflow-auto">
+                  {Array.from(people.values())
+                    .sort((a, b) => Number(favourites.has(b.id)) - Number(favourites.has(a.id)))
+                    .filter((p) =>
+                      (p.name + ' @' + (aliases.get(p.id) || ''))
+                        .toLowerCase()
+                        .includes(search.trim().toLowerCase()),
+                    )
+                    .map((p) => (
+                      <label key={p.id} className="flex min-h-11 items-center gap-3 border-b">
+                        <input
+                          type="checkbox"
+                          checked={chosen.includes(p.id)}
+                          disabled={!chosen.includes(p.id) && chosen.length >= 49}
+                          onChange={() => setChosen(toggle(chosen, p.id))}
+                        />
+                        {favourites.has(p.id) ? '★ ' : ''}
+                        {p.name} {aliases.get(p.id) && <small>@{aliases.get(p.id)}</small>}
+                      </label>
+                    ))}
+                </div>
+                <Button variant="outline" onClick={() => setTab(1)}>
+                  Convidar por QR ou ligação
+                </Button>
+              </div>
+              <div className={panel}>
+                <select
+                  aria-label="Divisão"
+                  className={field}
+                  value={method}
+                  onChange={(e) => {
+                    setMethod(e.target.value as typeof method);
+                    setFields({});
+                  }}
+                >
+                  {Object.entries(methods).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+                {method === 'equal' && (
+                  <p>Inclui a tua parte. Os cêntimos restantes seguem a ordem de selecção.</p>
+                )}
+                {(method === 'custom' || method === 'percent') &&
+                  participants.map((p) => (
+                    <label key={p.id} className="block">
+                      {p.name} · {method === 'percent' ? '%' : 'Kz'}
+                      <Input
+                        inputMode="decimal"
+                        value={fields[p.id] || ''}
+                        onChange={(e) => setFields({ ...fields, [p.id]: e.target.value })}
+                      />
+                    </label>
+                  ))}
+                {method === 'items' && (
+                  <>
+                    {items.map((it, i) => (
+                      <div className="space-y-2 border-t pt-3" key={i}>
+                        <Input
+                          placeholder="Produto"
+                          value={it.label}
+                          onChange={(e) => update(i, { label: e.target.value })}
+                        />
+                        <Input
+                          placeholder="Preço em Kz"
+                          inputMode="decimal"
+                          value={it.value}
+                          onChange={(e) => update(i, { value: e.target.value })}
+                        />
+                        {participants.map((p) => (
+                          <label className="block py-2" key={p.id}>
+                            <input
+                              type="checkbox"
+                              checked={it.ids.includes(p.id)}
+                              onChange={() => update(i, { ids: toggle(it.ids, p.id) })}
+                            />{' '}
+                            {p.name}
+                          </label>
+                        ))}
+                        <Button
+                          variant="ghost"
+                          onClick={() => setItems(items.filter((_, j) => j !== i))}
+                        >
+                          Retirar produto
+                        </Button>
+                      </div>
+                    ))}
+                    <Button variant="outline" onClick={() => setItems([...items, blank()])}>
+                      + Produto
+                    </Button>
+                  </>
+                )}
+              </div>
+              <Button className="w-full" onClick={preview}>
+                Conferir divisão
+              </Button>
+            </>
+          )}
+          {tab === 0 && draft && (
+            <div className={panel}>
+              <h3 className="font-semibold">
+                {title} · {money(draft.total)}
+              </h3>
+              {draft.parts.map((p) => (
+                <div className="flex justify-between gap-2" key={p.id}>
+                  <span>{p.name}</span>
+                  <strong>{money(p.amount)}</strong>
+                </div>
+              ))}
+              <p className="text-sm">
+                Os pedidos de teste ficam nos Pendentes de cada participante. A tua parcela não gera
+                pedido. Cada pessoa confirma o pagamento. O organizador recebe os valores simulados.
+              </p>
+              <Button
+                className="w-full"
+                onClick={() =>
+                  void act(
+                    'bill',
+                    {
+                      ...draft,
+                      parts: draft.parts.map(({ id, amount }) => ({ id, amount })),
+                      phase,
+                      title,
+                      category,
+                    },
+                    () => {
+                      setTab(2);
+                      setTitle('');
+                      setDraft(undefined);
+                      setChosen([]);
+                      setFields({});
+                      setItems([blank()]);
+                      setTotal('');
+                      setNotice('Pedidos criados. Sem débitos automáticos.');
+                    },
+                  )
+                }
+              >
+                Criar {draft.parts.length - 1} pedido(s) de teste
+              </Button>
+              <Button variant="outline" onClick={() => setDraft(undefined)}>
+                Editar divisão
+              </Button>
+            </div>
+          )}
+          {tab === 1 && (
+            <>
+              <div className={panel}>
+                <Input
+                  placeholder="Nome do grupo permanente"
+                  maxLength={70}
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value)}
+                />
+                <Button
+                  disabled={!group.trim()}
+                  onClick={() =>
+                    void act('group', { id: crypto.randomUUID(), title: group }, () => setGroup(''))
+                  }
+                >
+                  Criar grupo
+                </Button>
+                <Input
+                  placeholder="Colar código ou ligação"
+                  value={token}
+                  onChange={(e) => {
+                    setToken(e.target.value.trim().split('#juntos=').pop() || '');
+                    setInvite(undefined);
+                  }}
+                />
+                {!invite ? (
+                  <Button
+                    variant="outline"
+                    disabled={!token}
+                    onClick={() => void act('inspect', { token })}
+                  >
+                    Ver convite
+                  </Button>
+                ) : (
+                  <>
+                    <p>
+                      {invite.title} · @{invite.owner} poderá ver o teu perfil e incluir-te em despesas.
+                      Entrar não autoriza débitos.
+                    </p>
+                    <Button
+                      onClick={() =>
+                        void act('join', { token }, () => {
+                          setToken('');
+                          setInvite(undefined);
+                          window.history.replaceState(
+                            window.history.state,
+                            '',
+                            window.location.pathname + window.location.search,
+                          );
+                        })
+                      }
+                    >
+                      Entrar no grupo
+                    </Button>
+                  </>
+                )}
+              </div>
+              {groups.map((g) => {
+                const url =
+                  window.location.origin + window.location.pathname + '?tab=juntos#juntos=' + g.token;
+                return (
+                  <div className={panel} key={g.id}>
+                    <h3 className="font-semibold">
+                      {g.title} · @{g.owner}
+                    </h3>
+                    {g.own ? (
+                      <>
+                        {g.token && (
+                          <>
+                            <QRCodeSVG value={url} size={184} includeMargin className="mx-auto" />
+                            <p className="text-sm">
+                              Convite por 24 horas. Quem receber a ligação poderá aderir. Partilha em
+                              privado.
+                            </p>
+                            <Input readOnly value={url} onFocus={(e) => e.target.select()} />
+                            <Button
+                              variant="outline"
+                              onClick={async () => {
+                                try {
+                                  if (navigator.share) await navigator.share({ title: g.title, url });
+                                  else {
+                                    await navigator.clipboard.writeText(url);
+                                    setNotice('Ligação copiada.');
+                                  }
+                                } catch {
+                                  setNotice('Podes copiar a ligação acima.');
+                                }
+                              }}
+                            >
+                              Partilhar convite
+                            </Button>
+                            <Button variant="ghost" onClick={() => void act('close', { id: g.id })}>
+                              Fechar convite
+                            </Button>
+                          </>
+                        )}
+                        {!g.token && (
+                          <Button onClick={() => void act('rotate', { id: g.id })}>Novo convite</Button>
+                        )}
+                        {g.members.map((m) => (
+                          <div key={m.id} className="flex items-center justify-between gap-2">
+                            @{m.name}
+                            <Button
+                              variant="ghost"
+                              onClick={() => void act('remove', { id: g.id, member: m.id })}
+                            >
+                              Retirar
+                            </Button>
+                          </div>
+                        ))}
+                        <Button
+                          disabled={!!draft || !g.members.length}
+                          onClick={() => {
+                            setChosen(g.members.map((m) => m.id));
+                            setTab(0);
+                          }}
+                        >
+                          Usar na divisão
+                        </Button>
+                      </>
+                    ) : (
+                      <Button variant="outline" onClick={() => void act('leave', { id: g.id })}>
+                        Sair do grupo
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </>
+          )}
+          {tab >= 2 && (
+            <>
+              <Button variant="outline" onClick={() => void query.refetch()}>
+                Actualizar
+              </Button>
+              {!bills.length && <p>Sem despesas nesta lista.</p>}
+              {bills.map((b) => {
+                const received = b.parts.reduce(
+                  (sum, p) => sum + (['paid', 'other'].includes(p.status) ? p.amount : 0),
+                  0,
+                );
+                const expected = b.total - (b.parts.find((p) => p.status === 'self')?.amount || 0);
+                return (
+                  <article key={b.id} className={panel}>
+                    <p className="text-sm">
+                      {b.category} · {phases[b.phase]} ·{' '}
+                      {new Date(b.created).toLocaleDateString('pt-AO')}
+                    </p>
+                    <h3 className="font-semibold break-words">
+                      {b.title} · {money(b.total)}
+                    </h3>
+                    <p>Organizador · @{b.owner}</p>
+                    {b.own && (
+                      <>
+                        <progress className="w-full" value={received} max={expected} />
+                        <p>
+                          Recebido em teste · {money(received)} de {money(expected)}
+                        </p>
+                      </>
+                    )}
+                    {b.parts.map((p) => (
+                      <div key={p.request || 'self'} className="border-t space-y-2 py-2">
+                        <p>
+                          @{p.name} · {money(p.amount)} · {states[p.status] || p.status}
+                        </p>
+                        {p.request && (
+                          <Button asChild variant="outline">
+                            <Link to={'/payment-point/' + p.request}>
+                              {!b.own && p.status === 'pending' ? 'Rever e pagar' : 'Ver pedido'}
+                            </Link>
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </article>
+                );
+              })}
+            </>
+          )}
+        </fieldset>
+      )}
+      {notice && (
+        <p role="status" className="rounded-lg border p-3">
+          {notice}
+        </p>
+      )}
+    </section>
+  );
+}
