@@ -250,7 +250,7 @@ function KosololaProfileGuard({ children }: { children: ReactNode }) {
   const [cancelled, setCancelled] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (!/^\/kosolola-profile\/*$/i.test(pathname)) return <>{children}</>;
+  if (!/^\/kosolola-(?:profile|muxi|areas|acessos)\/*$/i.test(pathname)) return <>{children}</>;
   if (loading) return <PageLoader />;
   const state = profileHandoff(hash, user?.id, profile?.id);
   if (!cancelled && state === 'allow') return <>{children}</>;
@@ -360,6 +360,9 @@ function AnimatedRoutes() {
           <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+          <Route path="/kosolola-muxi" element={<ProtectedRoute><Feed /></ProtectedRoute>} />
+          <Route path="/kosolola-areas" element={<ProtectedRoute><AdminAreas /></ProtectedRoute>} />
+          <Route path="/kosolola-acessos" element={<ProtectedRoute><AccessDashboard /></ProtectedRoute>} />
           <Route path="/kosolola-profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/profile/:userId" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/contacts" element={<ProtectedRoute><Contacts /></ProtectedRoute>} />
