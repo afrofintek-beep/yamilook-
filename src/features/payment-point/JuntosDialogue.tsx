@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { amountWords } from './amount-format';
+import { amountWords, formatAmount } from './amount-format';
 import { createJuntosSpeaker, type VoiceState } from './juntos-speech';
 import {
   identify,
@@ -136,7 +136,7 @@ export function useDialogue(
       ))}
       {(turn.total || turn.title) && (
         <p className="break-words">
-          {turn.title || 'Despesa'} · {turn.total} Kz
+          {turn.title || 'Despesa'} · {formatAmount(turn.total)} Kz
         </p>
       )}
       {!!turn.chosen.length && (
