@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { amountWords } from './amount-format';
+import { createJuntosSpeaker } from './juntos-speech';
 import {
   identify,
   respond,
@@ -18,38 +19,14 @@ export function useDialogue(
   const [last, heard] = useState('');
   const [sound, enable] = useState(false),
     [failed, warn] = useState(false);
-  const utterance = useRef<SpeechSynthesisUtterance>();
-  function silence() {
-    if (!utterance.current) return;
-    utterance.current = undefined;
-    window.speechSynthesis?.cancel();
-  }
+  const speaker = useRef<ReturnType<typeof createJuntosSpeaker>>();
+  if (!speaker.current) speaker.current = createJuntosSpeaker(() => warn(true));
+  function silence() { speaker.current?.stop(); }
   useEffect(() => () => silence(), []);
   function speak(text: string) {
-    silence();
-    try {
-      const u = new SpeechSynthesisUtterance(
-        text.replace(/([\d.]+,\d\d) Kz/g, (_, value: string) =>
-          amountWords(value.replaceAll('.', '')),
-        ),
-      );
-      u.lang = 'pt-PT';
-      utterance.current = u;
-      u.onend = () => {
-        if (utterance.current === u) utterance.current = undefined;
-      };
-      u.onerror = () => {
-        if (utterance.current === u) {
-          utterance.current = undefined;
-          warn(true);
-        }
-      };
-      warn(false);
-      window.speechSynthesis.speak(u);
-    } catch {
-      utterance.current = undefined;
-      warn(true);
-    }
+    warn(false);
+    void speaker.current?.speak(text.replace(/([\d.]+,\d\d) Kz/g,
+      (_, value: string) => amountWords(value.replaceAll('.', ''))));
   }
   function reset() {
     silence();
@@ -127,10 +104,9 @@ export function useDialogue(
           </Button>
         )}
       </div>
-      {failed && <p>Voz indisponível. Pode continuar por texto.</p>}
+      {failed && <p>A voz Emiliano está indisponível. Toque em «Repetir» para tentar novamente ou continue por texto.</p>}
       <p className="text-xs text-muted-foreground">
-        Toque em «Responder por voz» a cada resposta. O dispositivo pode usar
-        serviços externos para ler o texto em voz alta.
+        Toque em «Responder por voz» a cada resposta. Ao activar «Ouvir respostas», o texto das respostas é enviado à ElevenLabs para ser lido pela voz Emiliano (Angola).
       </p>
       {turn.options?.map((p) => (
         <Button
@@ -206,3 +182,4 @@ export function useDialogue(
   );
   return { turn, reply, reset, silence, panel, start: () => {} };
 }
+
