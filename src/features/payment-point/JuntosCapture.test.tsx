@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  cleanup,
+} from '@testing-library/react';
 import { JuntosCapture } from './JuntosCapture';
 vi.mock('@/components/ui/button', () => ({ Button: 'button' }));
 vi.mock('@/components/ui/input', () => ({ Input: 'input' }));
@@ -159,6 +165,85 @@ it('keeps the specific network error after end and handles a retry', () => {
     expect(screen.getByLabelText('Instrução por voz ou texto')).toHaveValue(
       'Total 5000',
     );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it('shows live text, suppresses stale guidance and recovers when Safari omits end', () => {
+  vi.useFakeTimers();
+  let session: any;
+  class Speech {
+    constructor() {
+      session = this;
+    }
+    start() {}
+    stop() {}
+    abort = vi.fn();
+  }
+  vi.stubGlobal('webkitSpeechRecognition', Speech);
+  try {
+    render(<JuntosCapture onReceipt={vi.fn()} onCommand={vi.fn()} />);
+    fireEvent.click(screen.getByText('Ditar por voz'));
+    const input = screen.getByLabelText('Instrução por voz ou texto');
+    fireEvent.change(input, {
+      target: { value: 'O que está a acontecer aqui' },
+    });
+    fireEvent.click(screen.getByText('Ditar instrução'));
+    expect(input).toHaveValue('');
+    expect(screen.queryByText(/não corresponde/)).toBeNull();
+    act(() => session.onspeechstart());
+    expect(screen.getByRole('status')).toHaveTextContent('Voz detectada');
+    const emit = (transcript: string, isFinal: boolean) =>
+      act(() =>
+        session.onresult({
+          results: [Object.assign([{ transcript }], { isFinal })],
+        }),
+      );
+    emit('A conta foi', false);
+    expect(input).toHaveValue('A conta foi');
+    expect(screen.getByText('Aplicar instrução')).toBeDisabled();
+    emit('A conta foi de trinta mil kwanzas.', true);
+    act(() => vi.advanceTimersByTime(2600));
+    expect(screen.getByText('Aplicar instrução')).toBeEnabled();
+    expect(session.abort).toHaveBeenCalledOnce();
+    const old = session;
+    fireEvent.click(screen.getByText('Ditar instrução'));
+    act(() => old.onend());
+    act(() => vi.advanceTimersByTime(16000));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Mantive o texto anterior',
+    );
+    expect(screen.getByText('Abrir teclado para ditar')).toBeEnabled();
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+it('requires review of a partial transcript before a proposal', () => {
+  let session: any;
+  class Speech {
+    constructor() {
+      session = this;
+    }
+    start() {}
+    abort() {}
+  }
+  vi.stubGlobal('SpeechRecognition', Speech);
+  try {
+    render(<JuntosCapture onReceipt={vi.fn()} onCommand={vi.fn()} />);
+    fireEvent.click(screen.getByText('Ditar por voz'));
+    fireEvent.click(screen.getByText('Ditar instrução'));
+    act(() => {
+      session.onresult({
+        results: [
+          Object.assign([{ transcript: 'Total 500' }], { isFinal: false }),
+        ],
+      });
+      session.onend();
+    });
+    expect(screen.getByText('Aplicar instrução')).toBeDisabled();
+    fireEvent.click(screen.getByText('Usar texto revisto'));
+    expect(screen.getByText('Aplicar instrução')).toBeEnabled();
   } finally {
     vi.unstubAllGlobals();
   }
