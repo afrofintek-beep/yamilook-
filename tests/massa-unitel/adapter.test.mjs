@@ -296,7 +296,10 @@ test('callback authentication helpers fail closed and event hashes are determini
 test('isolated OAuth check sends only the UNITEL client credentials form and never returns a token', async () => {
   const url = `https://${host}:9443/oauth2/token`;
   let calls = 0;
-  const client = new SandboxUnitelMoney(config({ MASSA_UNITEL_TOKEN_URL: url }), async (target, init) => {
+  const env = values({ MASSA_UNITEL_TOKEN_URL: url, MASSA_UNITEL_SANDBOX_CONFIRMED: undefined,
+    MASSA_UNITEL_ENABLED: 'disabled', MASSA_UNITEL_OPERATOR: undefined, MASSA_UNITEL_CLIENT_SECRET: 'unit-test-consumer-secret\n' });
+  assert.equal(loadSandboxConfig(key => env[key]), null);
+  const check = () => api.checkSandboxOAuth(key => env[key], sandboxRef, async (target, init) => {
     calls++;
     assert.equal(target, url);
     assert.equal(init.method, 'POST');
@@ -306,7 +309,19 @@ test('isolated OAuth check sends only the UNITEL client credentials form and nev
     assert.equal(String(init.body), 'grant_type=client_credentials');
     return calls === 1 ? token() : json({ error: 'invalid_client' }, 401);
   });
-  assert.equal(await client.checkAuthentication(), undefined);
-  await assert.rejects(client.checkAuthentication(), hasCode('authentication_rejected'));
+  assert.equal(await check(), undefined);
+  await assert.rejects(check(), hasCode('authentication_rejected'));
   assert.equal(calls, 2);
+});
+
+test('OAuth-only validation rejects wrong project, host, path and incomplete credentials before sending', async () => {
+  let calls = 0;
+  for (const change of [{ SUPABASE_URL: 'https://wrong.supabase.co' }, { MASSA_UNITEL_SANDBOX_PROJECT_REF: '' },
+    { MASSA_UNITEL_ALLOWED_HOSTS: '' }, { MASSA_UNITEL_CLIENT_ID: '' }, { MASSA_UNITEL_CLIENT_SECRET: '' },
+    { MASSA_UNITEL_TOKEN_URL: baseUrl + '/buyGoods_async' }]) {
+    const env = values({ MASSA_UNITEL_TOKEN_URL: `https://${host}:9443/oauth2/token`, ...change });
+    await assert.rejects(api.checkSandboxOAuth(key => env[key], sandboxRef, async () => { calls++; return token(); }),
+      hasCode('invalid_configuration'));
+  }
+  assert.equal(calls, 0);
 });
