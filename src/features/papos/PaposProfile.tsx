@@ -40,7 +40,7 @@ export default function PaposProfile() {
         <Avatar className="w-24 h-24"><AvatarImage src={person.avatar_url || ''} alt={uiText('Fotografia de {{name}}', { name: person.display_name || person.username })} className="object-cover" /><AvatarFallback>{person.display_name?.[0] || 'P'}</AvatarFallback></Avatar>
         <h1 className="text-2xl font-bold break-words">{person.display_name}</h1><p className="text-muted-foreground">@{person.username}</p><p className="whitespace-pre-wrap break-words">{person.bio}</p>
         {!own && <div className="grid gap-3"><Button onClick={() => void message()}>{uiText("Enviar mensagem")}</Button><Button variant="outline" onClick={() => void call?.startCall(userId!, 'voice')}>{uiText("Chamada de voz")}</Button><Button variant="outline" onClick={() => void call?.startCall(userId!, 'video')}>{uiText("Videochamada")}</Button></div>}
-        <Button asChild variant="outline" className="w-full"><a href={own ? 'https://www.yamilook.com/profile' : `https://www.yamilook.com/profile/${encodeURIComponent(userId!)}`}>{own ? uiText("Editar o meu perfil na Yamilook") : uiText("Ver perfil e Muxi na Yamilook")}</a></Button>
+        <Button asChild variant="outline" className="w-full"><a href={own ? `https://www.yamilook.com/kosolola-profile#${person.id}` : `https://www.yamilook.com/profile/${encodeURIComponent(userId!)}`}>{own ? uiText("Editar o meu perfil na Yamilook") : uiText("Ver perfil e Muxi na Yamilook")}</a></Button>
       </>}
     </main><BottomNav /></div>;
 }
