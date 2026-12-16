@@ -1,3 +1,5 @@
+import { JuntosCapture } from './JuntosCapture';
+import { JuntosCollab } from './JuntosCollab';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -22,7 +24,7 @@ const categories = [
   'Contribuições',
   'Outras',
 ];
-const tabs = ['Nova despesa', 'Grupos', 'Pendentes', 'Histórico'];
+const tabs = ['Nova despesa', 'Grupos', 'Pendentes', 'Histórico', 'Colaborar'];
 const states: Record<string, string> = {
   pending: 'Pendente',
   paid: 'Pago',
@@ -67,7 +69,7 @@ function JuntosSession({ actor }: { actor: string }) {
     return {};
   });
   const initial = new URLSearchParams(window.location.hash.slice(1)).get('juntos') || '';
-  const [tab, setTab] = useState(initial ? 1 : 0);
+  const [tab, setTab] = useState(new URLSearchParams(window.location.hash.slice(1)).has('juntos-sala') ? 4 : initial ? 1 : 0);
   const [token, setToken] = useState(initial);
   const [invite, setInvite] = useState<{ title: string; owner: string }>();
   const [group, setGroup] = useState('');
@@ -224,8 +226,23 @@ function JuntosSession({ actor }: { actor: string }) {
         <Button onClick={() => void query.refetch()}>Serviço indisponível · Tentar novamente</Button>
       ) : (
         <fieldset disabled={busy} className="min-w-0 space-y-4">
+          {tab === 4 && <JuntosCollab key={actor} actor={actor} title={title} items={items} invoiceTotal={total}
+            onFinish={() => { void query.refetch(); setTab(2); }} />}
           {tab === 0 && !draft && (
             <>
+              <JuntosCapture onReceipt={(added, readTotal) => {
+                setItems(previous => [...previous.filter(i=>i.label.trim()||i.value.trim()), ...added]);
+                if(readTotal) setTotal(readTotal);
+                setMethod('items'); setNotice('Confere os produtos importados e escolhe os consumidores.');
+              }} onCommand={command => {
+                if(command.kind==='title') setTitle(command.title);
+                if(command.kind==='total') setTotal(command.total);
+                if(command.kind==='equal') setMethod('equal');
+                if(command.kind==='item') {
+                  setItems(previous=>[...previous.filter(i=>i.label.trim()||i.value.trim()),command.item]);
+                  setMethod('items');
+                }
+              }} />
               <div className={panel}>
                 <label className="block">
                   Finalidade
@@ -582,7 +599,7 @@ function JuntosSession({ actor }: { actor: string }) {
               })}
             </>
           )}
-          {tab >= 2 && (
+          {(tab === 2 || tab === 3) && (
             <>
               <Button variant="outline" onClick={() => void query.refetch()}>
                 Actualizar
@@ -641,3 +658,4 @@ function JuntosSession({ actor }: { actor: string }) {
     </section>
   );
 }
+
