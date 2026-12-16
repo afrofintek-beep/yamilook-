@@ -186,6 +186,36 @@ export async function readJsonBody(input: Request | Response, limit = 65_536): P
   } catch { throw new UnitelError('invalid_json'); }
 }
 
+async function exchange(config: Pick<UnitelConfig, 'clientId' | 'clientSecret' | 'tokenUrl'>, fetcher: typeof fetch) {
+  let response: Response;
+  try {
+    response = await fetcher(config.tokenUrl, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}`,
+        'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({ grant_type: 'client_credentials' }) });
+  } catch { throw new UnitelError('authentication_unavailable'); }
+  if (!response.ok) throw new UnitelError('authentication_rejected');
+  let data: Record<string, unknown>;
+  try { data = await readJsonBody(response); } catch { throw new UnitelError('authentication_invalid'); }
+  const seconds = Number(data.expires_in);
+  if (typeof data.access_token !== 'string' || !/^[\x21-\x7e]{1,16384}$/.test(data.access_token) ||
+      String(data.token_type).toLowerCase() !== 'bearer' || !Number.isFinite(seconds) || seconds < 60 || seconds > 86400) throw new UnitelError('authentication_invalid');
+  return { token: data.access_token, seconds };
+}
+
+/** Server-only OAuth check. Never enables payments or returns the bearer token. */
+export async function checkSandboxOAuth(env: Env, expectedProject: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const ref = env('MASSA_UNITEL_SANDBOX_PROJECT_REF');
+  if (!ref || ref !== expectedProject || !/^[a-z]{20}$/.test(ref) || ref === PRODUCTION_PROJECT ||
+      env('SUPABASE_URL') !== `https://${ref}.supabase.co`) throw new UnitelError('invalid_configuration');
+  const token = unitelUrl(env('MASSA_UNITEL_TOKEN_URL') ?? '', new Set(split(env('MASSA_UNITEL_ALLOWED_HOSTS'))));
+  const clientId = (env('MASSA_UNITEL_CLIENT_ID') ?? '').trim();
+  const clientSecret = (env('MASSA_UNITEL_CLIENT_SECRET') ?? '').trim();
+  if (!token || !['/oauth2/token', '/token'].includes(token.pathname) ||
+      !asciiSecret(clientId) || clientId.includes(':') || !asciiSecret(clientSecret)) throw new UnitelError('invalid_configuration');
+  await exchange({ tokenUrl: token.href, clientId, clientSecret }, fetcher);
+}
+
 export class SandboxUnitelMoney {
   private cached: { token: string; until: number } | null = null;
   private obtaining: Promise<string> | null = null;
@@ -224,29 +254,12 @@ export class SandboxUnitelMoney {
       SecurityCredential: this.config.securityCredential, ShortCode: this.config.merchant };
   }
 
-  /** Verify a fresh client_credentials exchange without returning a token or submitting an order. */
-  async checkAuthentication(): Promise<void> {
-    await new SandboxUnitelMoney(this.config, this.fetcher, this.clock).token();
-  }
-
   private async token(): Promise<string> {
     if (this.cached && this.clock() < this.cached.until) return this.cached.token;
     if (this.obtaining) return await this.obtaining;
     this.obtaining = (async () => {
-      let response: Response;
-      try {
-        response = await this.fetcher(this.config.tokenUrl, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
-          headers: { Authorization: `Basic ${btoa(`${this.config.clientId}:${this.config.clientSecret}`)}`,
-            'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-          body: new URLSearchParams({ grant_type: 'client_credentials' }) });
-      } catch { throw new UnitelError('authentication_unavailable'); }
-      if (!response.ok) throw new UnitelError('authentication_rejected');
-      let data: Record<string, unknown>;
-      try { data = await readJsonBody(response); } catch { throw new UnitelError('authentication_invalid'); }
-      const seconds = Number(data.expires_in);
-      if (typeof data.access_token !== 'string' || !/^[\x21-\x7e]{1,16384}$/.test(data.access_token) ||
-          String(data.token_type).toLowerCase() !== 'bearer' || !Number.isFinite(seconds) || seconds < 60 || seconds > 86400) throw new UnitelError('authentication_invalid');
-      this.cached = { token: data.access_token, until: this.clock() + (seconds - 30) * 1000 };
+      const { token, seconds } = await exchange(this.config, this.fetcher);
+      this.cached = { token, until: this.clock() + (seconds - 30) * 1000 };
       return this.cached.token;
     })();
     try { return await this.obtaining; } finally { this.obtaining = null; }
