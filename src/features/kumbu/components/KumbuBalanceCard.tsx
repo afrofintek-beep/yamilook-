@@ -54,7 +54,7 @@ export default function KumbuBalanceCard() {
       <div className="relative mb-3">
         <p className="text-[11px] text-muted-foreground uppercase tracking-wider mb-1">{uiText("Saldo disponível")}</p>
         <p className="text-4xl font-bold text-foreground tracking-tight tabular-nums leading-none">
-          {hidden ? '••••' : available.toLocaleString('pt-AO')} <span className="text-base font-normal">Kumbu</span>
+          {hidden ? '••••' : new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(available)} <span className="text-base font-normal">Kumbu</span>
         </p>
       </div>
 
@@ -66,15 +66,15 @@ export default function KumbuBalanceCard() {
             <span className="text-[11px] text-muted-foreground">{uiText("Lifetime")}</span>
           </div>
           <span className="text-xs font-semibold text-foreground/80 tabular-nums">
-            {hidden ? '••••' : lifetime.toLocaleString('pt-AO')}
+            {hidden ? '••••' : new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(lifetime)}
             {level !== 'KOTA' && target !== Infinity && (
-              <span className="text-muted-foreground font-normal"> / {target}</span>
+              <span className="text-muted-foreground font-normal"> / {new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(target)}</span>
             )}
           </span>
         </div>
         {level !== 'KOTA' && <Progress value={pct} className="h-1.5" />}
         <p className="text-[10px] text-muted-foreground text-right tabular-nums">
-          {level === 'KOTA' ? 'Nível KOTA alcançado' : `${pct}%`}
+          {level === 'KOTA' ? 'Nível KOTA alcançado' : `${new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(pct)}%`}
         </p>
       </div>
     </motion.div>
