@@ -131,7 +131,7 @@ function JuntosSession({ actor }: { actor: string }) {
   const mismatch = !!allocation && (allocation.difference !== 0 || allocation.invalid.length > 0 || allocation.missing.length > 0);
   const invalidField = (id: string) => !!allocation && (allocation.invalid.includes(id) || (checked && allocation.missing.includes(id)));
   const displayAllocation = (value: number) => method === 'percent'
-    ? new Intl.NumberFormat('pt-PT', {maximumFractionDigits:2}).format(value / 100) + '%' : money(value);
+    ? new Intl.NumberFormat('pt-PT', {minimumFractionDigits:2, maximumFractionDigits:2}).format(value / 100) + '%' : money(value);
   useEffect(() => {
     try { sessionStorage.setItem(storageKey, JSON.stringify({title,total,chosen,items,fields,method,phase,category,expires:Date.now()+86400000})); }
     catch { setNotice('Rascunho indisponível neste dispositivo. Mantém o ecrã aberto.'); }
@@ -342,7 +342,7 @@ function JuntosSession({ actor }: { actor: string }) {
                     <label key={p.id} className="block">
                       {p.name} · {method === 'percent' ? '%' : 'Kz'}
                       {method === 'custom' ? <AmountInput aria-invalid={invalidField(p.id)} aria-describedby={mismatch ? 'allocation-status' : undefined} className={invalidField(p.id) ? 'border-destructive ring-1 ring-destructive' : ''} value={fields[p.id] || ''} onValueChange={value => setFields({...fields,[p.id]:value})} /> :
-                      <Input aria-invalid={invalidField(p.id)} aria-describedby={mismatch ? 'allocation-status' : undefined} className={invalidField(p.id) ? 'border-destructive ring-1 ring-destructive' : ''} inputMode="decimal" value={fields[p.id] || ''} onChange={e => setFields({...fields,[p.id]:e.target.value})} />}
+                      <AmountInput suffix="%" aria-invalid={invalidField(p.id)} aria-describedby={mismatch ? 'allocation-status' : undefined} className={invalidField(p.id) ? 'border-destructive ring-1 ring-destructive' : ''} value={fields[p.id] || ''} onValueChange={value => setFields({...fields,[p.id]:value})} />}
                     </label>
                   ))}
                 {method === 'items' && (
