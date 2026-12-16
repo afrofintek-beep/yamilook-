@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { useContacts } from '@/hooks/useContacts';
 import { Button } from '@/components/ui/button';
+import { AmountInput } from './AmountInput';
 import { Input } from '@/components/ui/input';
 import { parseAmount, money } from './api';
 import { calculate, methods, phases, type Dashboard, type Item, type Person } from './juntos';
@@ -212,13 +213,7 @@ export function Juntos({ actor }: { actor: string }) {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                 />
-                <Input
-                  inputMode="decimal"
-                  placeholder="Total em Kz"
-                  aria-label="Total em Kz"
-                  value={total}
-                  onChange={(e) => setTotal(e.target.value)}
-                />
+                <AmountInput placeholder="Total em Kz" aria-label="Total em Kz" value={total} onValueChange={setTotal} />
               </div>
               <div className={panel}>
                 <h3 className="font-semibold">Quem participa? · {participants.length}/50</h3>
@@ -303,11 +298,8 @@ export function Juntos({ actor }: { actor: string }) {
                   participants.map((p) => (
                     <label key={p.id} className="block">
                       {p.name} · {method === 'percent' ? '%' : 'Kz'}
-                      <Input
-                        inputMode="decimal"
-                        value={fields[p.id] || ''}
-                        onChange={(e) => setFields({ ...fields, [p.id]: e.target.value })}
-                      />
+                      {method === 'custom' ? <AmountInput value={fields[p.id] || ''} onValueChange={value => setFields({...fields,[p.id]:value})} /> :
+                      <Input inputMode="decimal" value={fields[p.id] || ''} onChange={e => setFields({...fields,[p.id]:e.target.value})} />}
                     </label>
                   ))}
                 {method === 'items' && (
@@ -319,12 +311,7 @@ export function Juntos({ actor }: { actor: string }) {
                           value={it.label}
                           onChange={(e) => update(i, { label: e.target.value })}
                         />
-                        <Input
-                          placeholder="Preço em Kz"
-                          inputMode="decimal"
-                          value={it.value}
-                          onChange={(e) => update(i, { value: e.target.value })}
-                        />
+                        <AmountInput placeholder="Preço em Kz" value={it.value} onValueChange={value => update(i, { value })} />
                         {participants.map((p) => (
                           <label className="block py-2" key={p.id}>
                             <input
