@@ -13,7 +13,7 @@ export const methods = {
   items: 'Por consumo',
 };
 export type Person = { id: string; name: string };
-export type Item = { label: string; value: string; ids: string[] };
+export type Item = { label: string; value: string; quantity?: string; ids: string[] };
 export type Group = {
   id: string;
   title: string;
@@ -48,7 +48,7 @@ export function calculate(
   const values = ids.map(() => 0);
   if (method === 'items') {
     for (const item of items) {
-      const amount = parseAmount(item.value);
+      const amount = itemAmount(item);
       const selected = ids.filter((id) => item.ids.includes(id));
       if (!item.label.trim() || !selected.length || selected.length !== item.ids.length)
         throw Error('Indica o produto e quem o consumiu.');
@@ -81,4 +81,12 @@ export function calculate(
   if (values.slice(1).some((v) => v < 1))
     throw Error('Retira os convidados sem parcela ou ajusta os valores.');
   return values;
+}
+
+export function itemAmount(item: Item) {
+  const quantity = item.quantity ?? '1';
+  if (!/^\d{1,3}$/.test(quantity) || Number(quantity) < 1) throw Error('Quantidade deve ser entre 1 e 999.');
+  const amount = parseAmount(item.value) * Number(quantity);
+  if (amount > 100000000) throw Error('Produto acima do limite de teste.');
+  return amount;
 }
