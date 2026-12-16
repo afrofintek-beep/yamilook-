@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { deliverSplit } from './split-direct';
 const m = vi.hoisted(() => ({
   contact: vi.fn(),
+  group: vi.fn(),
   insert: vi.fn(),
   chat: vi.fn(),
   rpc: vi.fn(),
@@ -19,7 +20,9 @@ vi.mock('@/integrations/supabase/client', () => ({
       table === 'contacts'
         ? {
             select: () => ({
-              eq: () => ({ eq: () => ({ single: m.contact }) }),
+              eq: () => ({
+                eq: () => ({ maybeSingle: m.contact, single: m.contact }),
+              }),
             }),
           }
         : {
@@ -89,4 +92,15 @@ it('refuses groups, denied wallets and mismatched amounts', async () => {
   m.view.mockResolvedValue({ ...order, amount: 1 });
   await expect(run()).rejects.toThrow();
   expect(m.insert).not.toHaveBeenCalled();
+});
+vi.mock('./SplitInvite', () => ({ splitGroup: m.group }));
+it('allows an invited non-contact only with verified membership', async () => {
+  m.contact.mockResolvedValue({ data: null, error: null });
+  const guest = { ...part, groupId: 'group' };
+  m.group.mockResolvedValueOnce({ members: [] });
+  await expect(deliverSplit('u', guest, () => true)).rejects.toThrow();
+  expect(m.insert).not.toHaveBeenCalled();
+  m.group.mockResolvedValueOnce({ members: [{ id: 'a' }] });
+  await deliverSplit('u', guest, () => true);
+  expect(m.insert).toHaveBeenCalledOnce();
 });

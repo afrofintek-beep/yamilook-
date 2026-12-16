@@ -1,3 +1,4 @@
+import {ParticipantPicker,ShareSummary,rememberParticipants} from './ParticipantPicker';
 import { JuntosCapture } from './JuntosCapture';
 import { JuntosCollab } from './JuntosCollab';
 import { useEffect, useRef, useState } from 'react';
@@ -83,7 +84,7 @@ function JuntosSession({ actor }: { actor: string }) {
   const [method, setMethod] = useState<keyof typeof methods>(saved.method || 'equal');
   const [fields, setFields] = useState<Record<string, string>>(saved.fields || {});
   const [items, setItems] = useState<Item[]>(saved.items || [blank()]);
-  const [search, setSearch] = useState('');
+  const photos=new Map<string,string|null>();
   const [chosen, setChosen] = useState<string[]>(saved.chosen || []);
   const [draft, setDraft] = useState<{
     id: string;
@@ -104,6 +105,7 @@ function JuntosSession({ actor }: { actor: string }) {
   const aliases = new Map<string, string>();
   const favourites = new Set<string>();
   for (const c of contacts) {
+    photos.set(c.contact_user_id,c.profile?.avatar_url||null);
     if (c.is_favorite) favourites.add(c.contact_user_id);
     aliases.set(c.contact_user_id, c.profile?.username || '');
     const id = c.contact_user_id;
@@ -279,17 +281,6 @@ function JuntosSession({ actor }: { actor: string }) {
               </div>
               <div className={panel}>
                 <h3 className="font-semibold">Quem participa? · {participants.length}/50</h3>
-                <div className="flex flex-wrap gap-2">
-                  {participants.slice(1).map((p) => (
-                    <button
-                      key={p.id}
-                      className="rounded-full bg-primary/10 px-3 py-2"
-                      onClick={() => setChosen(toggle(chosen, p.id))}
-                    >
-                      {p.name} ×
-                    </button>
-                  ))}
-                </div>
                 {groups
                   .filter((g) => g.own && g.members.length > 0)
                   .map((g) => (
@@ -305,34 +296,10 @@ function JuntosSession({ actor }: { actor: string }) {
                       + {g.title}
                     </Button>
                   ))}
-                <Input
-                  placeholder="Pesquisar contacto ou membro"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                {loading && <p>A carregar…</p>}
-                {error && <p>Contactos indisponíveis.</p>}
-                <div className="max-h-48 overflow-auto">
-                  {Array.from(people.values())
-                    .sort((a, b) => Number(favourites.has(b.id)) - Number(favourites.has(a.id)))
-                    .filter((p) =>
-                      (p.name + ' @' + (aliases.get(p.id) || ''))
-                        .toLowerCase()
-                        .includes(search.trim().toLowerCase()),
-                    )
-                    .map((p) => (
-                      <label key={p.id} className="flex min-h-11 items-center gap-3 border-b">
-                        <input
-                          type="checkbox"
-                          checked={chosen.includes(p.id)}
-                          disabled={!chosen.includes(p.id) && chosen.length >= 49}
-                          onChange={() => setChosen(toggle(chosen, p.id))}
-                        />
-                        {favourites.has(p.id) ? '★ ' : ''}
-                        {p.name} {aliases.get(p.id) && <small>@{aliases.get(p.id)}</small>}
-                      </label>
-                    ))}
-                </div>
+                {loading&&<p>A carregar…</p>}
+                {error&&<p>Contactos indisponíveis.</p>}
+                <ParticipantPicker actor={actor} chosen={chosen} change={setChosen} people={Array.from(people.values(),p=>({...p,alias:aliases.get(p.id),favorite:favourites.has(p.id),photo:photos.get(p.id)}))}/>
+                {method==='equal'&&<ShareSummary total={total} count={participants.length}/>}
                 <Button variant="outline" onClick={() => setTab(1)}>
                   Convidar por QR ou ligação
                 </Button>
@@ -450,6 +417,7 @@ function JuntosSession({ actor }: { actor: string }) {
                       category,
                     },
                     () => {
+                      rememberParticipants(actor,chosen);
                       setTab(2);
                       setTitle('');
                       setDraft(undefined);
@@ -511,6 +479,7 @@ function JuntosSession({ actor }: { actor: string }) {
                     <Button
                       onClick={() =>
                         void act('join', { token }, () => {
+                          setNotice('Participação confirmada. Nenhum débito foi efectuado.');
                           setToken('');
                           setInvite(undefined);
                           window.history.replaceState(
@@ -521,7 +490,7 @@ function JuntosSession({ actor }: { actor: string }) {
                         })
                       }
                     >
-                      Entrar no grupo
+                      Quero participar
                     </Button>
                   </>
                 )}
