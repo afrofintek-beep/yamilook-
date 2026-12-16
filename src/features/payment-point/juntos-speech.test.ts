@@ -19,10 +19,18 @@ it('ignores responses that arrive after stop', async () => {
   s.stop(); finish(new Response('audio',{headers:{'content-type':'audio/mpeg'}})); await pending;
   expect(play).not.toHaveBeenCalled(); expect(fail).not.toHaveBeenCalled();
 });
-it('reports playback blocking without falling back to a different voice', async () => {
-  const {play,fail}=setup(); play.mockRejectedValue(new Error('NotAllowedError'));
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('audio',{headers:{'content-type':'audio/mpeg'}})));
-  await createJuntosSpeaker(fail).speak('Olá'); expect(fail).toHaveBeenCalledOnce(); expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:audio');
+it('retains blocked audio and replays synchronously without another request', async () => {
+  const {play,fail}=setup(); const state=vi.fn();
+  play.mockRejectedValueOnce(new DOMException('Gesture required','NotAllowedError'));
+  const fetcher=vi.fn(async () => new Response('audio',{headers:{'content-type':'audio/mpeg'}}));
+  vi.stubGlobal('fetch',fetcher);
+  const s=createJuntosSpeaker(fail,state);
+  await s.speak('Olá'); await Promise.resolve();
+  expect(state).toHaveBeenLastCalledWith('blocked');
+  expect(fail).not.toHaveBeenCalled(); expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  s.replay(); expect(play).toHaveBeenCalledTimes(2); expect(fetcher).toHaveBeenCalledOnce();
+  await s.speak('Olá'); expect(fetcher).toHaveBeenCalledOnce();
+  s.stop(); expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:audio');
 });
 it('does not play an unavailable or unauthenticated response', async () => {
   const {play,fail}=setup(); vi.stubGlobal('fetch', vi.fn(async () => new Response('{}',{status:503})));
