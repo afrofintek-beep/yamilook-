@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
+import { ShareOrder } from '@/features/payment-point/ShareOrder';
 import { RequestPayment } from '@/features/payment-point/RequestPayment';
 import { AfrolocAddressDialog } from './AfrolocAddressDialog';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
@@ -90,6 +91,7 @@ export function EnhancedChatInput({
   const googleMapsAllowed = useRef(googleMaps);
   googleMapsAllowed.current = googleMaps;
   const { user } = useAuth();
+  const [shareOrder, setShareOrder] = useState('');
   const [requestForm, setRequestForm] = useState(false);
   const eligibility = useQuery({
     queryKey: ['wallet-chat-access', user?.id, conversationId],
@@ -125,11 +127,14 @@ export function EnhancedChatInput({
     setLocationDraft(null);
   }, [googleMaps, user?.id]);
   useEffect(() => {
-    if (params.get('requestPayment') !== '1') return;
+    const existing = params.get('shareOrder') || '';
+    if (!existing && params.get('requestPayment') !== '1') return;
+    setShareOrder(existing);
     setPaymentConversation(conversationId);
     setRequestForm(true);
     const next = new URLSearchParams(params);
     next.delete('requestPayment');
+    next.delete('shareOrder');
     setParams(next, { replace: true });
   }, [params, setParams, conversationId]);
   const [sending, setSending] = useState(false);
@@ -450,7 +455,7 @@ export function EnhancedChatInput({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
-              {walletVisible && <DropdownMenuItem disabled={disabled || sending} onSelect={() => { setRequestForm(false); setPaymentConversation(conversationId); }}>CARTEIRA</DropdownMenuItem>}
+              {walletVisible && <DropdownMenuItem disabled={disabled || sending} onSelect={() => { setShareOrder(''); setRequestForm(false); setPaymentConversation(conversationId); }}>CARTEIRA</DropdownMenuItem>}
               <DropdownMenuItem onClick={() => imageInputRef.current?.click()}>
                 <Image className="w-4 h-4 mr-2" />{uiText("Photo or Video")}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
@@ -554,9 +559,18 @@ export function EnhancedChatInput({
       )}
 
       <Dialog open={paymentConversation === conversationId} onOpenChange={open => { if (!open) setPaymentConversation(null); }}>
-        <DialogContent><DialogHeader><DialogTitle>{requestForm ? (recipientName ? copy.recipient.replace('{name}', () => recipientName) : copy.ask) : uiText('Carteira')}</DialogTitle></DialogHeader>
-          {!walletVisible ? <p role="status">{access.loading || (access.allowed && eligibility.isPending) ? copy.loading : copy.error}</p> : !requestForm ? <div className="grid gap-2">
+        <DialogContent><DialogHeader><DialogTitle>{shareOrder ? 'Confirmar partilha' : requestForm ? (recipientName ? copy.recipient.replace('{name}', () => recipientName) : copy.ask) : uiText('Carteira')}</DialogTitle></DialogHeader>
+          {!walletVisible ? <p role="status">{access.loading || (access.allowed && eligibility.isPending) ? copy.loading : copy.error}</p> : shareOrder ? <ShareOrder key={conversationId + shareOrder + user?.id} id={shareOrder} recipient={recipientName}
+            disabled={!!disabled || sending} send={async (content, request) => {
+              const { messageId } = await onSend(content, 'text');
+              if (!messageId) throw new Error('send');
+              if (request) void notifyPaymentRequest(shareOrder, conversationId);
+              setPaymentConversation(null);
+            }} /> : !requestForm ? <div className="grid gap-2">
             <Button onClick={() => setRequestForm(true)}>{copy.ask}</Button>
+            <Button variant="outline" onClick={() => navigate('/payment-point?action=split')}>Dividir a conta</Button>
+            <Button variant="outline" onClick={() => navigate('/payment-point?tab=movements')}>Partilhar comprovativo</Button>
+            <Button variant="outline" onClick={() => navigate('/payment-point?action=scan')}>Pagar pedido · Ler código QR</Button>
             <Button variant="outline" onClick={() => navigate('/payment-point')}>Abrir CARTEIRA</Button>
           </div> : <RequestPayment chat key={conversationId} onCreated={async (orderId, content) => {
             const { messageId } = await onSend(content, 'text');

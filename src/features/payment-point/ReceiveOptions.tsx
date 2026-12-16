@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { RequestPayment } from './RequestPayment';
 import { useReceiveLabels } from './receive-labels';
 
-function ContactPicker() {
+export function ContactPicker({ shareId }: { shareId?: string }) {
   const copy = useReceiveLabels();
   const navigate = useNavigate();
   const { contacts, loading, error } = useContacts();
@@ -20,7 +20,7 @@ function ContactPicker() {
     try {
       const result = await createChatConversation([id]);
       if (!result.data || result.error) throw new Error();
-      navigate('/chat/' + result.data.id + '?requestPayment=1');
+      navigate('/chat/' + result.data.id + (shareId ? '?shareOrder=' + encodeURIComponent(shareId) : '?requestPayment=1'));
     } catch {
       setFailed(true);
     } finally { setBusy(false); }
@@ -35,10 +35,10 @@ function ContactPicker() {
   </div>;
 }
 
-export function ReceiveOptions({ onCreated }: { onCreated: (id: string) => Promise<void> }) {
+export function ReceiveOptions({ onCreated, initialSplit = false }: { initialSplit?: boolean; onCreated: (id: string) => Promise<void> }) {
   const copy = useReceiveLabels();
-  const [mode, setMode] = useState<'contact' | 'qr' | 'split'>();
-  if (mode === 'split') return <SplitBill />;
+  const [mode, setMode] = useState<'contact' | 'qr' | 'split'>(initialSplit ? 'split' : undefined);
+  if (mode === 'split') return <SplitBill onShare={id => void onCreated(id)} />;
   if (mode === 'contact') return <ContactPicker />;
   if (mode === 'qr') return <RequestPayment onCreated={onCreated} />;
   return <div className="grid gap-3"><Button onClick={() => setMode('contact')}>{copy.contact}</Button>

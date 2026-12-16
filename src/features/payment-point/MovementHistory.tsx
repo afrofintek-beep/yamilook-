@@ -76,6 +76,8 @@ export function MovementHistory({ overview, hidden, recent = false, withdrawals 
         <p className="text-sm text-muted-foreground">{new Date(selected.created_at).toLocaleString('pt-AO', dateOptions)} · Luanda</p>
         <div className="rounded-lg bg-muted p-3"><p className="text-xs text-muted-foreground">Referência</p><p className="break-all text-sm">{selected.reference}</p><Button variant="ghost" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(selected.reference); setNotice('Referência copiada.'); } catch { setNotice('Não foi possível copiar.'); } }}><Copy className="mr-2 h-4 w-4" />Copiar referência</Button></div>
         {overview.orders.some(order => order.id === selected.reference) && <Button asChild variant="outline" className="w-full"><Link to={`/payment-point/${selected.reference}`}>Ver pedido e intervenientes</Link></Button>}
+        {overview.orders.some(order => order.id === selected.reference && order.status === 'paid') &&
+          <Button asChild variant="outline" className="w-full"><Link to={`/payment-point/${selected.reference}?share=1`}>Enviar comprovativo na conversa</Link></Button>}
         <Button className="w-full" onClick={() => void receipt()}><Share2 className="mr-2 h-4 w-4" />Partilhar comprovativo</Button>
         <Link className="block py-2 text-center text-sm text-primary" to="/help">Preciso de ajuda</Link>
         {notice && <p role="status" className="text-sm">{notice}</p>}

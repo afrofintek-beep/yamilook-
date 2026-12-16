@@ -901,6 +901,8 @@ export default function Chat() {
                     className={highlightMessageId === message.id ? 'animate-pulse bg-primary/10 rounded-lg' : ''}
                   >
                     <EnhancedMessageBubble
+                      onDeclinePayment={isGroup ? undefined : async () =>
+                        !!(await handleSend('Recuso este pedido de pagamento de teste.', 'text', undefined, message.id)).messageId}
                       message={message}
                       reactions={reactions[message.id] || []}
                       isOwn={message.sender_id === user?.id}

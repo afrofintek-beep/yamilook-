@@ -100,6 +100,7 @@ interface EnhancedMessageBubbleProps {
   onEdit?: (id: string, content: string) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
   onDeleteForMe?: (id: string) => Promise<void>;
+  onDeclinePayment?: () => Promise<boolean>;
   onReply?: (message: BubbleMessage) => void;
   onReact?: (messageId: string, emoji: string) => Promise<void>;
   onStar?: (messageId: string) => Promise<void>;
@@ -130,6 +131,7 @@ export function EnhancedMessageBubble({
   onEdit,
   onDelete,
   onDeleteForMe,
+  onDeclinePayment,
   onReply,
   onReact,
   onStar,
@@ -377,7 +379,7 @@ export function EnhancedMessageBubble({
         );
       default: {
         const paymentId = message.message_type === 'text' ? paymentIdFromMessage(message.content) : null;
-        if (paymentId) return <PaymentMessage id={paymentId} content={message.content!} />;
+        if (paymentId) return <PaymentMessage onDecline={isOwn || selectionMode ? undefined : onDeclinePayment} id={paymentId} content={message.content!} />;
         const postId = message.message_type === 'text' ? sharedPostId(message.content) : null;
         if (postId) return <PostSharePreview id={postId} interactive={!selectionMode} />;
         const address = message.message_type === 'text' ? parseChatAfroloc(message.content) : null;
