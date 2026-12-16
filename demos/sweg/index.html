@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-AO"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Facturação · SWEG Demo</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1050px;padding:22px;background:#f1f5f5;color:#143438;font:16px system-ui}
+header,nav,form,article{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+form,section,dialog{background:white;border:1px solid #ccdada;border-radius:16px;padding:20px;margin:20px auto}
+label{display:grid;gap:6px;flex:1;font-weight:600;font-size:14px}
+select,input,button,a{font:inherit;padding:12px;border:1px solid #bcc;border-radius:9px;background:white;color:inherit;min-width:0;max-width:100%}
+button,a{cursor:pointer;font-weight:600;text-decoration:none}button:hover{border-color:teal}
+.primary{background:#00695e;color:white}form{align-items:end}form label{min-width:130px}
+article{border-top:1px solid #dae4e4;padding:16px 0}article div{flex:1;min-width:165px}
+small{display:block;color:#466368;margin:5px 0}strong{color:#00695e}aside{background:#fff0cd;color:#763e00;padding:12px;border-radius:8px}
+dialog{width:min(740px,95vw);color:inherit}dialog::backdrop{background:#1239}iframe{width:100%;height:65vh;border:none;margin-top:15px}
+@media(max-width:600px){body{padding:12px}form,section{padding:14px}nav>*{flex:auto}form label{min-width:100%}h1{font-size:25px}}
+</style>
+<header><h1>Facturação</h1><strong>SWEG · Ensaio</strong></header>
+<aside>Simulação sem valor fiscal. Dados fictícios apenas neste separador. IVA de exemplo de 14%.</aside>
+<form>
+<label>Comerciante<select id="merchant"><option>SIM-A</option><option>SIM-B</option></select></label>
+<label>Aplicação<select id="channel"><option>YAMILOOK</option><option>KOSOLOLA</option></select></label>
+<label>Quantidade<input id="qty" type="number" min="1" max="999" required value="1"></label>
+<label>Preço unitário (Kz)<input id="price" type="number" min="0.01" max="1000000" step="0.01" required value="2500"></label>
+<button class="primary">Simular venda</button>
+</form>
+<section><nav><h2>Histórico</h2><input type="search" id="search" placeholder="N.º, aplicação ou pagamento" aria-label="Pesquisar documentos"><select id="filter" aria-label="Estado"><option value="">Todos os estados</option><option value="Pending">Pendente</option><option value="Issued">Emitido</option><option value="Rejected">Rejeitado</option></select></nav>
+<div id="list" aria-live="polite"></div></section>
+<dialog><nav><button id="close">Fechar</button><a id="open" target="_blank" rel="noopener">Abrir PDF</a><a class="primary" id="save">Descarregar PDF</a></nav><iframe title="Documento demonstrativo"></iframe></dialog>
+<script type="module" src="./main.js"></script></html>
