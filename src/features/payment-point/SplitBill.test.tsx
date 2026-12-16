@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { SplitBill } from './SplitBill';
 import { paymentAction } from './api';
 
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'split-test-owner' } }) }));
 vi.mock('@/hooks/useContacts', () => ({ useContacts: () => ({ contacts: [
   { contact_user_id: '1', nickname: 'Ana' },
   { contact_user_id: '2', nickname: 'Carlos', is_blocked: true },

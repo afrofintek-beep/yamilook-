@@ -42,10 +42,10 @@ const toggle = (ids: string[], id: string) =>
 
 async function rpc<T>(actor: string, action: string, data: object = {}) {
   const { supabase } = await import('@/integrations/supabase/client');
-  const result = await supabase.rpc(
+  const result = (await supabase.rpc(
     'massa_juntos_test' as never,
     { p_action: action, p_data: { ...data, actor } } as never,
-  );
+  )) as {data: unknown; error: unknown};
   if (result.error || !result.data)
     throw Error('Não foi possível confirmar. Verifica os acessos e actualiza o histórico.');
   return result.data as T;
