@@ -25,8 +25,8 @@ export function useDialogue(
   useEffect(() => () => silence(), []);
   function speak(text: string) {
     warn(false);
-    void speaker.current?.speak(text.replace(/([\d.]+,\d\d) Kz/g,
-      (_, value: string) => amountWords(value.replaceAll('.', ''))));
+    void speaker.current?.speak(text.replace(/(\d[\d.\s]*,\d{2})\s+Kz/g,
+      (_, value: string) => amountWords(value.replace(/[.\s]/g, ''))));
   }
   function reset() {
     silence();
