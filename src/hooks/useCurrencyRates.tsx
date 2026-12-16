@@ -95,10 +95,10 @@ export function useCurrencyRates() {
   }, [selectedCurrency]);
 
   // Format money with currency symbol
-  const formatMoney = useCallback((credits: number, showDecimals: boolean = true): string => {
-    if (!selectedCurrency) return `${credits} créditos`;
+  const formatMoney = useCallback((credits: number, _showDecimals: boolean = true): string => {
+    if (!selectedCurrency) return `${new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(credits)} créditos`;
     const value = creditsToMoney(credits);
-    const formatted = showDecimals ? value.toFixed(2) : Math.round(value).toString();
+    const formatted = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
     return `${selectedCurrency.symbol}${formatted}`;
   }, [selectedCurrency, creditsToMoney]);
 
