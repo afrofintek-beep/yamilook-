@@ -35,13 +35,13 @@ export function AdminAreaLinks() {
   </section>;
 }
 
-export function AdminAreasLink({ external = false }: { external?: boolean }) {
+export function AdminAreasLink({ external = false, sourceId }: { external?: boolean; sourceId?: string }) {
   const access = useAdminAreas();
   const locale = useUiLocale();
   const copy = accessDashboardCopy(locale);
   if (!access.any) return null;
   return <Button asChild variant="outline" className="h-auto min-h-11 w-full whitespace-normal py-3">
-    {external ? <a href={`https://www.yamilook.com/admin/areas?lang=${encodeURIComponent(locale)}`}>{copy.adminAreas.title}</a> : <Link to="/admin/areas">{copy.adminAreas.title}</Link>}
+    {external ? <a href={sourceId ? `https://www.yamilook.com/kosolola-areas?lang=${encodeURIComponent(locale)}#${encodeURIComponent(sourceId)}` : `https://www.yamilook.com/admin/areas?lang=${encodeURIComponent(locale)}`}>{copy.adminAreas.title}</a> : <Link to="/admin/areas">{copy.adminAreas.title}</Link>}
   </Button>;
 }
 
