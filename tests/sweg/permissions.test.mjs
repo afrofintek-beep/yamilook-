@@ -1,0 +1,31 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+test('private demo history and irreversible simulation transitions', async () => {
+ const db = new PGlite();
+ const a='10000000-0000-4000-8000-000000000001';
+ const b='20000000-0000-4000-8000-000000000002';
+ await db.exec(`create role authenticated; create role anon; create schema auth;
+ create function auth.uid() returns uuid language sql as 'select current_setting(''test.uid'')::uuid';
+ grant usage on schema auth to authenticated;
+ create table business_profiles(id uuid primary key,user_id uuid);
+ insert into business_profiles values ('${a}','${a}'),('${b}','${b}');
+ grant select on business_profiles to authenticated;`);
+ await db.exec(readFileSync('supabase/migrations/20261216060000_sweg_demo.sql','utf8'));
+ await db.exec(`set role authenticated; set test.uid='${a}'`);
+ const add=id=>db.exec(`insert into sweg_demo(business_id,channel,qty,cents) values ('${id}','YAMILOOK',1,100)`);
+ await add(a);
+ await assert.rejects(add(b), /row-level security/);
+ await assert.rejects(db.exec("update sweg_demo set cents=1"),/permission denied/);
+ await assert.rejects(db.exec("update sweg_demo set nc='Pending'"),/transition/);
+ await db.exec(`set test.uid='${b}'`);
+ assert.equal((await db.query('select * from sweg_demo')).rows.length,0);
+ assert.equal((await db.query("update sweg_demo set ft='Rejected' returning id")).rows.length,0);
+ await db.exec(`set test.uid='${a}'; update sweg_demo set ft='Issued'; update sweg_demo set nc='Pending'; update sweg_demo set nc='Issued'`);
+ await assert.rejects(db.exec("update sweg_demo set nc='Pending'"),/transition/);
+ await db.exec('set role anon');
+ await assert.rejects(db.exec('select * from sweg_demo'),/permission denied/);
+ await db.close();
+});
