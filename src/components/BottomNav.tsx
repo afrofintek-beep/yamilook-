@@ -5,7 +5,7 @@ import i18n from '@/i18n';
 import { useAppSurface } from "@/lib/app-surface";
 import { createPortal } from "react-dom";
 import { NavLink } from "react-router-dom";
-import { Home, Flame, GraduationCap, User, Users, Phone, Settings } from "lucide-react";
+import { Home, Flame, GraduationCap, User, Users, Phone, Settings, Wallet } from "lucide-react";
 
 const navItems = [
   { to: "/muxi", get label() { return uiText("Muxi"); }, Icon: Flame },
@@ -22,6 +22,7 @@ export default function BottomNav({ layout = 'default' }: { layout?: 'default' |
   const items = surface === 'papos' ? [
     { to: '/papos', label: i18n.t('settingsScreen.text1'), Icon: KosololaLogo },
     { to: '/contacts', label: i18n.t('settingsScreen.text2'), Icon: Users },
+    { to: '/payment-point', label: uiText("Carteira"), Icon: Wallet },
     { to: '/calls', label: i18n.t('settingsScreen.text3'), Icon: Phone },
     { to: '/settings', label: i18n.t('settingsScreen.text4'), Icon: Settings },
   ] : navItems;
@@ -31,6 +32,7 @@ export default function BottomNav({ layout = 'default' }: { layout?: 'default' |
         {items.map(({ to, label, Icon }) => (
           <NavLink
             key={to}
+            data-wallet={surface === 'papos' && to === '/payment-point' || undefined}
             to={to}
             className={({ isActive }) =>
               [

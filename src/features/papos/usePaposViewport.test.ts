@@ -42,3 +42,27 @@ it('uses the window height when VisualViewport is unavailable', () => {
   expect(document.documentElement.style.getPropertyValue('--kosolola-height')).toBe('600px');
   unmount();
 });
+
+it('recovers a stale keyboard viewport after blur without overriding a new input', () => {
+  vi.useFakeTimers();
+  const input = document.createElement('input');
+  document.body.append(input);
+  vi.stubGlobal('innerHeight', 874);
+  vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 706, offsetTop: 0, scale: 1 }));
+  const { unmount } = renderHook(() => usePaposViewport());
+  const height = () => document.documentElement.style.getPropertyValue('--kosolola-height');
+  try {
+    input.focus();
+    input.blur();
+    input.focus();
+    vi.advanceTimersByTime(500);
+    expect(height()).toBe('706px');
+    input.blur();
+    vi.advanceTimersByTime(500);
+    expect(height()).toBe('874px');
+  } finally {
+    unmount();
+    input.remove();
+    vi.useRealTimers();
+  }
+});

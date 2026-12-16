@@ -7,9 +7,9 @@ export function WalletHeader({ section = 'wallet', asset = 'kwanzas', admin = fa
   const navigate = useNavigate();
   const surface = useAppSurface();
   const destination = surface === 'papos' && back === '/feed' ? '/papos' : back;
-  return <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
+  return <header className="wallet-header sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
     <div className="mx-auto flex max-w-xl items-center gap-2 px-3 py-2">
-      <Button variant="ghost" className="min-h-11 gap-1 px-2" onClick={() => navigate(destination)}><ArrowLeft className="h-5 w-5" />Voltar</Button>
+      <Button variant="ghost" className="min-h-11 gap-1 px-2" onClick={() => navigate(destination)}><ArrowLeft className="h-5 w-5" /><span>Voltar</span></Button>
       <h1 className="flex-1 text-lg font-semibold">{section === 'business' ? 'MEU NEGÓCIO' : section === 'movements' ? 'MOVIMENTOS' : 'CARTEIRA'}</h1>
       <span className="text-xs text-muted-foreground">{asset === 'kwanzas' ? 'Angola · Kz' : 'Kumbu'}</span>
       {security && <Button variant="ghost" size="icon" aria-label="Segurança das transferências" onClick={security}><ShieldCheck className="h-5 w-5" /></Button>}
@@ -26,7 +26,7 @@ export function WalletNavigation({ asset = 'kwanzas', tab = 'wallet' }: { asset?
     { key: 'movements', label: 'Movimentos', icon: List, to: asset === 'kumbu' ? '/kumbu/history' : '/payment-point?tab=movements' },
     { key: 'business', label: 'Negócio', icon: Store, to: '/payment-point?tab=business' },
   ];
-  return <nav aria-label="Navegação da carteira" className="fixed bottom-0 inset-x-0 z-20 border-t bg-background pb-[env(safe-area-inset-bottom)]"><div className="mx-auto flex max-w-xl gap-1 p-2">
+  return <nav aria-label="Navegação da carteira" className="wallet-nav fixed bottom-0 inset-x-0 z-20 border-t bg-background pb-[env(safe-area-inset-bottom)]"><div className="mx-auto flex max-w-xl gap-1 p-2">
     {items.map(item => <Link key={item.key} to={item.to} aria-current={tab === item.key ? 'page' : undefined} className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-xs ${tab === item.key ? 'bg-primary/10 text-primary' : 'text-foreground'}`}><item.icon className="h-5 w-5" />{item.label}</Link>)}
   </div></nav>;
 }
