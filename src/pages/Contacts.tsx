@@ -232,7 +232,7 @@ export default function Contacts() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="w-full h-auto p-0 bg-transparent border-b border-border/30 rounded-none">
+          <TabsList className="contact-filters w-full h-auto p-0 bg-transparent border-b border-border/30 rounded-none">
             <TabsTrigger
               value="all"
               className="flex-1 py-3 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent"

@@ -9,7 +9,7 @@ import {
   MessageCircle,
   Search,
   Plus,
-  Bell,
+  Bell, Download,
   CheckSquare,
   Phone
 } from 'lucide-react';
@@ -234,8 +234,7 @@ export default function Home() {
           <div className="flex items-center gap-1">
             {!selectionMode && (
               <>
-                {surface === 'papos' && <Button variant="outline" size="sm" onClick={() => navigate('/payment-point')}>{uiText("Carteira")}</Button>}
-                <Button variant="ghost" size="icon" className="rounded-xl h-9 w-9" onClick={() => setSearchOpen(true)}>
+                <Button variant="ghost" size="icon" className="rounded-xl h-9 w-9" aria-label={uiText("Pesquisar")} onClick={() => setSearchOpen(true)}>
                   <Search className="w-4.5 h-4.5" />
                 </Button>
                 <Button
@@ -245,7 +244,7 @@ export default function Home() {
                   aria-label={surface === 'papos' ? uiText("Instalar KOSOLOLA") : uiText("Notificações")}
                   onClick={() => navigate(surface === 'papos' ? '/install' : '/notifications')}
                 >
-                  <Bell className="w-4.5 h-4.5" />
+                   {surface === 'papos' ? <Download className="w-5 h-5" /> : <Bell className="w-4.5 h-4.5" />}
                   {surface !== 'papos' && (totalUnread > 0 || friendRequestCount > 0) && <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-destructive rounded-full" />}
                 </Button>
                 <Button
@@ -271,7 +270,7 @@ export default function Home() {
         </div>
         {/* Tabs */}
         <div className="flex relative px-1">
-          {(['chat', 'status', 'calls'] as const).map((tabKey) => (
+          {(['chat', 'status', 'calls'] as const).filter(key => surface !== 'papos' || key !== 'calls').map((tabKey) => (
             <button
               key={tabKey}
               className={`flex-1 py-2.5 text-[13px] font-medium transition-colors relative ${

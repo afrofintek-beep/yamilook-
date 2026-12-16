@@ -133,8 +133,8 @@ export function ConversationItem({
   const avatar = (
     <div className="relative shrink-0">
       <Avatar className={`w-12 h-12 transition-all ${hasUnread ? 'ring-2 ring-primary/30' : ''}`}>
-        <AvatarImage src={avatarUrl || ''} className="object-cover" />
-        <AvatarFallback className="text-sm font-semibold bg-secondary text-foreground">
+        <AvatarImage key={avatarUrl || "empty"} src={avatarUrl || undefined} className="object-cover" />
+        <AvatarFallback data-tone={(initials.charCodeAt(0) || 0) % 4} className="text-sm font-semibold bg-secondary text-foreground">
           {isGroup ? <Users className="w-5 h-5 text-muted-foreground" /> : initials}
         </AvatarFallback>
       </Avatar>
@@ -200,7 +200,7 @@ export function ConversationItem({
               {messagePreview.icon}
               <p className={`text-[12px] truncate leading-relaxed ${
                 messagePreview.isEmpty
-                  ? 'italic text-muted-foreground/40'
+                  ? 'empty-preview italic text-muted-foreground/40'
                   : hasUnread
                     ? 'text-foreground/70 font-medium'
                     : 'text-muted-foreground/60'

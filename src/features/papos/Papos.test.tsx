@@ -23,7 +23,8 @@ describe('Papos account and route isolation', () => {
   it('allows retry when the shared account profile cannot be loaded', () => { auth.user={id:'same-user'}; gate(); fireEvent.click(screen.getByRole('button',{name:'Tentar novamente'})); expect(auth.refreshProfile).toHaveBeenCalledOnce(); });
   it('keeps all messenger navigation inside the standalone application', () => {
     render(<AppSurfaceContext.Provider value="papos"><MemoryRouter basename="/papos-app" initialEntries={['/papos-app/papos']}><BottomNav /></MemoryRouter></AppSurfaceContext.Provider>);
-    expect(screen.getAllByRole('link')).toHaveLength(4);
+    expect(screen.getAllByRole('link')).toHaveLength(5);
+    expect(screen.getAllByRole('link')[2]).toHaveAttribute('href','/papos-app/payment-point');
     expect(screen.getByRole('link',{name:'Conversas'})).toHaveAttribute('href','/papos-app/papos');
     expect(screen.getByRole('link',{name:'Contactos'})).toHaveAttribute('href','/papos-app/contacts');
     expect(screen.queryByRole('link',{name:'Muxi'})).not.toBeInTheDocument();

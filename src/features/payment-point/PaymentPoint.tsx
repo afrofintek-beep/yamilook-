@@ -295,7 +295,7 @@ export default function PaymentPoint() {
         <Juntos key={user.id} actor={user.id} />
       </>}
       {wallet && !id && tab === 'wallet' && <>
-        <section className="rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 to-background p-4 space-y-3">
+        <section className="massa-balance rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 to-background p-4 space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">Disponível para pagar</p>
             <Button variant="ghost" size="icon" aria-label={hidden ? 'Mostrar valores' : 'Ocultar valores'} aria-pressed={hidden} onClick={() => setHidden(!hidden)}>{hidden ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</Button>
@@ -315,7 +315,7 @@ export default function PaymentPoint() {
             { label: 'Levantar', icon: ArrowUpRight, action: 'withdraw' as const },
           ].map(action => <Button key={action.action} variant={action.action === activeAction ? 'default' : 'outline'} className={`transition-colors motion-reduce:transition-none h-auto min-h-16 flex-col gap-1.5 px-1 py-2 text-xs sm:text-sm border-border ${action.action === activeAction ? 'text-primary-foreground' : 'text-foreground'}`} onClick={() => openDialog(action.action)}><action.icon className="h-5 w-5" />{action.label}</Button>)}
         </div>
-        <Button className="w-full h-auto py-3" variant="outline" onClick={() => selectTab('juntos')}>JUNTOS · Partilhar despesa</Button>
+        <Button className="juntos-entry w-full h-auto py-3" variant="outline" onClick={() => selectTab('juntos')}>JUNTOS · Partilhar despesa</Button>
         {pendingOrders.length > 0 && <button className="w-full rounded-xl border p-3 text-left text-sm" onClick={() => selectTab('business')}>Cobranças que criei ({pendingOrders.length}) <span aria-hidden="true">→</span></button>}
       </>}
       {!id && tab === 'business' && <section className="space-y-3">

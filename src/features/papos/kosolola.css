@@ -64,9 +64,9 @@ html[data-brand="kosolola"] {
   --shadow-glow-accent: 0 0 20px rgb(0 101 104 / .2);
 }
 html.dark[data-brand="kosolola"] {
-  --primary: 180 55% 65%;
+  --primary: 172 66% 56%;
   --primary-foreground: 185 28% 9%;
-  --background: 185 28% 9%;
+  --background: 176 44% 6%;
   --foreground: 180 15% 96%;
   --card: 185 22% 13%;
   --card-foreground: 180 15% 96%;
@@ -164,3 +164,69 @@ html[data-brand="kosolola"] .chat-page textarea {
   }
 }
 
+
+/* Five destinations share the available width, including the desktop sidebar. */
+html[data-brand="kosolola"] .app-bottom-nav a {
+  min-width: 0;
+  padding-inline: 0;
+  font-size: clamp(10px, 2.8vw, 11px);
+}
+html[data-brand="kosolola"] .app-bottom-nav a > span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+html[data-brand="kosolola"] .app-bottom-nav a > div > span { display: none; }
+html[data-brand="kosolola"] .app-bottom-nav [data-wallet] > div {
+  border-radius: 50%;
+  padding: .55rem;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.kosolola-list header .truncate { font-size: clamp(14px, 4cqw, 16px); }
+.kosolola-list header > div:first-child { padding-inline: 12px; }
+.kosolola-list header > div:first-child .gap-3 { gap: 8px; }
+.kosolola-list .empty-preview { color: hsl(var(--muted-foreground)); font-style: normal; }
+.kosolola-list [data-tone] { background: #235957; color: white; }
+.kosolola-list [data-tone="1"] { background: #45577d; }
+.kosolola-list [data-tone="2"] { background: #754861; }
+.kosolola-list [data-tone="3"] { background: #80522f; }
+@container (max-width: 374px) {
+  .kosolola-list header img[src$="kosolola-icon-192.png"] { display: none; }
+}
+html[data-brand="kosolola"] .contact-filters {
+  justify-content: flex-start;
+  overflow-x: auto;
+  padding-inline: 8px;
+  scroll-padding-inline: 8px;
+}
+html[data-brand="kosolola"] .contact-filters button { flex: none; padding-inline: 12px; }
+html[data-brand="kosolola"] .contact-row { gap: 8px; padding-inline: 12px; }
+html[data-brand="kosolola"] .contact-row > div:last-child { gap: 0; }
+html[data-brand="kosolola"] .wallet-header > div { flex-wrap: wrap; gap: 4px; }
+html[data-brand="kosolola"] .wallet-header > div > span { white-space: nowrap; }
+html[data-brand="kosolola"] .wallet-nav {
+  bottom: var(--kosolola-bottom, 0px);
+}
+html[data-brand="kosolola"] .massa-balance {
+  padding-block: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  background: linear-gradient(125deg, hsl(var(--primary) / .17), hsl(var(--card)) 85%);
+}
+html[data-brand="kosolola"] .juntos-entry {
+  background: hsl(var(--primary) / .1);
+  color: hsl(var(--primary));
+  border-color: hsl(var(--primary) / .35);
+}
+html.dark[data-brand="kosolola"] .kumbu-balance {
+  background: linear-gradient(115deg, #1c3249, #101d30);
+  border-color: #d8b45b;
+}
+@media (max-width: 460px) {
+  html[data-brand="kosolola"] .wallet-header > div > button:first-child span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  html[data-brand="kosolola"] .wallet-header h1 { font-size: 1rem; }
+}

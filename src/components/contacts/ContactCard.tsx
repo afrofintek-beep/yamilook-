@@ -124,7 +124,7 @@ export function ContactCard({
 
   return (
     <>
-      <div className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+      <div className="contact-row flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
         <button
           onClick={() => navigate(`/profile/${contact.contact_user_id}`)}
           className="relative focus:outline-none"
