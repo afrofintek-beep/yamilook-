@@ -1,3 +1,9 @@
+import {
+  ParticipantPicker,
+  ShareSummary,
+  rememberParticipants,
+} from './ParticipantPicker';
+import { useSplitInvite } from './SplitInvite';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import type { Overview, PaymentOrder } from './api';
@@ -63,6 +69,62 @@ function SplitBillSession({ userId }: { userId?: string }) {
   const [parts, setParts] = useState<Part[]>(saved.parts);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [groupId, setGroupId] = useState<string>(
+    typeof saved.groupId === 'string' ? saved.groupId : '',
+  );
+  const invite = useSplitInvite(userId || '', groupId, setGroupId);
+  const [seen, setSeen] = useState<string[]>(
+    Array.isArray(saved.seen) ? saved.seen : [],
+  );
+  const members = invite.group?.members;
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const memberIds =
+    members
+      ?.map((m) => m.id)
+      .sort()
+      .join(',') || '';
+  useEffect(() => {
+    let live = true;
+    if (memberIds)
+      void import('@/lib/public-profile-batch')
+        .then(async ({ fetchPublicProfilesBatched }) => {
+          const { data } = await fetchPublicProfilesBatched(
+            memberIds.split(','),
+          );
+          if (live && data)
+            setPhotos(
+              Object.fromEntries(
+                data
+                  .filter((p) => p.id && p.avatar_url)
+                  .map((p) => [p.id, p.avatar_url!]),
+              ),
+            );
+        })
+        .catch(() => {
+          /* Initials remain available offline. */
+        });
+    return () => {
+      live = false;
+    };
+  }, [memberIds]);
+  useEffect(() => {
+    if (!members || loading || error || parts.length) return;
+    const ids = members
+      .map((m) => m.id)
+      .filter(
+        (id) =>
+          id !== userId &&
+          !contacts.some((c) => c.contact_user_id === id && c.is_blocked),
+      );
+    const additions = ids.filter((id) => !seen.includes(id));
+    const next = chosen.filter((id) => !seen.includes(id) || ids.includes(id));
+    const combined = Array.from(new Set([...next, ...additions]));
+    if (combined.length > 49)
+      setNotice('Máximo de 50 pessoas contigo. Revê quem ficou de fora.');
+    if (combined.slice(0, 49).join() !== chosen.join())
+      setChosen(combined.slice(0, 49));
+    if (ids.join() !== seen.join()) setSeen(ids);
+  }, [members, loading, error, parts, seen, chosen, contacts, userId]);
   const lock = useRef(false);
   useEffect(() => {
     if (!userId) return;
@@ -71,6 +133,8 @@ function SplitBillSession({ userId }: { userId?: string }) {
         key,
         JSON.stringify({
           total,
+          groupId,
+          seen,
           chosen,
           parts,
           expires: Date.now() + 86400000,
@@ -81,21 +145,30 @@ function SplitBillSession({ userId }: { userId?: string }) {
         'Não foi possível guardar a divisão neste dispositivo. Mantém esta janela aberta.',
       );
     }
-  }, [total, chosen, parts, key, userId]);
-  const available = contacts.filter(
-    (c) => !c.is_blocked && c.contact_user_id !== userId,
-  );
-  const labels = chosen.map((id) => {
-    const c = available.find((item) => item.contact_user_id === id);
-    return (
-      c &&
-      (c.nickname ||
+  }, [total, chosen, parts, key, userId, groupId, seen]);
+  const available = contacts
+    .filter((c) => !c.is_blocked && c.contact_user_id !== userId)
+    .map((c) => ({
+      id: c.contact_user_id,
+      name:
+        c.nickname ||
         c.profile?.display_name ||
         c.profile?.username ||
-        'Contacto')
-    );
-  });
-
+        'Contacto',
+      alias: c.profile?.username,
+      photo: c.profile?.avatar_url,
+      favorite: c.is_favorite,
+    }));
+  for (const m of members || [])
+    if (m.id !== userId && !contacts.some((c) => c.contact_user_id === m.id))
+      available.push({
+        id: m.id,
+        name: m.name,
+        alias: undefined,
+        photo: photos[m.id],
+        favorite: false,
+      });
+  const labels = chosen.map((id) => available.find((p) => p.id === id)?.name);
   const readyIds = parts
     .filter((p) => p.ready)
     .map((p) => p.id)
@@ -146,13 +219,10 @@ function SplitBillSession({ userId }: { userId?: string }) {
         : labels[index] !== p.label)
     )
       return;
-    return available.find((c) => c.contact_user_id === id);
+    return available.find((c) => c.id === id);
   }
   function name(p: Part) {
-    const c = recipient(p);
-    return (
-      c?.nickname || c?.profile?.display_name || c?.profile?.username || p.label
-    );
+    return recipient(p)?.name || p.label;
   }
   function closed(p: Part) {
     const o = orders[p.id];
@@ -193,11 +263,17 @@ function SplitBillSession({ userId }: { userId?: string }) {
       for (const p of targets) {
         if (!active.current) break;
         try {
-          const recipientId = recipient(p)?.contact_user_id;
+          const recipientId = recipient(p)?.id;
           if (!recipientId) continue;
           const order = await deliverSplit(
             userId,
-            { ...p, recipient: recipientId },
+            {
+              ...p,
+              recipient: recipientId,
+              groupId: members?.some((m) => m.id === recipientId)
+                ? groupId
+                : undefined,
+            },
             () => active.current,
           );
           if (!active.current) break;
@@ -269,6 +345,8 @@ function SplitBillSession({ userId }: { userId?: string }) {
         part.amount,
         'Divisão de conta · parte ' + (index + 1) + '/' + parts.length,
       );
+      if (userId && part.recipient)
+        rememberParticipants(userId, [part.recipient]);
       setParts((prev) =>
         prev.map((p) => (p.id === part.id ? { ...p, ready: true } : p)),
       );
@@ -301,14 +379,10 @@ function SplitBillSession({ userId }: { userId?: string }) {
   }
 
   return (
-    <div className="max-h-[60dvh] space-y-3 overflow-y-auto text-sm">
+    <div className="max-h-[min(60dvh,calc(85dvh-9rem))] min-w-0 space-y-3 overflow-y-auto text-sm">
       <h3 className="font-semibold">Dividir a conta · Teste</h3>
       {!parts.length ? (
         <>
-          <p>
-            Já pagou a conta? Incluímos a sua parte e calculamos quanto pedir a
-            cada pessoa.
-          </p>
           <label className="block">
             Total em Kz
             <AmountInput
@@ -317,63 +391,35 @@ function SplitBillSession({ userId }: { userId?: string }) {
               onValueChange={setTotal}
             />
           </label>
-          <p>{chosen.length + 1} participantes, incluindo-te</p>
-          {chosen.length > 0 &&
-            (() => {
-              try {
-                const amounts = splitBill(
-                  parseAmount(total),
-                  chosen.length + 1,
-                );
-                return (
-                  <p className="rounded-lg bg-primary/10 p-3 tabular-nums">
-                    {money(parseAmount(total))} ÷ {chosen.length + 1} pessoas ={' '}
-                    {money(amounts[amounts.length - 1])}
-                    {amounts[0] !== amounts.at(-1)
-                      ? ' a ' + money(amounts[0])
-                      : ''}{' '}
-                    por pessoa
-                  </p>
-                );
-              } catch {
-                return null;
-              }
-            })()}
+          {invite.panel}
+          {members?.length ? (
+            <p className="text-xs">
+              Os convidados por QR são incluídos automaticamente. Retira quem
+              não participa antes de conferir.
+            </p>
+          ) : null}
           {loading && <p>A carregar contactos…</p>}
-          {error && <p role="alert">Não foi possível carregar os contactos.</p>}
-          {!loading && !error && !available.length && (
-            <p>Adicione um contacto para dividir a conta.</p>
-          )}
-          <div className="max-h-44 overflow-y-auto">
-            {available.map((c) => {
-              const id = c.contact_user_id;
-              const checked = chosen.includes(id);
-              return (
-                <label key={id} className="flex min-h-11 items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={!checked && chosen.length >= 49}
-                    onChange={() =>
-                      setChosen((prev) =>
-                        checked ? prev.filter((x) => x !== id) : [...prev, id],
-                      )
-                    }
-                  />
-                  {c.nickname ||
-                    c.profile?.display_name ||
-                    c.profile?.username ||
-                    'Contacto'}
-                </label>
-              );
-            })}
+          {error && <p role="alert">Contactos indisponíveis.</p>}
+          <ParticipantPicker
+            actor={userId || ''}
+            people={available}
+            chosen={chosen}
+            change={setChosen}
+          />
+          <div className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-2">
+            <ShareSummary total={total} count={chosen.length + 1} />
+            <Button
+              className="w-full"
+              disabled={
+                !chosen.length || !total || loading || !!error || invite.blocked
+              }
+              onClick={preview}
+            >
+              {invite.group?.token
+                ? 'Fecha as entradas para conferir'
+                : 'Conferir divisão'}
+            </Button>
           </div>
-          <Button
-            disabled={!chosen.length || !total || loading || !!error}
-            onClick={preview}
-          >
-            Conferir divisão
-          </Button>
         </>
       ) : (
         <>
@@ -415,9 +461,9 @@ function SplitBillSession({ userId }: { userId?: string }) {
               <p className="font-medium break-words">
                 {name(part)} · {money(part.amount)}
               </p>
-              {recipient(part)?.profile?.username && (
+              {recipient(part)?.alias && (
                 <p className="text-xs text-muted-foreground">
-                  @{recipient(part)?.profile?.username}
+                  @{recipient(part)?.alias}
                 </p>
               )}
               {i > 0 &&
@@ -496,6 +542,8 @@ function SplitBillSession({ userId }: { userId?: string }) {
             )
               return;
             setParts([]);
+            setGroupId('');
+            setSeen([]);
             setChosen([]);
             setTotal('');
             setOrders({});
