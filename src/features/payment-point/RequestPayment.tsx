@@ -1,6 +1,7 @@
 import { useReceiveLabels } from '@/features/payment-point/receive-labels';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { AmountInput } from './AmountInput';
 import { Input } from '@/components/ui/input';
 import { paymentAction, parseAmount, orderLink, money } from './api';
 
@@ -32,7 +33,7 @@ export function RequestPayment({ onCreated, chat = false, business = false }: { 
   }
   return <div className="space-y-3">
     <p className="text-sm text-muted-foreground">{copy.note}</p>
-    <label className="block text-sm">{copy.amount}<Input inputMode="decimal" value={amount} disabled={busy} onChange={e => setAmount(e.target.value)} /></label>
+    <label className="block text-sm">{copy.amount}<AmountInput value={amount} disabled={busy} onValueChange={setAmount} /></label>
     <label className="block text-sm">{business ? copy.product : copy.reason}<Input maxLength={240} value={description} disabled={busy} onChange={e => setDescription(e.target.value)} /></label>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <Button disabled={busy} onClick={create}>{busy ? copy.creating : chat ? copy.send : copy.generate}</Button>
