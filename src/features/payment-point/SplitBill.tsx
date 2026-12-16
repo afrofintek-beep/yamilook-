@@ -7,7 +7,7 @@ import { splitBill } from './bill';
 
 type Part = { id: string; label: string; amount: number; ready: boolean };
 
-export function SplitBill() {
+export function SplitBill({ onShare }: { onShare?: (id: string) => void } = {}) {
   const { contacts, loading, error } = useContacts();
   const [total, setTotal] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -89,6 +89,7 @@ export function SplitBill() {
         {i > 0 && (part.ready ? <>
           <input aria-label={'Ligação de ' + part.label} className="w-full bg-transparent" readOnly value={orderLink(part.id)} onFocus={e => e.target.select()} />
           <div className="flex flex-wrap gap-2">
+            {onShare && <Button variant="outline" onClick={() => onShare(part.id)}>Enviar na conversa</Button>}
             {typeof navigator.share === 'function' && <Button onClick={() => share(part, false)}>Partilhar</Button>}
             <Button variant="outline" onClick={() => share(part, true)}>Copiar pedido</Button>
           </div>
