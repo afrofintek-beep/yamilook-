@@ -224,6 +224,11 @@ export class SandboxUnitelMoney {
       SecurityCredential: this.config.securityCredential, ShortCode: this.config.merchant };
   }
 
+  /** Verify a fresh client_credentials exchange without returning a token or submitting an order. */
+  async checkAuthentication(): Promise<void> {
+    await new SandboxUnitelMoney(this.config, this.fetcher, this.clock).token();
+  }
+
   private async token(): Promise<string> {
     if (this.cached && this.clock() < this.cached.until) return this.cached.token;
     if (this.obtaining) return await this.obtaining;
