@@ -56,7 +56,10 @@ export function ShareOrder({ id, recipient, send, disabled }: {
       }
       const request = kind === 'request';
       const heading = request ? 'Pedido de pagamento · TESTE' : 'Comprovativo de pagamento · TESTE';
-      await send([heading, fresh.description, money(fresh.amount), (request ? 'Pagar pedido: ' : 'Ver comprovativo: ') + orderLink(id)].join('\n'), request);
+      // Both production clients already accept the canonical Yamilook order URL.
+      const link = ['www.kosolola.com', 'kosolola.com', 'www.yamilook.com', 'yamilook.com'].includes(window.location.hostname)
+        ? 'https://www.yamilook.com/payment-point/' + id : orderLink(id);
+      await send([heading, fresh.description, money(fresh.amount), (request ? 'Pagar pedido: ' : 'Ver comprovativo: ') + link].join('\n'), request);
     } catch { setError('Não foi possível confirmar o envio. Verifique a conversa antes de repetir.'); }
     finally { lock.current = false; setBusy(false); }
   }
