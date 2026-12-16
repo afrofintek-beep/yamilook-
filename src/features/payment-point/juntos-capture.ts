@@ -49,10 +49,10 @@ export type VoiceCommand = {kind:'title';title:string}|{kind:'total';total:strin
 export function voiceCommand(raw:string):VoiceCommand|null {
  const text=raw.trim().replace(/[.!?]$/,'');
  const p=plain(text);
- if(/^(dividir igualmente|divisao igual)$/.test(p))return {kind:'equal'};
+ if(/^(dividir igualmente|divisao igual|divid[ae] (?:a conta )?(?:igualmente|em partes iguais))$/.test(p))return {kind:'equal'};
  const title=text.match(/^(?:t[ií]tulo|nome da despesa)\s+(.+)$/i);
  if(title)return {kind:'title',title:title[1].slice(0,70)};
- const total=text.match(/^total\s+(.+)$/i);
+ const total=text.match(/^(?:(?:o )?total(?: da (?:conta|factura|despesa))?(?: (?:é|foi)(?: de)?)?|(?:a )?(?:conta|factura|despesa) (?:é|foi|ficou)(?: em| de)?|paguei)\s+(.+)$/i);
  if(total){const amount=readKz(total[1]);return amount?{kind:'total',total:amount}:null;}
  const item=text.match(/^adicionar\s+(.+?)\s+(?:a|por)\s+(.+)$/i);
  if(!item)return null;

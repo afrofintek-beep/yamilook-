@@ -34,8 +34,15 @@ type Speech = {
   start: () => void;
   stop: () => void;
   abort: () => void;
+  onaudiostart?: () => void;
+  onspeechstart?: () => void;
+  onstart?: () => void;
   onresult:
-    | ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void)
+    | ((e: {
+        results: ArrayLike<
+          ArrayLike<{ transcript: string }> & { isFinal?: boolean }
+        >;
+      }) => void)
     | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -71,6 +78,7 @@ export function JuntosCapture({
     setStatus('');
     setPreview('');
     setVoice('');
+    setPartial(false);
     setMode('menu');
   }
   const [raw, setRaw] = useState(''),
@@ -81,6 +89,9 @@ export function JuntosCapture({
     [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false),
     [listening, setListening] = useState(false);
+  const timer = useRef<number>();
+  const stopAction = useRef<() => void>(() => {});
+  const [partial, setPartial] = useState(false);
   const instruction = useRef<HTMLTextAreaElement>(null);
   const ios =
     typeof navigator !== 'undefined' &&
@@ -96,6 +107,7 @@ export function JuntosCapture({
     return () => {
       alive.current = false;
       generation.current++;
+      window.clearTimeout(timer.current);
       speech.current?.abort();
       void worker.current?.terminate();
     };
@@ -210,7 +222,7 @@ export function JuntosCapture({
         'O serviço de ditado está bloqueado neste navegador.',
       'audio-capture': 'Não foi possível aceder ao microfone.',
       'no-speech':
-        'Não detectei fala. Tente novamente depois de aparecer «A ouvir».',
+        'Não detectei fala. Tente novamente quando aparecer «Pode falar».',
       network: 'Falhou a ligação ao serviço de voz.',
       'language-not-supported':
         'O serviço não reconhece português neste dispositivo.',
@@ -221,24 +233,84 @@ export function JuntosCapture({
       speech.current = s;
       s.lang = 'pt-PT';
       s.continuous = false;
-      s.interimResults = false;
+      s.interimResults = true;
       const current = () => alive.current && speech.current === s;
-      let received = false;
-      function finish(message: string) {
+      let result = '',
+        final = false,
+        stopping = false;
+      const previous = voice,
+        previousPartial = partial;
+      function finish(reason?: string) {
         if (!current()) return;
+        window.clearTimeout(timer.current);
         speech.current = null;
+        stopAction.current = () => {};
         setListening(false);
-        setStatus(message);
+        if (!result) {
+          setVoice(previous);
+          setPartial(previousPartial);
+          setStatus(
+            (reason ||
+              'Não recebi texto. Tente novamente ou use o microfone do teclado.') +
+              (previous ? ' Mantive o texto anterior.' : ''),
+          );
+        } else {
+          setPartial(!final);
+          setStatus(
+            final
+              ? 'Texto recebido.'
+              : 'Texto parcial. Reveja a transcrição antes de continuar.',
+          );
+        }
       }
+      function timeout(ms: number) {
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => {
+          if (!current()) return;
+          finish('O navegador não devolveu texto. Tente o ditado do teclado.');
+          try {
+            s.abort();
+          } catch {
+            /* The recognizer may already have ended. */
+          }
+        }, ms);
+      }
+      function stop() {
+        if (!current() || stopping) return;
+        stopping = true;
+        timeout(2500);
+        setStatus('A concluir o ditado…');
+        try {
+          s.stop();
+        } catch {
+          finish('Ditado interrompido.');
+          try {
+            s.abort();
+          } catch {}
+        }
+      }
+      stopAction.current = stop;
+      const phase = (label: string) => {
+        if (current() && !result && !stopping) setStatus(label);
+      };
+      s.onstart = () => phase('Ditado iniciado. Pode falar.');
+      s.onaudiostart = () => phase('Microfone activo. Pode falar.');
+      s.onspeechstart = () => phase('Voz detectada. A transcrever…');
       s.onresult = (e) => {
         if (!current()) return;
-        const text = Array.from(e.results)
-          .map((x) => x[0]?.transcript)
+        const lines = Array.from(e.results);
+        const text = lines
+          .map((x) => x[0]?.transcript || '')
           .join(' ')
           .trim();
-        if (text) {
-          received = true;
-          setVoice(text.slice(0, 500));
+        if (!text) return;
+        result = text.slice(0, 500);
+        final = lines.every((x) => x.isFinal !== false) && text.length <= 500;
+        setVoice(result);
+        if (final) stop();
+        else if (!stopping) {
+          setStatus('A transcrever…');
+          timeout(12000);
         }
       };
       s.onerror = (e) =>
@@ -246,36 +318,26 @@ export function JuntosCapture({
           failures[e.error] ||
             'O reconhecimento falhou. Use o microfone do teclado.',
         );
-      s.onend = () =>
-        finish(
-          received
-            ? 'Confirme o texto antes de aplicar.'
-            : 'Não recebi texto. Tente novamente ou use o microfone do teclado.',
-        );
+      s.onend = () => finish();
+      setVoice('');
+      setPartial(false);
       setListening(true);
-      setStatus('A ouvir…');
+      setStatus('A iniciar o microfone…');
+      timeout(15000);
       s.start();
     } catch {
+      window.clearTimeout(timer.current);
       speech.current = null;
+      stopAction.current = () => {};
+      setVoice(voice);
+      setPartial(partial);
       setListening(false);
       setStatus(
         'Não foi possível iniciar o ditado. Use o microfone do teclado.',
       );
     }
   }
-  function stop() {
-    const s = speech.current;
-    if (!s) return;
-    try {
-      s.stop();
-    } catch {
-      speech.current = null;
-      setListening(false);
-      setStatus('Ditado interrompido.');
-      s.abort();
-    }
-  }
-  const command = voiceCommand(voice);
+  const command = listening || partial ? null : voiceCommand(voice);
   const sum = rows.reduce((a, row) => a + cents(row.value), 0);
   const mismatch = !!total && cents(total) !== sum;
   const choices = [
@@ -374,15 +436,17 @@ export function JuntosCapture({
           alt="Pré-visualização da factura"
         />
       )}
-      <div
-        role="status"
-        className="flex items-center gap-2 text-sm empty:hidden"
-      >
-        {busy && (
-          <LoaderCircle className="motion-safe:animate-spin shrink-0 text-primary" />
-        )}
-        {status}
-      </div>
+      {mode !== 'voice' && (
+        <div
+          role="status"
+          className="flex items-center gap-2 text-sm empty:hidden"
+        >
+          {busy && (
+            <LoaderCircle className="motion-safe:animate-spin shrink-0 text-primary" />
+          )}
+          {status}
+        </div>
+      )}
       {mode === 'voice' && (
         <>
           <Button
@@ -406,11 +470,36 @@ export function JuntosCapture({
             value={voice}
             maxLength={500}
             onChange={(e) => {
+              setPartial(false);
               setVoice(e.target.value);
               setStatus('');
             }}
             placeholder="Adicionar três águas a 2500 kwanzas"
           />
+          <div
+            role="status"
+            className="flex items-center gap-2 text-sm font-medium text-primary empty:hidden"
+          >
+            {listening && (
+              <LoaderCircle
+                className="shrink-0 motion-safe:animate-spin"
+                size={16}
+              />
+            )}
+            {status}
+          </div>
+          {partial && !listening && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setPartial(false);
+                setStatus('Texto revisto.');
+              }}
+            >
+              Usar texto revisto
+            </Button>
+          )}
           <p className="text-xs text-muted-foreground">
             Ao usar «Ditar instrução», o navegador pode enviar áudio ao
             fornecedor.
@@ -419,7 +508,7 @@ export function JuntosCapture({
             type="button"
             variant={ios ? 'outline' : 'default'}
             className="w-full"
-            onClick={listening ? stop : record}
+            onClick={listening ? () => stopAction.current() : record}
           >
             <Mic className="mr-2 h-4 w-4" />
             {listening ? 'Parar' : 'Ditar instrução'}
@@ -457,9 +546,10 @@ export function JuntosCapture({
           >
             Aplicar instrução
           </Button>
-          {!command && voice && (
+          {!listening && !partial && !command && voice && (
             <p>
-              Não reconheci a instrução. Ajusta o texto usando um dos exemplos.
+              O texto não corresponde a uma instrução de despesa. Para indicar o
+              valor, diga «A conta foi de trinta mil kwanzas».
             </p>
           )}
         </>
