@@ -292,3 +292,21 @@ test('callback authentication helpers fail closed and event hashes are determini
   assert.equal(await hashEvent({ ref: 'same', code: 0 }), await hashEvent({ ref: 'same', code: 0 }));
   assert.notEqual(await hashEvent({ ref: 'same', code: 0 }), await hashEvent({ ref: 'same', code: 1 }));
 });
+
+test('isolated OAuth check sends only the UNITEL client credentials form and never returns a token', async () => {
+  const url = `https://${host}:9443/oauth2/token`;
+  let calls = 0;
+  const client = new SandboxUnitelMoney(config({ MASSA_UNITEL_TOKEN_URL: url }), async (target, init) => {
+    calls++;
+    assert.equal(target, url);
+    assert.equal(init.method, 'POST');
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.headers.Authorization, 'Basic ' + Buffer.from('unit-test-consumer-key:unit-test-consumer-secret').toString('base64'));
+    assert.equal(init.headers['Content-Type'], 'application/x-www-form-urlencoded');
+    assert.equal(String(init.body), 'grant_type=client_credentials');
+    return calls === 1 ? token() : json({ error: 'invalid_client' }, 401);
+  });
+  assert.equal(await client.checkAuthentication(), undefined);
+  await assert.rejects(client.checkAuthentication(), hasCode('authentication_rejected'));
+  assert.equal(calls, 2);
+});
