@@ -37,7 +37,7 @@ type Speech = {
   onresult:
     | ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void)
     | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
 };
 type SpeechWindow = Window & {
@@ -81,6 +81,11 @@ export function JuntosCapture({
     [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false),
     [listening, setListening] = useState(false);
+  const instruction = useRef<HTMLTextAreaElement>(null);
+  const ios =
+    typeof navigator !== 'undefined' &&
+    (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   const speech = useRef<Speech | null>(null),
     worker = useRef<{ terminate: () => Promise<unknown> } | null>(null);
   const alive = useRef(true),
@@ -183,46 +188,91 @@ export function JuntosCapture({
       if (alive.current) setBusy(false);
     }
   }
+  function useKeyboard() {
+    setStatus(
+      'Toque no microfone do teclado e dite a instrução. Também pode escrever.',
+    );
+    instruction.current?.focus();
+  }
   function record() {
+    if (speech.current) return;
     const Constructor =
       (window as SpeechWindow).SpeechRecognition ||
       (window as SpeechWindow).webkitSpeechRecognition;
     if (!Constructor) {
-      setStatus(
-        'Voz indisponível neste navegador. Usa o ditado do teclado no campo abaixo.',
-      );
+      useKeyboard();
       return;
     }
+    const failures: Record<string, string> = {
+      'not-allowed':
+        'O navegador não autorizou o ditado. Verifique as permissões do microfone e do reconhecimento de voz.',
+      'service-not-allowed':
+        'O serviço de ditado está bloqueado neste navegador.',
+      'audio-capture': 'Não foi possível aceder ao microfone.',
+      'no-speech':
+        'Não detectei fala. Tente novamente depois de aparecer «A ouvir».',
+      network: 'Falhou a ligação ao serviço de voz.',
+      'language-not-supported':
+        'O serviço não reconhece português neste dispositivo.',
+      aborted: 'O ditado foi interrompido.',
+    };
     try {
       const s = new Constructor();
       speech.current = s;
       s.lang = 'pt-PT';
       s.continuous = false;
       s.interimResults = false;
+      const current = () => alive.current && speech.current === s;
+      let received = false;
+      function finish(message: string) {
+        if (!current()) return;
+        speech.current = null;
+        setListening(false);
+        setStatus(message);
+      }
       s.onresult = (e) => {
-        if (alive.current)
-          setVoice(
-            Array.from(e.results)
-              .map((x) => x[0].transcript)
-              .join(' '),
-          );
-      };
-      s.onerror = () => {
-        if (alive.current) {
-          setListening(false);
-          setStatus(
-            'Não foi possível reconhecer a voz. Verifica a permissão do microfone ou usa o teclado.',
-          );
+        if (!current()) return;
+        const text = Array.from(e.results)
+          .map((x) => x[0]?.transcript)
+          .join(' ')
+          .trim();
+        if (text) {
+          received = true;
+          setVoice(text.slice(0, 500));
         }
       };
-      s.onend = () => {
-        if (alive.current) setListening(false);
-      };
-      s.start();
+      s.onerror = (e) =>
+        finish(
+          failures[e.error] ||
+            'O reconhecimento falhou. Use o microfone do teclado.',
+        );
+      s.onend = () =>
+        finish(
+          received
+            ? 'Confirme o texto antes de aplicar.'
+            : 'Não recebi texto. Tente novamente ou use o microfone do teclado.',
+        );
       setListening(true);
-      setStatus('');
+      setStatus('A ouvir…');
+      s.start();
     } catch {
-      setStatus('Reconhecimento de voz indisponível. Usa o ditado do teclado.');
+      speech.current = null;
+      setListening(false);
+      setStatus(
+        'Não foi possível iniciar o ditado. Use o microfone do teclado.',
+      );
+    }
+  }
+  function stop() {
+    const s = speech.current;
+    if (!s) return;
+    try {
+      s.stop();
+    } catch {
+      speech.current = null;
+      setListening(false);
+      setStatus('Ditado interrompido.');
+      s.abort();
     }
   }
   const command = voiceCommand(voice);
@@ -335,24 +385,45 @@ export function JuntosCapture({
       </div>
       {mode === 'voice' && (
         <>
+          <Button
+            type="button"
+            variant={ios ? 'default' : 'outline'}
+            disabled={listening}
+            className="w-full"
+            onClick={useKeyboard}
+          >
+            <Keyboard className="mr-2 h-4 w-4" />
+            Abrir teclado para ditar
+          </Button>
           <p className="text-sm">
-            O navegador pode enviar áudio ao fornecedor. O microfone só é
-            activado ao tocar em «Ditar instrução».
+            Toque no microfone do teclado e fale. Pode corrigir o texto antes de
+            aplicar.
+          </p>
+          <Textarea
+            ref={instruction}
+            readOnly={listening}
+            aria-label="Instrução por voz ou texto"
+            value={voice}
+            maxLength={500}
+            onChange={(e) => {
+              setVoice(e.target.value);
+              setStatus('');
+            }}
+            placeholder="Adicionar três águas a 2500 kwanzas"
+          />
+          <p className="text-xs text-muted-foreground">
+            Ao usar «Ditar instrução», o navegador pode enviar áudio ao
+            fornecedor.
           </p>
           <Button
+            type="button"
+            variant={ios ? 'outline' : 'default'}
             className="w-full"
-            onClick={() => (listening ? speech.current?.stop() : record())}
+            onClick={listening ? stop : record}
           >
             <Mic className="mr-2 h-4 w-4" />
             {listening ? 'Parar' : 'Ditar instrução'}
           </Button>
-          <Textarea
-            aria-label="Instrução por voz ou texto"
-            value={voice}
-            maxLength={500}
-            onChange={(e) => setVoice(e.target.value)}
-            placeholder="Adicionar três águas a 2500 kwanzas"
-          />
           <p className="text-xs">
             Exemplos — «Total cinquenta mil», «Título Jantar», «Dividir
             igualmente» ou «Adicionar três águas a 2500 kwanzas».
