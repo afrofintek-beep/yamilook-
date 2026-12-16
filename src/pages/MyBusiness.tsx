@@ -1,3 +1,4 @@
+import SwegDemo from '@/components/advertising/SwegDemo';
 import { useBusinessRegistrationAccess } from '@/hooks/useBusinessRegistrationAccess';
 import { Navigate } from 'react-router-dom';
 import { BusinessDraftRecovery } from '@/components/advertising/BusinessDraftRecovery';
@@ -22,6 +23,7 @@ function MyBusinessContent() {
   const advertising = useAdvertising();
   const [params] = useSearchParams();
   const [editing, setEditing] = useState(params.get('abrir') === '1');
+  const [billing, setBilling] = useState(false);
   const profile = advertising.businessProfile;
 
   return (
@@ -37,6 +39,14 @@ function MyBusinessContent() {
             {profile.handle && <p className="text-sm">{t('business.mention', 'Menção')} · @negocio/{profile.handle}</p>}
           </div>}
           <Button onClick={() => setEditing(true)}>{t(profile ? 'entry.manageBusiness' : 'entry.business')}</Button>
+          {import.meta.env.VITE_SWEG_DEMO === 'true' && user && profile && profile.user_id === user.id && (
+            <div className="space-y-3">
+              <Button variant="outline" aria-expanded={billing} onClick={() => setBilling(!billing)}>
+                {billing ? 'Fechar facturação' : 'Facturação · Demonstração'}
+              </Button>
+              {billing && <SwegDemo key={user.id + profile.id} businessId={profile.id} ownerId={user.id} />}
+            </div>
+          )}
           {editing && (profile ? <BusinessProfileEditor advertising={advertising} open onOpenChange={setEditing} /> :
             <BusinessDraftRecovery key={user?.id}>{draft => <BusinessProfileEditor
               fromBusinessEntry={!!draft || params.get('abrir') === '1'} recoveredDraft={draft}
