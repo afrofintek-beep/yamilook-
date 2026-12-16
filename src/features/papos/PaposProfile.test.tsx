@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -6,7 +6,10 @@ import PaposProfile from './PaposProfile';
 
 const fixtures = vi.hoisted(() => ({
   from: vi.fn(),
-  saved: { id: 'me', display_name: 'Leticia Silva', username: 'leticia.lcs', avatar_url: 'https://example.com/current.jpg', bio: '' },
+  saved: { photos_visibility: 'nobody', profile_theme_color: '#123456', id: 'me', display_name: 'Leticia Silva', username: 'leticia.lcs', avatar_url: 'https://example.com/current.jpg', bio: '' },
+}));
+vi.mock('@/components/profile/ProfileEditSheet', () => ({
+  ProfileEditSheet: ({ profile }: { profile: { id: string; photos_visibility: string } }) => <div role="dialog">{profile.id} {profile.photos_visibility}</div>,
 }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'me' }, profile: { ...fixtures.saved, avatar_url: null } }) }));
 vi.mock('@/hooks/useChat', () => ({ useConversations: () => ({ createConversation: vi.fn() }) }));
@@ -30,7 +33,9 @@ it('loads the saved own photo even when the auth profile has no photo', async ()
   draw();
   await waitFor(() => expect(screen.getByRole('img')).toHaveAttribute('src', fixtures.saved.avatar_url));
   expect(fixtures.from).toHaveBeenCalledWith('profiles');
-  expect(screen.getByRole('link', { name: 'Editar o meu perfil na Yamilook' })).toHaveAttribute('href', 'https://www.yamilook.com/profile');
+  expect(screen.queryByRole('link', { name: /Editar/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Editar/ }));
+  expect(await screen.findByRole('dialog')).toHaveTextContent('me nobody');
 });
 it('refreshes the own photo on return despite the global focus setting', async () => {
   draw();
