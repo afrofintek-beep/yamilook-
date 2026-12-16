@@ -170,11 +170,12 @@ describe('central access dashboard', () => {
     await setup(); const panel = await people();
     fireEvent.change(panel.getByRole('combobox', { name: 'Funcionalidades' }), { target: { value: 'maguela' } });
     fireEvent.change(panel.getByRole('combobox', { name: 'Excepção' }), { target: { value: 'allow' } });
-    fireEvent.change(panel.getByLabelText(/Validade da excepção/), { target: { value: '2026-12-10T18:00' } });
+    const year = new Date().getUTCFullYear() + 1;
+    fireEvent.change(panel.getByLabelText(/Validade da excepção/), { target: { value: `${year}-12-10T18:00` } });
     fireEvent.change(panel.getByRole('textbox', { name: 'Motivo' }), { target: { value: 'Piloto de mobilidade' } });
     fireEvent.click(panel.getByRole('button', { name: 'Aplicar excepção' }));
     await screen.findByText('Alteração confirmada.');
-    expect(mocks.override).toHaveBeenCalledExactlyOnceWith('maguela', 'ana', 'allow', '2026-12-10T17:00:00.000Z', 'Piloto de mobilidade');
+    expect(mocks.override).toHaveBeenCalledExactlyOnceWith('maguela', 'ana', 'allow', `${year}-12-10T17:00:00.000Z`, 'Piloto de mobilidade');
   });
 
   it('shows administrator access and disables ineffective individual overrides', async () => {

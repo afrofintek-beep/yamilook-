@@ -27,7 +27,7 @@ export default function PaposSettings() {
   const queryClient = useQueryClient();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [logoutError, setLogoutError] = useState('');
-  const { profile, updateProfile, signOut } = useAuth(); const { toast } = useToast(); const navigate = useNavigate();
+  const { user, profile, updateProfile, signOut } = useAuth(); const { toast } = useToast(); const navigate = useNavigate();
   const [archived, setArchived] = useState(false); const [blocked, setBlocked] = useState(false); const [busy, setBusy] = useState(false);
   const privacy = [ ['show_online_status', t('settings.showOnlineStatus')], ['show_last_seen', t('settings.showLastSeen')], ['show_read_receipts', t('settings.readReceipts')], ['show_typing_indicators', t('kosolola.typing')] ] as const;
   const leave = async () => {
@@ -55,12 +55,12 @@ export default function PaposSettings() {
       <Button variant="outline" className="w-full" onClick={() => setInviteOpen(true)}>{t('settings.inviteFriends', { defaultValue: i18n.t('settingsScreen.text0') })}</Button>
       <PaposLanguageSelector />
       <AuthorizedAfrolocLink />
-      <AccessDashboardLink external /><AdminAreasLink external />
+      {user?.id && <><AccessDashboardLink external sourceId={user.id} /><AdminAreasLink external sourceId={user.id} /></>}
       <CallRingtoneSettings />
       <CallPushSettings />
       <ConnectedDevices />
       <section className="rounded-2xl border p-4 space-y-5"><h2 className="font-semibold">{t('settings.privacy')}</h2>{privacy.map(([key, label]) => <label key={key} className="flex items-center justify-between gap-3 text-sm"><span>{label}</span><Switch checked={profile?.[key] ?? true} disabled={busy} onCheckedChange={value => void change(key, value)} /></label>)}<p className="text-xs text-muted-foreground">{t('kosolola.shared')}</p></section>
-      <div className="grid gap-3"><Button variant="outline" onClick={() => setArchived(true)}>{t('kosolola.archived')}</Button><Button variant="outline" onClick={() => setBlocked(true)}>{t('settings.blockedUsers')}</Button><Button asChild variant="outline"><Link to="/install">{t('kosolola.install')}</Link></Button><Button asChild variant="outline"><a href="https://www.yamilook.com/muxi">{t('kosolola.openYamilook')}</a></Button></div>
+      <div className="grid gap-3"><Button variant="outline" onClick={() => setArchived(true)}>{t('kosolola.archived')}</Button><Button variant="outline" onClick={() => setBlocked(true)}>{t('settings.blockedUsers')}</Button><Button asChild variant="outline"><Link to="/install">{t('kosolola.install')}</Link></Button><Button asChild variant="outline"><a href={user?.id ? `https://www.yamilook.com/kosolola-muxi#${encodeURIComponent(user.id)}` : undefined}>{t('kosolola.openYamilook')}</a></Button></div>
       <p className="text-xs text-muted-foreground">{i18n.t('settingsScreen.text45')}</p>
       <p className="text-xs text-muted-foreground">{i18n.t('settingsScreen.text46')}</p>
       {logoutError && <p role="alert" className="text-sm text-destructive">{logoutError}</p>}
