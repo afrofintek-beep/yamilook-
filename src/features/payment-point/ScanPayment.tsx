@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
-import { parseOrderLink } from './api';
+import { readPaymentCode } from './bill';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
@@ -27,7 +27,7 @@ export function ScanPayment({ onScan }: { onScan: (id: string) => void }) {
         const data = context.getImageData(0, 0, canvas.width, canvas.height);
         const qr = jsQR(data.data, data.width, data.height);
         if (qr) {
-          try { const id = parseOrderLink(qr.data); stream?.getTracks().forEach(t => t.stop()); onResult.current(id); return; }
+          try { const id = readPaymentCode(qr.data); stream?.getTracks().forEach(t => t.stop()); onResult.current(id); return; }
           catch (e) { setError((e as Error).message); }
         }
       }
@@ -55,9 +55,10 @@ export function ScanPayment({ onScan }: { onScan: (id: string) => void }) {
   return <div className="space-y-3">
     {camera === 'starting' && <p role="status">A activar a câmara…</p>}
     {camera === 'failed' && <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</Button>}
+    <p className="text-sm text-muted-foreground">Apenas pedidos MASSA de teste. QR de TPA MULTICAIXA e UNITEL Money ainda não são aceites.</p>
     <video hidden={camera !== 'ready'} ref={video} playsInline muted className="w-full rounded-xl bg-black" />
     <label className="block text-sm">Ligação do pedido<Input value={link} onChange={e => setLink(e.target.value)} /></label>
-    <Button disabled={!link.trim()} onClick={() => { try { onScan(parseOrderLink(link)); } catch (e) { setError((e as Error).message); } }}>Abrir pedido</Button>
+    <Button disabled={!link.trim()} onClick={() => { try { onScan(readPaymentCode(link)); } catch (e) { setError((e as Error).message); } }}>Abrir pedido</Button>
     {error && <p role="alert">{error}</p>}
   </div>;
 }

@@ -1,3 +1,4 @@
+import { SplitBill } from './SplitBill';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useContacts } from '@/hooks/useContacts';
@@ -36,9 +37,11 @@ function ContactPicker() {
 
 export function ReceiveOptions({ onCreated }: { onCreated: (id: string) => Promise<void> }) {
   const copy = useReceiveLabels();
-  const [mode, setMode] = useState<'contact' | 'qr'>();
+  const [mode, setMode] = useState<'contact' | 'qr' | 'split'>();
+  if (mode === 'split') return <SplitBill />;
   if (mode === 'contact') return <ContactPicker />;
   if (mode === 'qr') return <RequestPayment onCreated={onCreated} />;
   return <div className="grid gap-3"><Button onClick={() => setMode('contact')}>{copy.contact}</Button>
-    <Button variant="outline" onClick={() => setMode('qr')}>{copy.qr}</Button></div>;
+    <Button variant="outline" onClick={() => setMode('qr')}>{copy.qr}</Button>
+    <Button variant="outline" onClick={() => setMode('split')}>Dividir a conta</Button></div>;
 }
