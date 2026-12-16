@@ -1,5 +1,6 @@
 import { useReceiveLabels } from '@/features/payment-point/receive-labels';
-import { ReceiveOptions } from './ReceiveOptions';
+import { useAppSurface } from '@/lib/app-surface';
+import { ContactPicker, ReceiveOptions } from './ReceiveOptions';
 import { useMessageNotification } from '@/hooks/useMessageNotification';
 import { PaymentRejected } from './api';
 import { WalletSessionConfirmation } from './WalletSessionConfirmation';
@@ -111,6 +112,7 @@ export default function PaymentPoint() {
   }, [order, id, notifyMessage]);
   const [dialog, setDialog] = useState<'create' | 'scan' | 'topup' | 'withdraw' | 'info' | 'security' | null>(() => {
     const action = searchParams.get('action');
+    if (!id && action === 'split') return 'create';
     return !id && (action === 'scan' || action === 'create') ? action : null;
   });
   const [amount, setAmount] = useState('');
@@ -209,11 +211,23 @@ export default function PaymentPoint() {
     }
     catch (e) { setError((e as Error).message); }
   }
+  const surface = useAppSurface();
+  const [sharing, setSharing] = useState(searchParams.get('share') === '1' ? id || '' : '');
+  const [notice, setNotice] = useState('');
+  const qr = useRef<HTMLDivElement>(null);
+  function saveQR() {
+    const svg = qr.current?.querySelector('svg');
+    if (!svg) return;
+    const link = document.createElement('a');
+    link.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    link.download = 'pedido-teste.svg';
+    link.click();
+  }
   async function share() {
     if (!id) return;
     try {
       const url = orderLink(id);
-      if (navigator.share) await navigator.share({ title: 'Pedido de pagamento de teste', url });
+      if (navigator.share) await navigator.share({ title: order?.status === 'paid' ? 'Comprovativo de teste' : 'Pedido de pagamento de teste', url });
       else { await navigator.clipboard.writeText(url); setError('Ligação copiada.'); }
     } catch (e) { if ((e as Error).name !== 'AbortError') setError('Não foi possível partilhar a ligação.'); }
   }
@@ -324,12 +338,31 @@ export default function PaymentPoint() {
           onConfirmed={refresh} onBlockedChange={setUnitelOrderBlocked} onAttempt={setUnitelAttempt} />}
         {order.status === 'pending' && new Date(order.expires_at) > new Date() && <>
           {order.own ? <>
-            <div className="bg-white p-4 rounded-lg w-fit"><QRCodeSVG value={orderLink(order.id)} size={200} /></div>
-            <Button onClick={share}>{copy.share}</Button>
+            <div ref={qr} className="bg-white p-4 rounded-lg w-fit"><QRCodeSVG includeMargin value={orderLink(order.id)} size={200} /></div>
             <Button variant="outline" disabled={busy || orderPaymentBlocked} onClick={() => run('cancel', order.id)}>Cancelar pedido</Button>
           </> : <Button disabled={busy || debitUnavailable || orderPaymentBlocked || !wallet || wallet.purchased + wallet.earned < order.amount} onClick={() => run('pay', order.id)}>Confirmar simulação</Button>}
           {!order.own && wallet && wallet.purchased + wallet.earned < order.amount && <div className="space-y-2"><p>Carregue saldo de teste para pagar este pedido.</p><Button onClick={() => openDialog('topup')}>Carregar saldo</Button></div>}
         </>}
+        {order.id === id && ((order.own && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()) ||
+          (order.status === 'paid' && user && (order.seller_id === user.id || overview?.orders.some(item => item.id === order.id && item.buyer_id === user.id)))) &&
+          <div className="grid gap-2">
+            <Button onClick={() => { setSharing(sharing === order.id ? '' : order.id); setNotice(''); }}
+              aria-expanded={sharing === order.id}>{order.status === 'paid' ? 'Partilhar comprovativo' : copy.share}</Button>
+            {sharing === order.id && <>
+              <p className="text-sm font-medium">{surface === 'papos' ? 'Partilhar na KOSOLOLA' : 'Partilhar na YAMILOOK'}</p>
+              <ContactPicker shareId={order.id} />
+              <Button variant="outline" asChild><a href={(surface === 'papos' ? 'https://www.yamilook.com' : 'https://www.kosolola.com/papos-app') + '/payment-point/' + order.id + '?share=1'}>
+                {surface === 'papos' ? 'Partilhar na YAMILOOK' : 'Partilhar na KOSOLOLA'}
+              </a></Button>
+              <Button variant="outline" onClick={share}>Partilhar noutras aplicações</Button>
+              <Button variant="outline" onClick={async () => {
+                try { await navigator.clipboard.writeText(orderLink(order.id)); setNotice('Ligação copiada.'); }
+                catch { setNotice('Não foi possível copiar a ligação.'); }
+              }}>Copiar ligação</Button>
+              {order.status === 'pending' && <Button variant="outline" onClick={saveQR}>Guardar código QR</Button>}
+              <p role="status">{notice}</p>
+            </>}
+          </div>}
         {order.own && order.status === 'paid' && !['appypay', 'unitel'].includes(order.payment_provider || '') && !externalOrderConfirmed && <Button variant="outline" disabled={busy || debitUnavailable} onClick={() => {
           if (window.confirm(`Reembolsar ${money(order.amount)} ao comprador?`)) void run('refund', order.id);
         }}>Reembolsar compra</Button>}
@@ -361,7 +394,7 @@ export default function PaymentPoint() {
         <p><strong>Reservado</strong> corresponde a pedidos de levantamento em curso.</p>
         <p>Os valores em kwanzas deste ambiente são simulados. Os Kumbu têm saldo e regras próprios.</p>
       </div>}
-      {dialog === 'create' && tab !== 'business' && <ReceiveOptions onCreated={async newId => { setDialog(null); navigate(`/payment-point/${newId}`); }} />}
+      {dialog === 'create' && tab !== 'business' && <ReceiveOptions initialSplit={searchParams.get('action') === 'split'} onCreated={async newId => { setDialog(null); if (searchParams.get('action') === 'split') setSharing(newId); navigate(`/payment-point/${newId}`); }} />}
       {dialog === 'create' && tab === 'business' && <RequestPayment business onCreated={async newId => { setDialog(null); navigate(`/payment-point/${newId}`); }} />}
       {dialog === 'scan' && <ScanPayment onScan={newId => { setDialog(null); navigate(`/payment-point/${newId}`); }} />}
       {(dialog === 'topup' || dialog === 'withdraw') && <div className="space-y-3">
