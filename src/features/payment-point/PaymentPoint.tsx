@@ -1,3 +1,4 @@
+import { AmountInput } from './AmountInput';
 import { useReceiveLabels } from '@/features/payment-point/receive-labels';
 import { useAppSurface } from '@/lib/app-surface';
 import { ContactPicker, ReceiveOptions } from './ReceiveOptions';
@@ -36,9 +37,9 @@ const labels: Record<string, string> = {
 };
 
 const feeReferences = [
-  { name: 'Angola · BFA Multicaixa', rate: '1,00', terms: 'TPA físico ou virtual. Tecto de 12.000 Kz.', url: 'https://www.bfa.ao/media/7597/contrato-de-adesao-ao-tpa.pdf' },
+  { name: 'Angola · BFA Multicaixa', rate: '1,00', terms: 'TPA físico ou virtual. Tecto de 12.000,00 Kz.', url: 'https://www.bfa.ao/media/7597/contrato-de-adesao-ao-tpa.pdf' },
   { name: 'Angola · BFA conta simplificada', rate: '0,40', terms: 'Condição específica da conta simplificada.', url: 'https://www.bfa.ao/media/7597/contrato-de-adesao-ao-tpa.pdf' },
-  { name: 'Quénia · M-PESA Business Till', rate: '0,50', terms: 'Máximo de 0,50% e 200 KSh por cobrança.', url: 'https://www.safaricom.co.ke/images/Downloads/the-mpesa-business-till-tariff.pdf' },
+  { name: 'Quénia · M-PESA Business Till', rate: '0,50', terms: 'Máximo de 0,50% e 200,00 KSh por cobrança.', url: 'https://www.safaricom.co.ke/images/Downloads/the-mpesa-business-till-tariff.pdf' },
   { name: 'Gana · Paystack', rate: '1,95', terms: 'Processamento local por cartão, mobile money ou transferência.', url: 'https://support.paystack.com/en/articles/2130306' },
 ];
 
@@ -54,9 +55,9 @@ function CommissionBenchmark() {
   return <section className="rounded-xl border p-4 space-y-3">
     <h2 className="font-semibold">Simular comissão MASSA</h2>
     <p className="text-sm">Compare percentagens sobre vendas em kwanzas. A simulação exclui impostos, tectos e custos da AppyPay. Não altera cobranças.</p>
-    <label className="block">Venda em Kz<Input inputMode="decimal" value={sale} onChange={e => setSale(e.target.value)} /></label>
-    <label className="block">Comissão do comerciante (%)<Input inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)} /></label>
-    <div aria-live="polite">{!gross ? 'Introduza uma venda entre 0,01 e 1.000.000 Kz.' : !validRate ? 'Introduza uma percentagem entre 0 e 100, com até duas casas decimais.' :
+    <label className="block">Venda em Kz<AmountInput value={sale} onValueChange={setSale} /></label>
+    <label className="block">Comissão do comerciante (%)<AmountInput suffix="%" value={rate} onValueChange={setRate} /></label>
+    <div aria-live="polite">{!gross ? 'Introduza uma venda entre 0,01 e 1.000.000,00 Kz.' : !validRate ? 'Introduza uma percentagem entre 0 e 100, com até duas casas decimais.' :
       <><p>Comissão bruta · {money(fee)}</p><p>Comerciante recebe · {money(gross - fee)}</p></>}</div>
     <h3 className="font-medium">Referências de mercado</h3>
     {feeReferences.map(item => <div key={item.name} className="border-t pt-2 text-sm">
@@ -407,7 +408,7 @@ export default function PaymentPoint() {
         {dialog === 'withdraw' && securityNotice}
         <p className="text-sm text-muted-foreground">Esta operação utiliza valores simulados.</p>
         {dialog === 'withdraw' && <p className="text-sm">Disponível para levantamento: {money(wallet?.earned || 0)}. Apenas os ganhos recebidos são elegíveis neste piloto.</p>}
-        <label className="block text-sm">Valor em kwanzas<Input value={amount} inputMode="decimal" disabled={busy || (dialog === 'topup' && externalTopupBlocked)} onChange={e => { setAmount(e.target.value); requestId.current = crypto.randomUUID(); }} /></label>
+        <label className="block text-sm">Valor em kwanzas<AmountInput value={amount} disabled={busy || (dialog === 'topup' && externalTopupBlocked)} onValueChange={value => { setAmount(value); requestId.current = crypto.randomUUID(); }} /></label>
         {dialog === 'withdraw' && <label className="block text-sm">Destino de teste<Input placeholder="Ex. Conta de teste Maria" value={destination} disabled={busy} maxLength={120} onChange={e => { setDestination(e.target.value); requestId.current = crypto.randomUUID(); }} /></label>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {dialog === 'topup' ? <>
