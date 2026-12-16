@@ -72,7 +72,8 @@ it('opens authorized campaign invitations from KOSOLOLA settings without legacy 
 it('opens the central access dashboard from the actual KOSOLOLA settings for administrators', () => {
   integrationAccess.admin = true;
   setup();
-  expect(screen.getByRole('link', { name: 'Gerir acessos' })).toHaveAttribute('href', 'https://www.yamilook.com/admin/acessos?lang=pt');
+  expect(document.querySelector('a[href="https://www.yamilook.com/kosolola-muxi#user"]')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Gerir acessos' })).toHaveAttribute('href', 'https://www.yamilook.com/kosolola-acessos?lang=pt#user');
 });
 
 it('hides the access dashboard entry in KOSOLOLA settings for ordinary profiles', () => {
