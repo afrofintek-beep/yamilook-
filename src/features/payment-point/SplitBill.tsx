@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/hooks/useAuth';
+import { ContactPicker } from './ReceiveOptions';
 import { useContacts } from '@/hooks/useContacts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,13 +10,35 @@ import { splitBill } from './bill';
 type Part = { id: string; label: string; amount: number; ready: boolean };
 
 export function SplitBill({ onShare }: { onShare?: (id: string) => void } = {}) {
+  const { user } = useAuth();
+  return <SplitBillSession key={user?.id || 'signed-out'} userId={user?.id} />;
+}
+function SplitBillSession({ userId }: { userId?: string }) {
+  const key = 'massa-split-draft:' + userId;
+  const [saved] = useState(() => {
+    try {
+      const value = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (userId && value?.expires > Date.now() && typeof value.total === 'string'
+        && Array.isArray(value.chosen) && value.chosen.every((id: unknown) => typeof id === 'string')
+        && Array.isArray(value.parts) && value.parts.length <= 50
+        && value.parts.every((p: Part) => p && typeof p.id === 'string' && typeof p.label === 'string'
+          && Number.isSafeInteger(p.amount) && p.amount > 0 && typeof p.ready === 'boolean')) return value;
+    } catch {}
+    return { total: '', chosen: [], parts: [] };
+  });
+  const [sharing, setSharing] = useState('');
   const { contacts, loading, error } = useContacts();
-  const [total, setTotal] = useState('');
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [parts, setParts] = useState<Part[]>([]);
+  const [total, setTotal] = useState<string>(saved.total);
+  const [chosen, setChosen] = useState<string[]>(saved.chosen);
+  const [parts, setParts] = useState<Part[]>(saved.parts);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  useEffect(() => {
+    if (!userId) return;
+    try { sessionStorage.setItem(key, JSON.stringify({ total, chosen, parts, expires: Date.now() + 86400000 })); }
+    catch { setNotice('Não foi possível guardar a divisão neste dispositivo. Mantém esta janela aberta.'); }
+  }, [total, chosen, parts, key, userId]);
   const available = contacts.filter(c => !c.is_blocked);
   const labels = chosen.map(id => {
     const c = available.find(item => item.contact_user_id === id);
@@ -83,13 +107,18 @@ export function SplitBill({ onShare }: { onShare?: (id: string) => void } = {}) 
     </> : <>
       <p>Total · {money(parts.reduce((sum, p) => sum + p.amount, 0))} · {parts.length} pessoas</p>
       <p>Os cêntimos restantes são distribuídos por ordem, começando por si.</p>
-      <p>Crie um pedido por pessoa. A ligação pode ser paga por quem a receber. Partilhe em privado. Ao fechar, consulte os pedidos criados na carteira.</p>
+      <p>Crie um pedido por pessoa. A ligação pode ser paga por quem a receber. Partilhe em privado. Podes continuar a criar os restantes pedidos. Esta divisão fica guardada nesta sessão durante 24 horas.</p>
+      <p role="status">{parts.slice(1).filter(p => p.ready).length} de {parts.length - 1} pedidos criados</p>
       {parts.map((part, i) => <div key={part.id} className="space-y-2 border-t py-2">
+        {sharing === part.id && <div className="space-y-2 rounded-lg border p-3">
+          <p>Escolher destinatário para {part.label}</p><ContactPicker shareId={part.id} />
+          <Button variant="outline" onClick={() => setSharing('')}>Continuar com os outros participantes</Button>
+        </div>}
         <p className="font-medium">{part.label} · {money(part.amount)}</p>
         {i > 0 && (part.ready ? <>
           <input aria-label={'Ligação de ' + part.label} className="w-full bg-transparent" readOnly value={orderLink(part.id)} onFocus={e => e.target.select()} />
           <div className="flex flex-wrap gap-2">
-            {onShare && <Button variant="outline" onClick={() => onShare(part.id)}>Enviar na conversa</Button>}
+            <Button variant="outline" disabled={busy} onClick={() => setSharing(sharing === part.id ? '' : part.id)}>Enviar na conversa</Button>
             {typeof navigator.share === 'function' && <Button onClick={() => share(part, false)}>Partilhar</Button>}
             <Button variant="outline" onClick={() => share(part, true)}>Copiar pedido</Button>
           </div>
@@ -97,6 +126,10 @@ export function SplitBill({ onShare }: { onShare?: (id: string) => void } = {}) 
       </div>)}
       {!parts.some(p => p.ready) && !notice && <Button variant="outline" disabled={busy} onClick={() => setParts([])}>Editar divisão</Button>}
     </>}
+    {!!parts.length && <Button variant="outline" disabled={busy} onClick={() => {
+      if (!window.confirm('Iniciar outra divisão? Os pedidos já criados continuam na carteira.')) return;
+      setParts([]); setChosen([]); setTotal(''); setSharing(''); setNotice('');
+    }}>Nova divisão</Button>}
     {notice && <p role="status">{notice}</p>}
   </div>;
 }
