@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { amountWords } from './amount-format';
-import { createJuntosSpeaker } from './juntos-speech';
+import { createJuntosSpeaker, type VoiceState } from './juntos-speech';
 import {
   identify,
   respond,
@@ -19,8 +19,10 @@ export function useDialogue(
   const [last, heard] = useState('');
   const [sound, enable] = useState(false),
     [failed, warn] = useState(false);
+  const audioElement = useRef<HTMLAudioElement>(null);
+  const [voiceState, setVoiceState] = useState<VoiceState>('idle');
   const speaker = useRef<ReturnType<typeof createJuntosSpeaker>>();
-  if (!speaker.current) speaker.current = createJuntosSpeaker(() => warn(true));
+  if (!speaker.current) speaker.current = createJuntosSpeaker(() => warn(true), setVoiceState, () => audioElement.current);
   function silence() { speaker.current?.stop(); }
   useEffect(() => () => silence(), []);
   function speak(text: string) {
@@ -96,15 +98,25 @@ export function useDialogue(
         {sound && (
           <Button
             type="button"
-            disabled={listening}
+            disabled={listening || !['ready', 'playing', 'paused', 'blocked'].includes(voiceState)}
             variant="ghost"
-            onClick={() => speak(response)}
+            onClick={() => { warn(false); speaker.current?.replay(); }}
           >
             Repetir
           </Button>
         )}
       </div>
-      {failed && <p>A voz Emiliano está indisponível. Toque em «Repetir» para tentar novamente ou continue por texto.</p>}
+      <audio ref={audioElement} controls preload="auto" aria-label="Resposta do Emiliano"
+        className={sound && ['ready', 'playing', 'paused', 'blocked'].includes(voiceState) ? 'w-full' : 'hidden'} />
+      <p role="status" aria-live="polite">
+        {voiceState === 'loading' ? 'A preparar a voz do Emiliano…' :
+          voiceState === 'blocked' ? 'Áudio pronto. Toque em reproduzir no leitor ou em «Repetir».' :
+          voiceState === 'playing' ? 'Emiliano está a falar.' :
+          voiceState === 'paused' ? 'Reprodução em pausa.' :
+          voiceState === 'ready' ? 'Áudio pronto para ouvir.' : ''}
+      </p>
+      {failed && <div><p>Não foi possível reproduzir a resposta. Pode tentar novamente ou continuar por texto.</p>
+        <Button type="button" disabled={listening || voiceState === 'loading'} onClick={() => speak(response)}>Tentar novamente</Button></div>}
       <p className="text-xs text-muted-foreground">
         Toque em «Responder por voz» a cada resposta. Ao activar «Ouvir respostas», o texto das respostas é enviado à ElevenLabs para ser lido pela voz Emiliano (Angola).
       </p>
