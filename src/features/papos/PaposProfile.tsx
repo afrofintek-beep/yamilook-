@@ -56,7 +56,7 @@ export default function PaposProfile() {
                 profile={{ ...profile, avatar_url: editable.avatar_url, bio: editable.bio,
                   display_name: editable.display_name ?? profile.display_name,
                   username: editable.username ?? profile.username,
-                  profile_theme_color: editable.profile_theme_color ?? '#6366f1',
+                  profile_theme_color: typeof editable.profile_theme_color === 'string' ? editable.profile_theme_color : '#6366f1',
                   photos_visibility: visibility === 'everyone' || visibility === 'nobody' ? visibility : 'friends' }}
                 onUpdate={() => { void refetch(); }} />
             </Suspense>
