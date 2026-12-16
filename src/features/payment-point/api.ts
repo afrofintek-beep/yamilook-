@@ -33,7 +33,7 @@ export function parseAmount(value: string): number {
   if (amount < 1 || amount > 100000000) throw new Error('O limite por operação de teste é 1.000.000 Kz.');
   return amount;
 }
-export const money = (value: number) => new Intl.NumberFormat('pt-AO', { style: 'currency', currency: 'AOA' }).format(value / 100);
+export const money = (value: number) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value / 100) + ' Kz';
 export const orderLink = (id: string) => `${window.location.origin}${window.location.pathname.startsWith("/papos-app/") ? "/papos-app" : ""}/payment-point/${id}`;
 export function parseOrderLink(value: string): string {
   const url = new URL(value);
