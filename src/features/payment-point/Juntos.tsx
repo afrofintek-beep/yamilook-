@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -8,7 +8,7 @@ import { allocationCheck } from './allocation-check';
 import { AmountInput } from './AmountInput';
 import { Input } from '@/components/ui/input';
 import { parseAmount, money } from './api';
-import { calculate, methods, phases, type Dashboard, type Item, type Person } from './juntos';
+import { calculate, itemAmount, methods, phases, type Dashboard, type Item, type Person } from './juntos';
 
 const categories = [
   'À mesa',
@@ -50,6 +50,22 @@ async function rpc<T>(actor: string, action: string, data: object = {}) {
 }
 
 export function Juntos({ actor }: { actor: string }) {
+  return <JuntosSession key={actor} actor={actor} />;
+}
+function JuntosSession({ actor }: { actor: string }) {
+  const storageKey = 'massa-juntos-draft:' + actor;
+  const [saved] = useState(() => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+      if (s?.expires > Date.now() && typeof s.title === 'string' && typeof s.total === 'string' &&
+        ['equal','custom','percent','items'].includes(s.method) && Array.isArray(s.chosen) &&
+        s.chosen.every((x: unknown) => typeof x === 'string') && Array.isArray(s.items) &&
+        s.items.every((x: Item) => x && typeof x.label === 'string' && typeof x.value === 'string' &&
+          Array.isArray(x.ids) && x.ids.every(id => typeof id === 'string')) &&
+        s.fields && typeof s.fields === 'object') return s;
+    } catch {}
+    return {};
+  });
   const initial = new URLSearchParams(window.location.hash.slice(1)).get('juntos') || '';
   const [tab, setTab] = useState(initial ? 1 : 0);
   const [token, setToken] = useState(initial);
@@ -58,15 +74,15 @@ export function Juntos({ actor }: { actor: string }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  const [title, setTitle] = useState('');
-  const [total, setTotal] = useState('');
-  const [category, setCategory] = useState(categories[0]);
-  const [phase, setPhase] = useState<keyof typeof phases>('after');
-  const [method, setMethod] = useState<keyof typeof methods>('equal');
-  const [fields, setFields] = useState<Record<string, string>>({});
-  const [items, setItems] = useState([blank()]);
+  const [title, setTitle] = useState<string>(saved.title || '');
+  const [total, setTotal] = useState<string>(saved.total || '');
+  const [category, setCategory] = useState<string>(categories.includes(saved.category) ? saved.category : categories[0]);
+  const [phase, setPhase] = useState<keyof typeof phases>(['before','during','after'].includes(saved.phase) ? saved.phase : 'after');
+  const [method, setMethod] = useState<keyof typeof methods>(saved.method || 'equal');
+  const [fields, setFields] = useState<Record<string, string>>(saved.fields || {});
+  const [items, setItems] = useState<Item[]>(saved.items || [blank()]);
   const [search, setSearch] = useState('');
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<string[]>(saved.chosen || []);
   const [draft, setDraft] = useState<{
     id: string;
     total: number;
@@ -112,13 +128,31 @@ export function Juntos({ actor }: { actor: string }) {
   const invalidField = (id: string) => !!allocation && (allocation.invalid.includes(id) || (checked && allocation.missing.includes(id)));
   const displayAllocation = (value: number) => method === 'percent'
     ? new Intl.NumberFormat('pt-PT', {maximumFractionDigits:2}).format(value / 100) + '%' : money(value);
+  useEffect(() => {
+    try { sessionStorage.setItem(storageKey, JSON.stringify({title,total,chosen,items,fields,method,phase,category,expires:Date.now()+86400000})); }
+    catch { setNotice('Rascunho indisponível neste dispositivo. Mantém o ecrã aberto.'); }
+  }, [storageKey,title,total,chosen,items,fields,method,phase,category]);
+  const productErrors: string[] = [];
+  let productTotal = 0;
+  items.forEach((item, i) => {
+    try { productTotal += itemAmount(item); } catch(e) { productErrors.push('Produto '+(i+1)+': '+(e as Error).message); }
+    if (!item.label.trim()) productErrors.push('Dá um nome ao produto '+(i+1)+'.');
+    if (!item.ids.length) productErrors.push('Escolhe quem consumiu o produto '+(i+1)+'.');
+    if (item.ids.some(id=>!participants.some(p=>p.id===id))) productErrors.push('Revê os participantes do produto '+(i+1)+'.');
+  });
+  let invoiceDifference: number | null = null;
+  try { if(total.trim()) invoiceDifference = parseAmount(total)-productTotal; } catch {}
   function preview() {
     setChecked(true);
     if (mismatch) { setNotice(''); allocationRef.current?.scrollIntoView({block:'center',behavior:'smooth'}); return; }
     try {
-      if (!title.trim() || chosen.some((id) => !people.has(id)))
-        throw Error('Verifica o título e os participantes.');
-      const cents = parseAmount(total);
+      if (!title.trim()) throw Error('Preenche o nome da despesa no início do formulário.');
+      if (loading) throw Error('Aguarda o carregamento dos contactos.');
+      if (!chosen.length) throw Error('Selecciona pelo menos mais uma pessoa.');
+      if (chosen.some(id=>!people.has(id))) throw Error('Um participante deixou de estar disponível. Retira o participante assinalado como Indisponível e selecciona-o novamente.');
+      if (method === 'items' && productErrors.length) throw Error(productErrors[0]);
+      if (method === 'items' && total.trim() && (invoiceDifference === null || invoiceDifference !== 0)) throw Error('Revê o total da factura e os produtos no resumo.');
+      const cents = method === 'items' ? productTotal : parseAmount(total);
       const amounts = calculate(
         cents,
         participants.map((p) => p.id),
@@ -224,7 +258,7 @@ export function Juntos({ actor }: { actor: string }) {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                 />
-                <AmountInput placeholder="Total em Kz" aria-label="Total em Kz" value={total} onValueChange={setTotal} />
+                <AmountInput placeholder={method === 'items' ? 'Total da factura (opcional)' : 'Total em Kz'} aria-label="Total em Kz" value={total} onValueChange={setTotal} />
               </div>
               <div className={panel}>
                 <h3 className="font-semibold">Quem participa? · {participants.length}/50</h3>
@@ -322,7 +356,9 @@ export function Juntos({ actor }: { actor: string }) {
                           value={it.label}
                           onChange={(e) => update(i, { label: e.target.value })}
                         />
-                        <AmountInput placeholder="Preço em Kz" value={it.value} onValueChange={value => update(i, { value })} />
+                        <label className="block">Quantidade<Input inputMode="numeric" value={it.quantity ?? '1'} onChange={e=>update(i,{quantity:e.target.value})}/></label>
+                        <AmountInput placeholder="Preço unitário em Kz" value={it.value} onValueChange={value => update(i, { value })} />
+                        <div className="flex gap-2"><Button variant="outline" onClick={()=>update(i,{ids:[actor]})}>Só eu</Button><Button variant="outline" onClick={()=>update(i,{ids:participants.map(p=>p.id)})}>Todos</Button></div>
                         {participants.map((p) => (
                           <label className="block py-2" key={p.id}>
                             <input
@@ -348,6 +384,12 @@ export function Juntos({ actor }: { actor: string }) {
                 )}
               </div>
               <div ref={allocationRef}>
+                {method === 'items' && <div role="status" className="sticky bottom-24 rounded-xl border bg-background p-3">
+                  <p>Produtos registados · <strong>{money(productTotal)}</strong></p>
+                  {invoiceDifference !== null && <p>{invoiceDifference>0?'Faltam produtos no valor de ':invoiceDifference<0?'Produtos excedem a factura em ':'Diferença · '}{money(Math.abs(invoiceDifference))}</p>}
+                  {!total.trim() && <p>O total será calculado pelos produtos.</p>}
+                  {productErrors[0] && <p className="text-destructive">{productErrors[0]}</p>}
+                </div>}
                 {allocation && <div id="allocation-status" role="status" aria-live="polite" className={`rounded-xl border p-3 space-y-1 ${mismatch ? 'border-amber-500 bg-amber-500/10' : 'border-primary'}`}>
                   <p>Total esperado · <strong>{displayAllocation(allocation.expected)}</strong></p>
                   <p>Soma introduzida · <strong>{displayAllocation(allocation.sum)}</strong></p>
