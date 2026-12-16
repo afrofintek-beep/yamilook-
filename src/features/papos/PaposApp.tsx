@@ -112,7 +112,7 @@ function PaposRuntime() {
       <Route path="/profile/:userId" element={<PaposProfile />} />
       <Route path="/join/:code" element={<JoinGroup />} />
       </Route>
-      <Route path="*" element={<main className="min-h-screen-safe safe-top p-6 space-y-4"><h1 className="text-xl font-bold">{uiText("Esta página não está na KOSOLOLA")}</h1><Button asChild><Link to="/papos">{uiText("Voltar às conversas")}</Link></Button><Button asChild variant="outline"><a href="https://www.yamilook.com/muxi">{uiText("Abrir Yamilook")}</a></Button></main>} />
+      <Route path="*" element={<main className="min-h-screen-safe safe-top p-6 space-y-4"><h1 className="text-xl font-bold">{uiText("Esta página não está na KOSOLOLA")}</h1><Button asChild><Link to="/papos">{uiText("Voltar às conversas")}</Link></Button><Button asChild variant="outline"><a href={user?.id ? `https://www.yamilook.com/kosolola-muxi#${encodeURIComponent(user.id)}` : undefined}>{uiText("Abrir Yamilook")}</a></Button></main>} />
     </Routes></Suspense></PaposBoundary></>;
 }
 export default function PaposApp() {
