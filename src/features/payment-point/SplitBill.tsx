@@ -3,7 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { ContactPicker } from './ReceiveOptions';
 import { useContacts } from '@/hooks/useContacts';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { AmountInput } from './AmountInput';
 import { money, orderLink, parseAmount, paymentAction } from './api';
 import { splitBill } from './bill';
 
@@ -87,8 +87,14 @@ function SplitBillSession({ userId }: { userId?: string }) {
     <h3 className="font-semibold">Dividir a conta · Teste</h3>
     {!parts.length ? <>
       <p>Já pagou a conta? Incluímos a sua parte e calculamos quanto pedir a cada pessoa.</p>
-      <label className="block">Total em Kz<Input inputMode="decimal" value={total} onChange={e => setTotal(e.target.value)} /></label>
-      <p>Participantes consigo: {chosen.length + 1}</p>
+      <label className="block">Total em Kz<AmountInput value={total} onValueChange={setTotal} /></label>
+      <p>{chosen.length + 1} participantes, incluindo-te</p>
+      {chosen.length > 0 && (() => {
+        try {
+          const amounts = splitBill(parseAmount(total), chosen.length + 1);
+          return <p className="rounded-lg bg-primary/10 p-3 tabular-nums">{money(parseAmount(total))} ÷ {chosen.length + 1} pessoas = {money(amounts[amounts.length - 1])}{amounts[0] !== amounts.at(-1) ? ' a ' + money(amounts[0]) : ''} por pessoa</p>;
+        } catch { return null; }
+      })()}
       {loading && <p>A carregar contactos…</p>}
       {error && <p role="alert">Não foi possível carregar os contactos.</p>}
       {!loading && !error && !available.length && <p>Adicione um contacto para dividir a conta.</p>}
