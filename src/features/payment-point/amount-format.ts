@@ -1,12 +1,13 @@
-export function formatAmount(value: string) {
+export function formatAmount(value: string, fixed = true) {
+  if (!value) return '';
   const [whole, fraction] = value.replace('.', ',').split(',');
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (fraction !== undefined ? ',' + fraction : '');
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (fixed ? ',' + (fraction || '').padEnd(2, '0') : fraction !== undefined ? ',' + fraction : '');
 }
 export function editAmount(text: string, position: number) {
   const before = text.slice(0, position).replace(/[.\s]/g, '').length;
   const value = text.replace(/[.\s]/g, '');
   if (!/^\d{0,7}(,\d{0,2})?$/.test(value)) return null;
-  const formatted = formatAmount(value);
+  const formatted = formatAmount(value, false);
   let count = 0, caret = 0;
   while (caret < formatted.length && count < before) {
     if (formatted[caret] !== '.') count++;
