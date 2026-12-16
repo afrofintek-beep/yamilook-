@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { Juntos } from './Juntos';
@@ -29,13 +35,19 @@ it('previews 30 000 Kz before creating any requests', async () => {
     </MemoryRouter>,
   );
   try {
-    fireEvent.change(await screen.findByLabelText('Nome da despesa'), { target: { value: 'Compras' } });
-    fireEvent.change(screen.getByLabelText('Total em Kz'), { target: { value: '30000' } });
+    fireEvent.change(await screen.findByLabelText('Nome da despesa'), {
+      target: { value: 'Compras' },
+    });
+    fireEvent.change(screen.getByLabelText('Total em Kz'), {
+      target: { value: '30000' },
+    });
     expect(screen.queryByText('José')).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ana' }));
     fireEvent.click(screen.getByText('Conferir divisão'));
     const confirm = await screen.findByText('Criar 1 pedido(s) de teste');
-    expect(rpc.mock.calls.every(([, args]) => args.p_action === 'list')).toBe(true);
+    expect(rpc.mock.calls.every(([, args]) => args.p_action === 'list')).toBe(
+      true,
+    );
     fireEvent.click(confirm);
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith('massa_juntos_test', {
@@ -49,6 +61,35 @@ it('previews 30 000 Kz before creating any requests', async () => {
           ],
         }),
       }),
+    );
+  } finally {
+    cleanup();
+    client.clear();
+  }
+});
+it('hands a guided expense to the normal review without creating a request', async () => {
+  const client = new QueryClient();
+  rpc.mockClear();
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <Juntos actor="a" />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  try {
+    fireEvent.click(await screen.findByText('Conversar com o JUNTOS'));
+    for (const value of ['30.000 Kz', 'Jantar', 'Ana']) {
+      fireEvent.change(screen.getByLabelText('Instrução por voz ou texto'), {
+        target: { value },
+      });
+      fireEvent.click(screen.getByText('Responder por texto'));
+    }
+    fireEvent.click(screen.getByText('Rever divisão'));
+    expect(await screen.findByText('Criar 1 pedido(s) de teste')).toBeVisible();
+    expect(screen.getAllByText('15.000,00 Kz')).toHaveLength(2);
+    expect(rpc.mock.calls.every(([, args]) => args.p_action === 'list')).toBe(
+      true,
     );
   } finally {
     cleanup();

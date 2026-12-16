@@ -232,7 +232,21 @@ function JuntosSession({ actor }: { actor: string }) {
             onFinish={() => { void query.refetch(); setTab(2); }} />}
           {tab === 0 && !draft && (
             <>
-              <JuntosCapture onReceipt={(added, readTotal) => {
+              <JuntosCapture guide={{
+                contacts:Array.from(people.values(),p=>({...p,alias:aliases.get(p.id)})),
+                initial:{title,total,chosen},
+                review:plan=>{
+                  try{
+                    if(loading||!plan.title.trim()||!plan.chosen.length||plan.chosen.some(id=>!people.has(id)))throw Error('Confirme os participantes.');
+                    const ids=[actor,...plan.chosen];
+                    const cents=parseAmount(plan.total);
+                    const amounts=calculate(cents,ids,'equal',{},[]);
+                    setTitle(plan.title);setTotal(plan.total);setChosen(plan.chosen);setMethod('equal');
+                    setDraft({id:crypto.randomUUID(),total:cents,parts:ids.map((id,i)=>({id,name:i===0?'Eu':people.get(id)!.name,amount:amounts[i]}))});
+                    setNotice('');
+                  }catch(e){setNotice((e as Error).message)}
+                }
+              }} onReceipt={(added, readTotal) => {
                 setItems(previous => [...previous.filter(i=>i.label.trim()||i.value.trim()), ...added]);
                 if(readTotal) setTotal(readTotal);
                 setMethod('items'); setNotice('Confere os produtos importados e escolhe os consumidores.');
@@ -396,7 +410,7 @@ function JuntosSession({ actor }: { actor: string }) {
               </h3>
               {draft.parts.map((p) => (
                 <div className="flex justify-between gap-2" key={p.id}>
-                  <span>{p.name}</span>
+                  <span className="min-w-0 break-words">{p.name}{aliases.get(p.id) && <small className="block text-muted-foreground">@{aliases.get(p.id)}</small>}</span>
                   <strong>{money(p.amount)}</strong>
                 </div>
               ))}
