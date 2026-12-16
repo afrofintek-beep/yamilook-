@@ -1,3 +1,6 @@
+import { useDialogue } from './JuntosDialogue';
+import type { Guide } from './juntos-dialogue';
+import { MessagesSquare } from 'lucide-react';
 import {
   Camera,
   Images,
@@ -53,9 +56,11 @@ type SpeechWindow = Window & {
 };
 
 export function JuntosCapture({
+  guide,
   onReceipt,
   onCommand,
 }: {
+  guide?: Guide;
   onReceipt: (items: Item[], total?: string) => void;
   onCommand: (c: VoiceCommand) => void;
 }) {
@@ -71,6 +76,7 @@ export function JuntosCapture({
     if (file) void photo(file);
   }
   function reset() {
+    dialogue.reset();
     setRaw('');
     setRows([]);
     setTotal('');
@@ -92,6 +98,7 @@ export function JuntosCapture({
   const timer = useRef<number>();
   const stopAction = useRef<() => void>(() => {});
   const [partial, setPartial] = useState(false);
+  const dialogue = useDialogue(guide, listening, !!voice.trim() || partial);
   const instruction = useRef<HTMLTextAreaElement>(null);
   const ios =
     typeof navigator !== 'undefined' &&
@@ -201,12 +208,14 @@ export function JuntosCapture({
     }
   }
   function useKeyboard() {
+    dialogue.silence();
     setStatus(
       'Toque no microfone do teclado e dite a instrução. Também pode escrever.',
     );
     instruction.current?.focus();
   }
   function record() {
+    dialogue.silence();
     if (speech.current) return;
     const Constructor =
       (window as SpeechWindow).SpeechRecognition ||
@@ -255,6 +264,13 @@ export function JuntosCapture({
               (previous ? ' Mantive o texto anterior.' : ''),
           );
         } else {
+          if (final && dialogue.turn) {
+            dialogue.reply(result);
+            setVoice('');
+            setPartial(false);
+            setStatus('');
+            return;
+          }
           setPartial(!final);
           setStatus(
             final
@@ -341,6 +357,19 @@ export function JuntosCapture({
   const sum = rows.reduce((a, row) => a + cents(row.value), 0);
   const mismatch = !!total && cents(total) !== sum;
   const choices = [
+    ...(guide
+      ? [
+          {
+            title: 'Conversar com o JUNTOS',
+            Icon: MessagesSquare,
+            open: () => {
+              dialogue.start();
+              setMode('voice');
+              setStatus('');
+            },
+          },
+        ]
+      : []),
     {
       title: 'Fotografar factura',
       Icon: Camera,
@@ -449,6 +478,7 @@ export function JuntosCapture({
       )}
       {mode === 'voice' && (
         <>
+          {dialogue.panel}
           <Button
             type="button"
             variant={ios ? 'default' : 'outline'}
@@ -474,7 +504,11 @@ export function JuntosCapture({
               setVoice(e.target.value);
               setStatus('');
             }}
-            placeholder="Adicionar três águas a 2500 kwanzas"
+            placeholder={
+              dialogue.turn
+                ? 'Escreva ou dite a sua resposta'
+                : 'Adicionar três águas a 2500 kwanzas'
+            }
           />
           <div
             role="status"
@@ -501,8 +535,7 @@ export function JuntosCapture({
             </Button>
           )}
           <p className="text-xs text-muted-foreground">
-            Ao usar «Ditar instrução», o navegador pode enviar áudio ao
-            fornecedor.
+            Ao ditar, o navegador pode enviar áudio ao fornecedor.
           </p>
           <Button
             type="button"
@@ -511,46 +544,67 @@ export function JuntosCapture({
             onClick={listening ? () => stopAction.current() : record}
           >
             <Mic className="mr-2 h-4 w-4" />
-            {listening ? 'Parar' : 'Ditar instrução'}
+            {listening
+              ? 'Parar'
+              : dialogue.turn
+                ? 'Responder por voz'
+                : 'Ditar instrução'}
           </Button>
-          <p className="text-xs">
-            Exemplos — «Total cinquenta mil», «Título Jantar», «Dividir
-            igualmente» ou «Adicionar três águas a 2500 kwanzas».
-          </p>
-          {command && (
-            <p className="text-sm">
-              Proposta ·{' '}
-              {command.kind === 'item'
-                ? command.item.quantity +
-                  ' × ' +
-                  command.item.label +
-                  ' · ' +
-                  command.item.value +
-                  ' Kz cada'
-                : command.kind === 'title'
-                  ? command.title
-                  : command.kind === 'total'
-                    ? command.total + ' Kz'
-                    : 'Divisão igual'}
-            </p>
-          )}
-          <Button
-            disabled={!command || listening || busy}
-            onClick={() => {
-              if (command) {
-                onCommand(command);
+          {dialogue.turn ? (
+            <Button
+              type="button"
+              className="w-full"
+              disabled={listening || partial || !voice.trim()}
+              onClick={() => {
+                dialogue.reply(voice);
                 setVoice('');
-                setStatus('Instrução aplicada ao rascunho.');
-              }
-            }}
-          >
-            Aplicar instrução
-          </Button>
-          {!listening && !partial && !command && voice && (
-            <p>
-              O texto não corresponde a uma instrução de despesa. Para indicar o
-              valor, diga «A conta foi de trinta mil kwanzas».
-            </p>
+                setStatus('');
+              }}
+            >
+              Responder por texto
+            </Button>
+          ) : (
+            <>
+              <p className="text-xs">
+                Exemplos — «Total cinquenta mil», «Título Jantar», «Dividir
+                igualmente» ou «Adicionar três águas a 2500 kwanzas».
+              </p>
+              {command && (
+                <p className="text-sm">
+                  Proposta ·{' '}
+                  {command.kind === 'item'
+                    ? command.item.quantity +
+                      ' × ' +
+                      command.item.label +
+                      ' · ' +
+                      command.item.value +
+                      ' Kz cada'
+                    : command.kind === 'title'
+                      ? command.title
+                      : command.kind === 'total'
+                        ? command.total + ' Kz'
+                        : 'Divisão igual'}
+                </p>
+              )}
+              <Button
+                disabled={!command || listening || busy}
+                onClick={() => {
+                  if (command) {
+                    onCommand(command);
+                    setVoice('');
+                    setStatus('Instrução aplicada ao rascunho.');
+                  }
+                }}
+              >
+                Aplicar instrução
+              </Button>
+              {!listening && !partial && !command && voice && (
+                <p>
+                  O texto não corresponde a uma instrução de despesa. Para
+                  indicar o valor, diga «A conta foi de trinta mil kwanzas».
+                </p>
+              )}
+            </>
           )}
         </>
       )}
