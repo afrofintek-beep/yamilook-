@@ -1,3 +1,4 @@
+import { profileHandoff } from "@/lib/profile-handoff";
 import MaguelaLogin from "./pages/MaguelaLogin";
 import { AdminAreaGuard, AdminAreaPage } from '@/features/admin-areas/AdminAreas';
 import { WalletAccessGate } from '@/features/payment-point/WalletAccess';
@@ -243,6 +244,42 @@ const queryClient = new QueryClient({
   },
 });
 
+function KosololaProfileGuard({ children }: { children: ReactNode }) {
+  const { pathname, hash } = useLocation();
+  const { loading, user, profile, signOut } = useAuth();
+  const [cancelled, setCancelled] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!/^\/kosolola-profile\/*$/i.test(pathname)) return <>{children}</>;
+  if (loading) return <PageLoader />;
+  const state = profileHandoff(hash, user?.id, profile?.id);
+  if (!cancelled && state === 'allow') return <>{children}</>;
+  const login = async () => {
+    setBusy(true);
+    try {
+      if (user) await signOut('local');
+      window.location.replace('/login');
+    } catch {
+      setBusy(false);
+      setFailed(true);
+    }
+  };
+  return <main className="min-h-screen bg-background text-foreground grid place-items-center p-6">
+    <section className="max-w-sm space-y-5 text-center" role="alert">
+      <h1 className="text-xl font-semibold">{cancelled ? 'Abertura cancelada' : state === 'different' ? 'Conta diferente detectada' : 'Confirme a sua conta'}</h1>
+      <p>{cancelled ? 'Pode fechar esta janela e voltar à KOSOLOLA.' :
+        state === 'different' ? 'A conta da YAMILOOK é diferente da conta da KOSOLOLA. Pode cancelar ou terminar a sessão da YAMILOOK neste navegador e entrar com a conta correcta.' :
+        state === 'login' ? 'Entre com a conta da KOSOLOLA e volte a abrir o perfil a partir da conversa.' :
+        'Não foi possível confirmar a identidade. Feche esta janela e tente novamente na KOSOLOLA.'}</p>
+      {failed && <p>Não foi possível terminar a sessão. Tente novamente.</p>}
+      {!cancelled && <>
+        {(state === 'different' || state === 'login') && <button disabled={busy} className="block w-full rounded-xl bg-primary text-primary-foreground p-3" onClick={() => void login()}>{user ? 'Sair da YAMILOOK e iniciar sessão' : 'Iniciar sessão'}</button>}
+        <button disabled={busy} className="p-3 underline" onClick={() => setCancelled(true)}>Cancelar</button>
+      </>}
+    </section>
+  </main>;
+}
+
 function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.ReactNode; skipOnboardingCheck?: boolean }) {
   const protectedLocation = useLocation();
   const { user, profile, loading, profileError, refreshProfile, signOut, recoveringPassword } = useAuth();
@@ -323,6 +360,7 @@ function AnimatedRoutes() {
           <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+          <Route path="/kosolola-profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/profile/:userId" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/contacts" element={<ProtectedRoute><Contacts /></ProtectedRoute>} />
           <Route path="/chat/:conversationId" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
@@ -492,6 +530,7 @@ function AppContent() {
   return (
     <BrowserRouter>
 
+      <KosololaProfileGuard>
       <FriendRequestAlerts>
       <OnlineStatusTracker />
       <GlobalMessageNotifier />
@@ -505,6 +544,7 @@ function AppContent() {
         <PersistentConversa />
       </ActiveCallProvider>
       </FriendRequestAlerts>
+      </KosololaProfileGuard>
     </BrowserRouter>
   );
 }
