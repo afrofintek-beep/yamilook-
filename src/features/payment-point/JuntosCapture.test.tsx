@@ -123,3 +123,43 @@ it('previews the receipt, reconciles cents and imports only after confirmation',
     vi.restoreAllMocks();
   }
 });
+
+it('allows keyboard dictation without starting browser recognition', () => {
+  const command = vi.fn();
+  render(<JuntosCapture onReceipt={vi.fn()} onCommand={command} />);
+  fireEvent.click(screen.getByText('Ditar por voz'));
+  fireEvent.click(screen.getByText('Abrir teclado para ditar'));
+  const field = screen.getByLabelText('Instrução por voz ou texto');
+  expect(field).toHaveFocus();
+  fireEvent.change(field, { target: { value: 'Total cinquenta mil.' } });
+  expect(command).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Aplicar instrução'));
+  expect(command).toHaveBeenCalledWith({ kind: 'total', total: '50000' });
+});
+it('keeps the specific network error after end and handles a retry', () => {
+  let retry = false;
+  class Recognition {
+    onerror?: (e: { error: string }) => void;
+    onend?: () => void;
+    onresult?: (e: unknown) => void;
+    start() {
+      if (retry) this.onresult?.({ results: [[{ transcript: 'Total 5000' }]] });
+      else this.onerror?.({ error: 'network' });
+      this.onend?.();
+    }
+  }
+  vi.stubGlobal('SpeechRecognition', Recognition);
+  try {
+    render(<JuntosCapture onReceipt={vi.fn()} onCommand={vi.fn()} />);
+    fireEvent.click(screen.getByText('Ditar por voz'));
+    fireEvent.click(screen.getByText('Ditar instrução'));
+    expect(screen.getByRole('status')).toHaveTextContent('ligação ao serviço');
+    retry = true;
+    fireEvent.click(screen.getByText('Ditar instrução'));
+    expect(screen.getByLabelText('Instrução por voz ou texto')).toHaveValue(
+      'Total 5000',
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
