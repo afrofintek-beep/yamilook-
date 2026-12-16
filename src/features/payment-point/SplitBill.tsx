@@ -87,7 +87,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
     <h3 className="font-semibold">Dividir a conta · Teste</h3>
     {!parts.length ? <>
       <p>Já pagou a conta? Incluímos a sua parte e calculamos quanto pedir a cada pessoa.</p>
-      <label className="block">Total em Kz<AmountInput value={total} onValueChange={setTotal} /></label>
+      <label className="block">Total em Kz<AmountInput aria-label="Total em Kz" value={total} onValueChange={setTotal} /></label>
       <p>{chosen.length + 1} participantes, incluindo-te</p>
       {chosen.length > 0 && (() => {
         try {
