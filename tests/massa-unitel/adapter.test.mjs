@@ -8,7 +8,7 @@ const source = await readFile(new URL('../../supabase/functions/_shared/massa-un
 const compiled = `${stripTypeScriptTypes(source)}\n//# sourceURL=${new URL('../../supabase/functions/_shared/massa-unitel.ts', import.meta.url).href}`;
 const api = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 const { loadSandboxConfig, SandboxUnitelMoney, UnitelError, amountFromMinor, normalizeAcceptance,
-  normalizeQuery, parseCallback, publicAttempt, readJsonBody, equalSecret, hashEvent } = api;
+  normalizeQuery, parseCallback, publicAttempt, readJsonBody, equalSecret, hashEvent, credentialIssue } = api;
 
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const sandboxRef = 'abcdefghijklmnopqrst';
@@ -307,6 +307,47 @@ test('isolated OAuth check sends only the UNITEL client credentials form and nev
     return calls === 1 ? token() : json({ error: 'invalid_client' }, 401);
   });
   assert.equal(await client.checkAuthentication(), undefined);
-  await assert.rejects(client.checkAuthentication(), hasCode('authentication_rejected'));
+  await assert.rejects(client.checkAuthentication(), error => hasCode('authentication_rejected')(error) &&
+    error.detail.httpStatus === 401 && error.detail.oauthError === 'invalid_client');
   assert.equal(calls, 2);
+});
+
+test('regression: pasted credential mistakes are rejected before any OAuth request', () => {
+  const pair = Buffer.from('unit-test-consumer-key:unit-test-consumer-secret').toString('base64');
+  for (const [value, issue] of [['"unit-test-consumer-key"', 'quoted'], ["'unit-test-consumer-key'", 'quoted'],
+    ['unit-test-consumer-key"', 'quoted'], [' unit-test-consumer-key', 'not_printable_ascii'],
+    ['unit-test-consumer-key\n', 'not_printable_ascii'], ['Basic:abc', 'basic_prefix'], [pair, 'already_base64_pair'], ['', 'missing']]) {
+    assert.equal(credentialIssue(value), issue, JSON.stringify(value));
+  }
+  assert.equal(credentialIssue('unit-test-consumer-key'), null);
+  assert.equal(credentialIssue('AbCdEf0123456789xYz_aB'), null);
+  for (const key of ['MASSA_UNITEL_CLIENT_ID', 'MASSA_UNITEL_CLIENT_SECRET']) {
+    assert.equal(config({ [key]: '"quoted-value"' }), null, key);
+    assert.equal(config({ [key]: pair }), null, key);
+  }
+});
+
+test('regression: OAuth request is RFC 6749 client_credentials with a single Base64 of key:secret', async () => {
+  let seen;
+  const gateway = new SandboxUnitelMoney(config(), async (url, init) => { seen = { url, init }; return token(); });
+  assert.deepEqual(await gateway.diagnoseAuthentication(), { ok: true, code: null, httpStatus: 200, oauthError: null });
+  assert.equal(seen.url, tokenUrl); assert.equal(seen.init.method, 'POST');
+  const auth = seen.init.headers.Authorization;
+  assert.match(auth, /^Basic [A-Za-z0-9+/]+=*$/);
+  assert.equal(Buffer.from(auth.slice(6), 'base64').toString('utf8'), 'unit-test-consumer-key:unit-test-consumer-secret');
+  assert.equal(seen.init.headers['Content-Type'], 'application/x-www-form-urlencoded');
+  assert.equal(String(seen.init.body), 'grant_type=client_credentials');
+});
+
+test('regression: a 401 invalid_client is reported as sanitised evidence, never with the description or secret', async () => {
+  const secret = config().clientSecret;
+  const gateway = new SandboxUnitelMoney(config(), async () => json({ error: 'invalid_client',
+    error_description: `Client credentials are invalid for ${secret}` }, 401));
+  const result = await gateway.diagnoseAuthentication();
+  assert.deepEqual(result, { ok: false, code: 'authentication_rejected', httpStatus: 401, oauthError: 'invalid_client' });
+  assert.equal(JSON.stringify(result).includes(secret), false);
+  const odd = new SandboxUnitelMoney(config(), async () => json({ error: secret }, 400));
+  assert.deepEqual(await odd.diagnoseAuthentication(), { ok: false, code: 'authentication_rejected', httpStatus: 400, oauthError: 'unknown' });
+  const html = new SandboxUnitelMoney(config(), async () => new Response('<html>denied</html>', { status: 403 }));
+  assert.equal((await html.diagnoseAuthentication()).oauthError, 'unknown');
 });

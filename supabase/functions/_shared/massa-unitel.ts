@@ -40,11 +40,44 @@ const resultCode = (value: unknown): number | null => (typeof value === 'string'
 const isPhone = (value: unknown): value is string => typeof value === 'string' && /^9\d{8}$/.test(value);
 const unitelHost = (host: string) => /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+unitel\.co\.ao$/.test(host);
 const asciiSecret = (value: string) => /^[\x21-\x7e]{1,4096}$/.test(value);
+/** RFC 6749 §5.2 error codes; anything else from the provider is reduced to 'unknown'. */
+const OAUTH_ERRORS = new Set(['invalid_request', 'invalid_client', 'invalid_grant', 'unauthorized_client', 'unsupported_grant_type', 'invalid_scope']);
 
+/**
+ * Detects copy/paste mistakes in a consumer key or secret without revealing it:
+ * surrounding quotes, a pasted "Basic " prefix, or a value that is already the
+ * Base64 of "key:secret" (which would be Base64-encoded a second time).
+ */
+export function credentialIssue(value: string): 'missing' | 'not_printable_ascii' | 'quoted' | 'basic_prefix' | 'already_base64_pair' | null {
+  if (!value) return 'missing';
+  if (!asciiSecret(value)) return 'not_printable_ascii';
+  if (/^(["'`]).*\1$/.test(value) || /^["'`]|["'`]$/.test(value)) return 'quoted';
+  if (/^basic$/i.test(value) || /^basic[^A-Za-z0-9]/i.test(value)) return 'basic_prefix';
+  if (value.length >= 8 && value.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    try {
+      const decoded = atob(value);
+      if (/^[\x21-\x7e]+:[\x21-\x7e]+$/.test(decoded)) return 'already_base64_pair';
+    } catch { /* not Base64 */ }
+  }
+  return null;
+}
+
+/** Sanitised provider evidence: HTTP status and an RFC 6749 error code only. Never a token, header or description. */
+export interface UnitelErrorDetail { httpStatus?: number; oauthError?: string }
 export class UnitelError extends Error {
   readonly code: string;
   readonly uncertain: boolean;
-  constructor(code: string, uncertain = false) { super(code); this.name = 'UnitelError'; this.code = code; this.uncertain = uncertain; }
+  readonly detail: UnitelErrorDetail;
+  constructor(code: string, uncertain = false, detail: UnitelErrorDetail = {}) {
+    super(code); this.name = 'UnitelError'; this.code = code; this.uncertain = uncertain; this.detail = detail;
+  }
+}
+
+async function oauthErrorCode(response: Response): Promise<string> {
+  try {
+    const value = (await readJsonBody(response, 4096)).error;
+    return typeof value === 'string' && OAUTH_ERRORS.has(value) ? value : 'unknown';
+  } catch { return 'unknown'; }
 }
 
 function cleanHttps(value: string): URL | null {
@@ -96,7 +129,7 @@ export function loadSandboxConfig(env: Env): UnitelConfig | null {
   const safeOrigins = allowedOrigins(env);
   const reconcileToken = env('MASSA_UNITEL_RECONCILE_TOKEN') ?? '';
   const webhookToken = env('MASSA_UNITEL_WEBHOOK_TOKEN') ?? '';
-  if (!asciiSecret(clientId) || clientId.includes(':') || !asciiSecret(clientSecret) || !asciiSecret(securityCredential) ||
+  if (credentialIssue(clientId) || clientId.includes(':') || credentialIssue(clientSecret) || !asciiSecret(securityCredential) ||
       !identifier(operator) || !identifier(merchant) || !identifier(posDeviceId) ||
       !users.length || !users.every(isUuid) || !beneficiaries.length || !beneficiaries.every(isUuid) ||
       !phones.length || !phones.every(isPhone) || !origins.length || origins.some(value => !safeOrigins.has(value)) ||
@@ -229,6 +262,17 @@ export class SandboxUnitelMoney {
     await new SandboxUnitelMoney(this.config, this.fetcher, this.clock).token();
   }
 
+  /** Same exchange as checkAuthentication, returned as a loggable, secret-free summary. */
+  async diagnoseAuthentication(): Promise<{ ok: boolean; code: string | null; httpStatus: number | null; oauthError: string | null }> {
+    try {
+      await this.checkAuthentication();
+      return { ok: true, code: null, httpStatus: 200, oauthError: null };
+    } catch (error) {
+      if (!(error instanceof UnitelError)) return { ok: false, code: 'authentication_unavailable', httpStatus: null, oauthError: null };
+      return { ok: false, code: error.code, httpStatus: error.detail.httpStatus ?? null, oauthError: error.detail.oauthError ?? null };
+    }
+  }
+
   private async token(): Promise<string> {
     if (this.cached && this.clock() < this.cached.until) return this.cached.token;
     if (this.obtaining) return await this.obtaining;
@@ -240,7 +284,8 @@ export class SandboxUnitelMoney {
             'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
           body: new URLSearchParams({ grant_type: 'client_credentials' }) });
       } catch { throw new UnitelError('authentication_unavailable'); }
-      if (!response.ok) throw new UnitelError('authentication_rejected');
+      if (!response.ok) throw new UnitelError('authentication_rejected', false,
+        { httpStatus: response.status, oauthError: await oauthErrorCode(response) });
       let data: Record<string, unknown>;
       try { data = await readJsonBody(response); } catch { throw new UnitelError('authentication_invalid'); }
       const seconds = Number(data.expires_in);
