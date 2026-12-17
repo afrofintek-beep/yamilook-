@@ -5,6 +5,7 @@ import { Room, RoomEvent, Track, type Participant } from 'livekit-client';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { logger } from '@/lib/logger';
+import { holdCallUpdates } from '@/lib/call-update-guard';
 
 export interface ConversaMessage {
   id: string;
@@ -27,6 +28,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
   const { user, profile } = useAuth();
   const roomRef = useRef<Room | null>(null);
   const generation = useRef(0);
+  const updateHold = useRef<(() => void) | null>(null);
   const [micStream, setMicStream] = useState<MediaStream | null>(null);
   const [connected, setConnected] = useState(false);
   useCallCaptureAlerts(roomRef.current, connected, !!conversaId && window.location.pathname.endsWith('/mokubico/conversa/' + conversaId));
@@ -155,6 +157,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
 
   const connect = useCallback(async (enableMic = true) => {
     if (!roomName || roomRef.current || connecting) return;
+    updateHold.current ??= holdCallUpdates();
     const epoch = ++generation.current;
     setConnecting(true);
     setError(null);
@@ -189,6 +192,9 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
       setError(e instanceof Error ? e.message : uiText("Falha ao entrar na sala."));
       roomRef.current?.disconnect();
       roomRef.current = null;
+      const releaseUpdateHold = updateHold.current;
+      updateHold.current = null;
+      releaseUpdateHold?.();
     } finally {
       if (epoch === generation.current) setConnecting(false);
     }
@@ -213,6 +219,8 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
 
   const leave = useCallback(() => {
     generation.current++;
+    const releaseUpdateHold = updateHold.current;
+    updateHold.current = null;
     roomRef.current?.localParticipant.trackPublications.forEach(p => p.track?.stop());
     roomRef.current?.removeAllListeners();
     void roomRef.current?.disconnect();
@@ -221,6 +229,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     setConnecting(false);
     setCamOn(false);
     setConnected(false);
+    releaseUpdateHold?.();
   }, []);
 
   useEffect(() => leave, [leave]);
