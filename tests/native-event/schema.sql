@@ -1,5 +1,13 @@
 -- Dedicated, disposable single-event project only. Never install on shared production.
 begin;
+-- Refuse shared databases before any DDL or RLS change.
+do $$
+begin
+ if exists (select from pg_catalog.pg_class where relname in
+ ('trusted_invitations','trusted_invitation_limits','trusted_invitation_audit'))
+ or exists (select from pg_catalog.pg_proc where proname='trusted_invitations_service')
+ then raise exception 'Trusted invitations present: dedicated event database required'; end if;
+end $$;
 create schema native_event;
 revoke all on schema native_event from public,anon,authenticated;
 create table native_event.session(
