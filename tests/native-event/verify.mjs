@@ -2,6 +2,13 @@ import {PGlite} from '@electric-sql/pglite'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const db=new PGlite()
+const schema=readFileSync(process.argv[2]||'tests/native-event/schema.sql','utf8')
+await db.exec('create schema private;create table private.trusted_invitations(id int);insert into private.trusted_invitations values(1)')
+await assert.rejects(db.exec(schema),/Trusted invitations present/)
+await db.exec('rollback')
+assert.equal((await db.query("select to_regnamespace('native_event') as ns")).rows[0].ns,null)
+assert.equal((await db.query('select id from private.trusted_invitations')).rows[0].id,1)
+await db.exec('drop table private.trusted_invitations')
 await db.exec(`create schema auth; create role anon; create role authenticated;create role service_role;
 create function auth.uid() returns uuid language sql as 'select current_setting(''test.uid'')::uuid';
 create table auth.users(id uuid primary key,raw_app_meta_data jsonb);
