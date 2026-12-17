@@ -8,14 +8,15 @@ import type { Database } from './types';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
+if (import.meta.env.VITE_NATIVE_EVENT === 'true' && (SUPABASE_URL !== import.meta.env.VITE_NATIVE_EVENT_ISOLATED_URL || /rfayqekonkovfbkwjjum|dvagmwmmuvheexhgtbys/.test(SUPABASE_URL))) throw new Error('Ambiente de convidados indisponível');
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   global: { fetch: createAuthFetch(SUPABASE_URL) },
   auth: {
-    storage: localStorage,
-    storageKey: applicationAuthStorageKey(SUPABASE_URL, window.location.pathname),
+    storage: import.meta.env.VITE_NATIVE_EVENT === 'true' ? sessionStorage : localStorage,
+    storageKey: import.meta.env.VITE_NATIVE_EVENT === 'true' ? 'native-event-session' : applicationAuthStorageKey(SUPABASE_URL, window.location.pathname),
     persistSession: true,
     autoRefreshToken: true,
   }
