@@ -61,3 +61,20 @@ it('removes the share secret after cancellation without pretending to delete an 
   expect(invoke).toHaveBeenCalledWith('trusted-invitations', { body: { action: 'revoke', id: 'invite-1' } });
   expect(screen.getByText('Entrada directa · Cancelado')).toBeInTheDocument();
 });
+
+
+it('keeps an individual link intact when the organiser generates an event QR', async () => {
+  render(<TrustedInvitesPanel />);
+  await screen.findByText('Ainda não foram emitidos convites de confiança.');
+  fireEvent.change(screen.getByLabelText('Nome da pessoa convidada'),{target:{value:'Ana'}});
+  fireEvent.click(screen.getByRole('button',{name:'Criar convite de confiança'}));
+  const link=(await screen.findByLabelText('Link individual') as HTMLInputElement).value;
+  invoke.mockClear().mockResolvedValueOnce({data:{status:'ready'}}).mockResolvedValueOnce({data:{status:'open',url:'https://demo.example/evento#abc',until:'2099-01-01T00:00:00Z',count:0,capacity:50}});
+  fireEvent.click(screen.getByRole('button',{name:'Para eventos'}));
+  expect(screen.queryByLabelText('Link individual')).toBeNull();
+  fireEvent.click(await screen.findByRole('button',{name:'Gerar QR do evento'}));
+  await screen.findByRole('button',{name:'Encerrar evento'});
+  fireEvent.click(screen.getByRole('button',{name:'Individual'}));
+  expect(screen.getByLabelText('Link individual')).toHaveValue(link);
+  expect(invoke.mock.calls.map(c=>c[0])).toEqual(['event-invitations','event-invitations']);
+});
