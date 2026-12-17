@@ -220,7 +220,7 @@ function ProfileContent() {
     }
   };
 
-  const handleOpenChat = async () => {
+  const handleOpenChat = async (requestAccess = false) => {
     if (!user || !targetUserId || targetUserId === user.id) return;
 
     const { data, error } = await createConversation([targetUserId]);
@@ -229,7 +229,7 @@ function ProfileContent() {
       return;
     }
 
-    navigate(`/chat/${data.id}`);
+    navigate(`/chat/${data.id}` + (requestAccess ? `?requestAccess=${encodeURIComponent(targetUserId)}&fromUser=${encodeURIComponent(user.id)}` : ""));
   };
 
   useEffect(() => {
@@ -729,6 +729,16 @@ function ProfileContent() {
         onAvatarClick={handleAvatarClick}
       />
 
+      {user && profileData.id === targetUserId && (
+        <div className="mb-4 flex flex-col items-center gap-1 px-4 text-center">
+          <span className="text-xs text-muted-foreground">{uiText("Morada protegida pelo AFROLOC")}</span>
+          <Button variant="outline" size="sm" className="rounded-full"
+            onClick={() => isOwnProfile ? navigate('/afroloc/cartao') : void handleOpenChat(true)}>
+            {isOwnProfile ? uiText("Gerir acessos") : uiText("Pedir acesso à localização")}
+          </Button>
+        </div>
+      )}
+
       {/* Level indicator */}
       <div className="mb-4">
         <ProfileLevel role={displayRole} />
@@ -746,7 +756,7 @@ function ProfileContent() {
         relationshipStatus={relationshipStatus}
         isLoading={followLoading}
         onPrimaryAction={isOwnProfile ? () => document.getElementById('profile-muxi')?.scrollIntoView({ behavior: 'smooth' }) : handleFollow}
-        onSecondaryAction={isOwnProfile ? () => setIsEditOpen(true) : handleOpenChat}
+        onSecondaryAction={isOwnProfile ? () => setIsEditOpen(true) : () => void handleOpenChat()}
       />
 
       {!isOwnProfile && <Button variant="outline" className="mx-4 mb-4" onClick={() => document.getElementById('profile-muxi')?.scrollIntoView({ behavior: 'smooth' })}>{uiText("Ver Muxi")}</Button>}
