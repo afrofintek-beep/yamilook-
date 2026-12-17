@@ -30,5 +30,24 @@ test('ecosystem login requires separate enablement and explicit consent', async 
   assert.equal((await handler(req({ ...input, consent: false }))).status, 400);
   assert.equal((await handler(req({ ...input, subject: uid }))).status, 400);
   assert.deepEqual(await (await handler(req(input))).json(), { ok: true, code: confirmation });
-  assert.deepEqual(calls, [[uid, input.origin, challenge]]);
+  assert.deepEqual(calls, [[uid, input.origin, challenge, false]]);
+});
+
+test('only KOSOLOLA may request passenger registration with consent', async () => {
+  const calls = [];
+  const { handler } = fixture({
+    loginEnabled: () => true,
+    authorizeLogin: async (_request, ...args) => { calls.push(args); return confirmation; },
+  });
+  const input = { action: 'authorize-login', origin: 'https://maguela.com', challenge, consent: true, createKosololaPassenger: true };
+  const send = (body) => {
+    const request = req(body);
+    request.headers.set('Origin', 'https://kosolola.com');
+    return handler(request);
+  };
+  assert.equal((await handler(req(input))).status, 400);
+  assert.equal((await send({ ...input, consent: false })).status, 400);
+  assert.equal((await send({ ...input, origin: 'https://operator.example' })).status, 400);
+  assert.equal((await send(input)).status, 200);
+  assert.deepEqual(calls, [[uid, input.origin, challenge, true]]);
 });
