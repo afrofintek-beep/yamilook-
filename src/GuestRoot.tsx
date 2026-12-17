@@ -35,10 +35,15 @@ export default function GuestRoot(){
  if(!user)return <form className="mx-auto max-w-sm p-6 space-y-4" onSubmit={async e=>{
    e.preventDefault()
    if(busy)return
+   const ticket=location.hash.slice(1)
+   // A permanent /convite-confianca or /register link never goes to native-entry.
+   if(location.pathname!=='/evento'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(ticket)){
+     fail('Abra o convite de confiança no endereço original da YAMILOOK.');return
+   }
    wait(true)
    try{
     const name=new FormData(e.currentTarget).get('name')
-    const {data,error}=await supabase.functions.invoke('native-entry',{body:{name,ticket:location.hash.slice(1)}})
+    const {data,error}=await supabase.functions.invoke('native-entry',{body:{name,ticket}})
     if(error||!data?.hash)throw Error()
     const result=await supabase.auth.verifyOtp({type:'magiclink',token_hash:data.hash})
     if(result.error)throw result.error
