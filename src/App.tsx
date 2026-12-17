@@ -8,6 +8,7 @@ import { loadingText } from '@/i18n/startup-copy';
 import {afrolocReturn} from './features/locaccess/return-path';
 import { AppLoadingScreen } from '@/components/AppStartupBoundary';
 import { recoverApplicationAssets } from '@/lib/app-assets';
+import { deferCallUpdate } from '@/lib/call-update-guard';
 import { getSharedAudioContext } from '@/lib/audio-context';
 import { useState, useEffect, Suspense, lazy, Component } from "react";
 import type { ErrorInfo, ReactNode } from "react";
@@ -153,7 +154,7 @@ async function clearCachesAndReload() {
   } catch (e) {
     console.error("[clearCachesAndReload]", e);
   } finally {
-    window.location.reload();
+    deferCallUpdate(() => window.location.reload());
   }
 }
 
