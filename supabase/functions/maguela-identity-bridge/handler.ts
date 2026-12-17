@@ -2,7 +2,7 @@ export type BridgeDeps={
  enabled:()=>boolean;
  managementEnabled:()=>boolean;
  loginEnabled?:()=>boolean;
- authorizeLogin?:(req:Request,subject:string,origin:string,challenge:string)=>Promise<string|null>;
+ authorizeLogin?:(req:Request,subject:string,origin:string,challenge:string,createKosololaPassenger?:boolean)=>Promise<string|null>;
  liveSession:(req:Request,subject:string)=>Promise<boolean>;
  status:(subject:string)=>Promise<{linked:boolean}|null>;
  revoke:(subject:string)=>Promise<{revoked:true}|null>;
@@ -29,8 +29,11 @@ export function createBridge(deps:BridgeDeps){
    if(kosolola && input?.action!=="authorize-login")return reply({ok:false},403);
    if(input?.action==="authorize-login"){
     if(!deps.loginEnabled?.()||!deps.authorizeLogin)return reply({ok:false,reason:"integration_pending"},503);
-    if(input.consent!==true||typeof input.origin!=="string"||typeof input.challenge!=="string"||!/^[a-f0-9]{64}$/.test(input.challenge)||Object.keys(input).some(k=>!["action","origin","challenge","consent"].includes(k)))return reply({ok:false,reason:"invalid_request"},400);
-    const code=await deps.authorizeLogin(req,subject,input.origin,input.challenge);
+    const create = input.createKosololaPassenger === true;
+    if ("createKosololaPassenger" in input && (!create || !kosolola || input.origin !== "https://maguela.com"))
+      return reply({ok:false,reason:"invalid_request"},400);
+    if(input.consent!==true||typeof input.origin!=="string"||typeof input.challenge!=="string"||!/^[a-f0-9]{64}$/.test(input.challenge)||Object.keys(input).some(k=>!["action","origin","challenge","consent","createKosololaPassenger"].includes(k)))return reply({ok:false,reason:"invalid_request"},400);
+    const code=await deps.authorizeLogin(req,subject,input.origin,input.challenge,create);
     return code&&/^[a-f0-9]{64}$/.test(code)?reply({ok:true,code}):reply({ok:false,reason:"authorization_unavailable"},403);
    }
    if(input?.action==="status"||input?.action==="revoke"){

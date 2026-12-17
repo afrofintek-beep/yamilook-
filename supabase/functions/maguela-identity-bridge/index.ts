@@ -21,12 +21,12 @@ Deno.serve(createBridge({
  enabled:()=>Deno.env.get("MAGUELA_IDENTITY_BRIDGE_V2_ENABLED")==="true"&&Deno.env.get("MAGUELA_IDENTITY_BRIDGE_ENABLED")==="true"&&(Deno.env.get("MAGUELA_IDENTITY_PARTNER_KEY")??"").length>=32,
  managementEnabled:()=>Deno.env.get("MAGUELA_IDENTITY_MANAGEMENT_ENABLED")==="true"&&(Deno.env.get("MAGUELA_IDENTITY_PARTNER_KEY")??"").length>=32,
  loginEnabled:()=>Deno.env.get("MAGUELA_ECOSYSTEM_LOGIN_ENABLED")==="true"&&(Deno.env.get("MAGUELA_IDENTITY_PARTNER_KEY")??"").length>=32,
- async authorizeLogin(req,subject,origin,challenge){
+ async authorizeLogin(req,subject,origin,challenge,createKosololaPassenger){
   if(!await liveSession(req,subject))return null;
   const client=sessionClient(req);
   const {data,error}=await client.rpc("integration_access_manage",{p_action:"status",p_user_id:null,p_feature:null});
   if(error||data?.userId!==subject||data?.maguela!==true)return null;
-  const response=await fetch(api+"auth/ecosystem/grant",{method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5000),headers:{"content-type":"application/json","x-maguela-identity-key":Deno.env.get("MAGUELA_IDENTITY_PARTNER_KEY")!},body:JSON.stringify({subject,origin,challenge})});
+  const response=await fetch(api+"auth/ecosystem/grant",{method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5000),headers:{"content-type":"application/json","x-maguela-identity-key":Deno.env.get("MAGUELA_IDENTITY_PARTNER_KEY")!},body:JSON.stringify({subject,origin,challenge,...(createKosololaPassenger ? {createKosololaPassenger:true} : {})})});
   if(!response.ok)return null;
   const grant=await response.json();
   return typeof grant?.code==="string"?grant.code:null;
