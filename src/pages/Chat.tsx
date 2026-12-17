@@ -76,7 +76,9 @@ export default function Chat() {
   const isKosolola = useAppSurface() === 'papos' && !(import.meta.env.VITE_NATIVE_EVENT === 'true');
   const { t } = useTranslation();
   const { conversationId } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setChatParams] = useSearchParams();
+  const [requestBusy, setRequestBusy] = useState(false);
+  const requestLock = useRef(false);
   const highlightMessageId = searchParams.get('highlight');
   const { user, profile: currentUserProfile } = useAuth();
   const { toast } = useToast();
@@ -405,6 +407,36 @@ export default function Chat() {
     }
     setReplyTo(null);
     return { messageId };
+  };
+
+  const canRequestLocation = Boolean(user?.id && conversationId && conversation && !isGroup &&
+    searchParams.get('fromUser') === user.id && headerProfileUserId &&
+    headerProfileUserId !== user.id && searchParams.get('requestAccess') === headerProfileUserId &&
+    conversation.participants?.some(p => p.user_id === headerProfileUserId));
+  const requestText = (uiLocale().startsWith('en')
+    ? 'Could you grant me temporary access via LOCACCESS? Open your AFROLOC card, select my account, choose the distance and duration, then share the protected link here. You can ignore this request.'
+    : 'Podes dar-me acesso temporário pelo LOCACCESS? Abre o teu cartão AFROLOC, selecciona a minha conta, escolhe a distância e a duração e partilha aqui a ligação protegida. Podes ignorar este pedido.')
+    + '\\nhttps://www.yamilook.com/afroloc/cartao';
+  const dismissRequest = () => {
+    const params = new URLSearchParams(searchParams);
+    params.delete('requestAccess');
+    params.delete('fromUser');
+    setChatParams(params, {replace:true});
+  };
+  const confirmRequest = async () => {
+    if (!canRequestLocation || requestLock.current || loading) return;
+    requestLock.current = true;
+    setRequestBusy(true);
+    try {
+      const {error} = await sendMessage(requestText, 'text');
+      if (error) throw error;
+      dismissRequest();
+    } catch {
+      toast({title:uiText("Mensagem não enviada"), variant:'destructive'});
+    } finally {
+      requestLock.current = false;
+      setRequestBusy(false);
+    }
   };
 
   const handleClearHistory = async (restore = false) => {
@@ -941,6 +973,19 @@ export default function Chat() {
           </>
         )}
       </div>
+
+      <AlertDialog open={canRequestLocation} onOpenChange={open => { if (!open && !requestLock.current) dismissRequest(); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>LOCACCESS · {displayName}</AlertDialogTitle>
+            <AlertDialogDescription className="whitespace-pre-line break-words">{requestText}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={requestBusy}>{uiText("Cancelar")}</AlertDialogCancel>
+            <Button disabled={requestBusy || loading} onClick={confirmRequest}>{uiText("Enviar")}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Input */}
       <EnhancedChatInput
