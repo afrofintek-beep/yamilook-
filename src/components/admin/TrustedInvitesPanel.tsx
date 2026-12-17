@@ -1,3 +1,4 @@
+import LiveTrial from '@/LiveTrial';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Copy, Link as LinkIcon, Loader2, ShieldCheck, Smartphone, X } from 'lucide-react';
@@ -103,6 +104,7 @@ export function TrustedInvitesPanel() {
       <CardDescription>{copy.description}</CardDescription>
     </CardHeader>
     <CardContent className="space-y-6">
+      <LiveTrial host />
       <details className="rounded-xl border p-4">
         <summary className="cursor-pointer font-semibold">{outreach[0]}</summary>
         <div className="mt-3 space-y-3 text-sm">
