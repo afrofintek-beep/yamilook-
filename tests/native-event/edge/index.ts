@@ -12,7 +12,7 @@ Deno.serve(async req=>{
  let cleanup=''
  try{
   const {ticket,name}=await req.json()
-  if(typeof ticket!=='string'||ticket!==Deno.env.get('NATIVE_EVENT_TICKET')||typeof name!=='string'||!name.trim()||name.length>32)return denied()
+  if(typeof ticket!=='string'||!/^[0-9a-f-]{36}$/i.test(ticket)||typeof name!=='string'||!name.trim()||name.length>32)return denied()
   const check=await db.rpc('native_available',{ticket_id:ticket})
   if(check.error||check.data!==true)return denied()
   const email=crypto.randomUUID()+'@guest.invalid'
@@ -28,3 +28,4 @@ Deno.serve(async req=>{
  }catch{return denied()}
  finally{if(cleanup)await db.auth.admin.deleteUser(cleanup)}
 })
+
