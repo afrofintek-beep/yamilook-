@@ -1,4 +1,4 @@
-import LiveTrial from '@/LiveTrial';
+import { EventInvite } from './EventInvite';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Copy, Link as LinkIcon, Loader2, ShieldCheck, Smartphone, X } from 'lucide-react';
@@ -17,6 +17,9 @@ export function TrustedInvitesPanel() {
   const locale = useUiLocale();
   const copy = trustedCopy(locale);
   const id = useId();
+  const [eventMode, selectEvent] = useState(false);
+  const languageKey = trustedInviteLanguage(locale);
+  const labels = {pt:['Individual','Para eventos'],en:['Individual','For events'],fr:['Individuelle','Événements']}[languageKey];
   const [replyNumber, setReplyNumber] = useState('');
   const [includeNumber, setIncludeNumber] = useState(false);
   const replyPhone = includeNumber ? normalizePhone(replyNumber) : null;
@@ -101,10 +104,14 @@ export function TrustedInvitesPanel() {
   return <Card id="convites-confianca" className="min-w-0 overflow-hidden">
     <CardHeader>
       <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />{copy.title}</CardTitle>
-      <CardDescription>{copy.description}</CardDescription>
+      <div className="grid grid-cols-2 gap-2 pt-2" role="group" aria-label={copy.title}>
+        {labels.map((label,index) => <Button key={index} type="button"
+          variant={eventMode === Boolean(index) ? 'default' : 'outline'}
+          aria-pressed={eventMode === Boolean(index)} onClick={() => selectEvent(Boolean(index))}>{label}</Button>)}
+      </div>
+      {!eventMode && <CardDescription>{copy.description}</CardDescription>}
     </CardHeader>
-    <CardContent className="space-y-6">
-      <LiveTrial host />
+    {eventMode ? <CardContent><EventInvite language={languageKey} /></CardContent> : <CardContent className="space-y-6">
       <details className="rounded-xl border p-4">
         <summary className="cursor-pointer font-semibold">{outreach[0]}</summary>
         <div className="mt-3 space-y-3 text-sm">
@@ -186,6 +193,7 @@ export function TrustedInvitesPanel() {
           </article>;
         })}
       </section>
-    </CardContent>
+    </CardContent>}
   </Card>;
 }
+

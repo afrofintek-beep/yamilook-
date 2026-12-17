@@ -73,7 +73,7 @@ export default function Chat() {
   useUiLocale();
   const copy = useReceiveLabels();
   const navigate = useNavigate();
-  const isKosolola = useAppSurface() === 'papos';
+  const isKosolola = useAppSurface() === 'papos' && !(import.meta.env.VITE_NATIVE_EVENT === 'true');
   const { t } = useTranslation();
   const { conversationId } = useParams();
   const [searchParams] = useSearchParams();
@@ -792,7 +792,7 @@ export default function Chat() {
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => showCollection('highlights')}>
                     <Highlighter className="w-4 h-4 mr-2" />{uiText("Destaques")}</DropdownMenuItem>
-                  {isGroup && (
+                  {!(import.meta.env.VITE_NATIVE_EVENT === 'true') && isGroup && (
                     <>
                       <DropdownMenuItem onClick={() => setAdminSheetOpen(true)}>
                         <Users className="w-4 h-4 mr-2" />{uiText("Administrar grupo")}</DropdownMenuItem>
@@ -1135,7 +1135,7 @@ export default function Chat() {
       />
 
       {/* Group Invite Sheet */}
-      {isGroup && conversationId && (
+      {!(import.meta.env.VITE_NATIVE_EVENT === 'true') && isGroup && conversationId && (
         <>
           <GroupInviteSheet
             open={inviteSheetOpen}

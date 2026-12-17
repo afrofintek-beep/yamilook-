@@ -269,7 +269,7 @@ export default function Feed() {
         </div>
       </ScrollArea>
 
-      <BottomNav layout="feed" />
+      {!(import.meta.env.VITE_NATIVE_EVENT === 'true') && <BottomNav layout="feed" />}
 
       {/* Sheets */}
       {createEverOpened && (

@@ -95,7 +95,7 @@ export function EnhancedChatInput({
   const [requestForm, setRequestForm] = useState(false);
   const eligibility = useQuery({
     queryKey: ['wallet-chat-access', user?.id, conversationId],
-    enabled: access.allowed && !!conversationId,
+    enabled: !(import.meta.env.VITE_NATIVE_EVENT === 'true') && access.allowed && !!conversationId,
     refetchInterval: 30000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('wallet_chat_allowed' as never, { p_conversation: conversationId } as never);
@@ -103,7 +103,7 @@ export function EnhancedChatInput({
       return data === true;
     },
   });
-  const walletVisible = access.allowed && !eligibility.isError && eligibility.data === true;
+  const walletVisible = !(import.meta.env.VITE_NATIVE_EVENT === 'true') && access.allowed && !eligibility.isError && eligibility.data === true;
   const { t } = useTranslation();
   const [message, setMessage] = useState('');
   const [paymentConversation, setPaymentConversation] = useState<string | null>(null);
@@ -558,7 +558,7 @@ export function EnhancedChatInput({
         </div>
       )}
 
-      <Dialog open={paymentConversation === conversationId} onOpenChange={open => { if (!open) setPaymentConversation(null); }}>
+      <Dialog open={!(import.meta.env.VITE_NATIVE_EVENT === 'true') && paymentConversation === conversationId} onOpenChange={open => { if (!open) setPaymentConversation(null); }}>
         <DialogContent><DialogHeader><DialogTitle>{shareOrder ? 'Confirmar partilha' : requestForm ? (recipientName ? copy.recipient.replace('{name}', () => recipientName) : copy.ask) : uiText('Carteira')}</DialogTitle></DialogHeader>
           {!walletVisible ? <p role="status">{access.loading || (access.allowed && eligibility.isPending) ? copy.loading : copy.error}</p> : shareOrder ? <ShareOrder key={conversationId + shareOrder + user?.id} id={shareOrder} recipient={recipientName}
             disabled={!!disabled || sending} send={async (content, request) => {
