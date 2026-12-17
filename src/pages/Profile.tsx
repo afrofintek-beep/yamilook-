@@ -120,7 +120,8 @@ function ProfileContent() {
   const [profileError, setProfileError] = useState(false);
   const [profileData, setProfileData] = useState<ProfileData | null>(null);
   const [profilePhotos, setProfilePhotos] = useState<ProfilePhoto[]>([]);
-  const [bandaName, setBandaName] = useState<string | null>(null);
+  // Residential Banda data must stay out of social profiles and shared cards.
+  const bandaName = null;
   const [loading, setLoading] = useState(true);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isPhotosOpen, setIsPhotosOpen] = useState(false);
@@ -236,70 +237,10 @@ function ProfileContent() {
       fetchProfile();
       fetchPhotos();
       fetchPublicStats();
-      fetchBanda();
       fetchAcademiaStats();
       fetchUserRole();
     }
   }, [targetUserId]);
-
-  const fetchBanda = async () => {
-    if (!targetUserId) return;
-
-    // Check privacy setting for non-own profiles
-    if (!isOwnProfile && user) {
-      const { data: targetSettings } = await supabase
-        .from('user_settings')
-        .select('show_banda')
-        .eq('user_id', targetUserId)
-        .maybeSingle();
-
-      const visibility = targetSettings?.show_banda ?? 'everyone';
-
-      if (visibility === 'nobody') return;
-
-      if (visibility === 'friends') {
-        // Check if viewer is a Kamba
-        const { data: contact } = await supabase
-          .from('contacts')
-          .select('id')
-          .eq('user_id', targetUserId)
-          .eq('contact_user_id', user.id)
-          .maybeSingle();
-        if (!contact) return;
-      }
-
-      if (visibility === 'close_friends') {
-        // Check if viewer is a Brada
-        const { data: closeFriend } = await supabase
-          .from('close_friends')
-          .select('id')
-          .eq('user_id', targetUserId)
-          .eq('friend_id', user.id)
-          .maybeSingle();
-        if (!closeFriend) return;
-      }
-    }
-
-    const { data: userBanda } = await supabase
-      .from('user_bandas')
-      .select('banda_id')
-      .eq('user_id', targetUserId)
-      .eq('is_active', true)
-      .maybeSingle();
-
-    if (!userBanda?.banda_id) return;
-
-    const { data: banda } = await supabase
-      .from('bandas')
-      .select('name, city')
-      .eq('id', userBanda.banda_id)
-      .maybeSingle();
-
-    if (banda) {
-      const parts = [banda.name, banda.city].filter(Boolean);
-      setBandaName(parts.join(', ') || null);
-    }
-  };
 
   const fetchPublicStats = async () => {
     if (!targetUserId) return;
