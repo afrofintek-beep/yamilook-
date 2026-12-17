@@ -555,7 +555,8 @@ function AppContent() {
 
 // A shared public link must not wait for login, calls or presence services.
 // Keep the SPA route too, for navigation from an already running application.
-const App = () => (isPilotPath(window.location.pathname) || /^\/post\//.test(window.location.pathname)) ? (
+const GuestRoot = lazy(() => import('./GuestRoot'));
+const App = () => !(import.meta.env.VITE_NATIVE_EVENT === 'true') && (isPilotPath(window.location.pathname) || /^\/post\//.test(window.location.pathname)) ? (
   <BrowserRouter>
     <LazyLoadErrorBoundary>
       <Suspense fallback={<PageLoader />}>
@@ -569,7 +570,7 @@ const App = () => (isPilotPath(window.location.pathname) || /^\/post\//.test(win
       <TooltipProvider>
         <Toaster />
         <Sonner />
-        <AppContent />
+        {import.meta.env.VITE_NATIVE_EVENT === 'true' ? <Suspense fallback={<PageLoader />}><GuestRoot /></Suspense> : <AppContent />}
       </TooltipProvider>
     </AuthProvider>
   </QueryClientProvider>
