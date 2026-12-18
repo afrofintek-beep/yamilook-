@@ -1,5 +1,5 @@
 import { SplitBill } from './SplitBill';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useContacts } from '@/hooks/useContacts';
 import { createChatConversation } from '@/lib/chat-conversations';
@@ -12,7 +12,8 @@ import { useConversations } from '@/hooks/useChat';
 import { Input } from '@/components/ui/input';
 import { normalizePhone, phoneAccessEnabled, phoneDirectory } from '@/features/phone-access/api';
 import type { PaymentOrder } from './api';
-import { ScanPayment } from './ScanPayment';
+import jsQR from 'jsqr';
+import { profileId, ScanPayment } from './ScanPayment';
 
 const fold = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function words(value: string) {
@@ -32,6 +33,69 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
   const [scan, setScan] = useState(false);
   const [match, setMatch] = useState<string[] | null>(null);
   const [notice, setNotice] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
+  const speech = useRef<{ abort(): void } | null>(null);
+  const [listening, setListening] = useState(false);
+  useEffect(() => () => { const active = speech.current; speech.current = null; active?.abort(); }, []);
+  function stopVoice() {
+    const active = speech.current;
+    speech.current = null;
+    active?.abort();
+    setListening(false);
+  }
+  function dictate() {
+    change('');
+    type Engine = new () => {
+      lang: string; start(): void; abort(): void;
+      onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+      onerror: () => void; onend: () => void;
+    };
+    const browser = window as Window & { SpeechRecognition?: Engine; webkitSpeechRecognition?: Engine };
+    const Voice = browser.SpeechRecognition || browser.webkitSpeechRecognition;
+    const fallback = () => {
+      stopVoice();
+      input.current?.focus();
+      setNotice('Use o microfone do teclado ou escreva o nome.');
+    };
+    if (!Voice) return fallback();
+    try {
+      const engine = new Voice();
+      speech.current = engine;
+      engine.lang = 'pt-PT';
+      engine.onresult = event => {
+        if (speech.current === engine) change(event.results[0][0].transcript.trim());
+      };
+      engine.onerror = () => { if (speech.current === engine) fallback(); };
+      engine.onend = () => {
+        if (speech.current === engine) { speech.current = null; setListening(false); }
+      };
+      setListening(true);
+      engine.start();
+    } catch { fallback(); }
+  }
+  async function importImage(file: File) {
+    change('');
+    setBusy(true);
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.round(image.naturalWidth * scale);
+      canvas.height = Math.round(image.naturalHeight * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error();
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const qr = jsQR(pixels.data, pixels.width, pixels.height);
+      if (!qr) throw new Error();
+      setMatch([profileId(qr.data)]);
+    } catch { setNotice('Não foi possível ler o QR de perfil. Escolha uma imagem nítida do QR YAMILOOK ou KOSOLOLA.'); }
+    finally { URL.revokeObjectURL(url); setBusy(false); }
+  }
   const people = new Map<string, Person>();
   const blocked = new Set(contacts.filter(c => c.is_blocked).map(c => c.contact_user_id));
   for (const c of contacts) {
@@ -58,7 +122,7 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
     recent.push(person);
   }
   const ordered = Array.from(new Set([...recent,...people.values()]));
-  const terms = words(query.replace(/^@/, ''));
+  const terms = words(query.trim().replace(/^@/, ''));
   const suggestion = !query && !match && suggested ? people.get(suggested) : undefined;
   const frequency = new Map<string, number>();
   for (const order of history) {
@@ -69,7 +133,12 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
   const results = ordered.filter(p => p !== suggestion && (match ? match.includes(p.id) : terms.every(t => p.search.includes(t))))
     .sort((a,b) => Number(!!b.favorite) - Number(!!a.favorite) || (frequency.get(b.id) || 0) - (frequency.get(a.id) || 0));
   function change(value: string) {
+    stopVoice(); setScan(false);
     setQuery(value); setMatch(null); setLimit(6); setNotice(''); setFailed(false);
+    if (/^https?:/i.test(value.trim())) {
+      try { setMatch([profileId(value.trim())]); }
+      catch { setMatch([]); setNotice('Cole uma ligação de perfil YAMILOOK ou KOSOLOLA.'); }
+    }
   }
   async function lookup() {
     const phone = normalizePhone(query);
@@ -83,6 +152,7 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
   }
   async function select(person: Person) {
     if (busy || !user || blocked.has(person.id)) return;
+    stopVoice(); setScan(false);
     if (person.group && !window.confirm('Partilhar com todos os membros de «' + person.name + '»?')) return;
     setBusy(true); setFailed(false);
     try {
@@ -107,18 +177,26 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
   if (error) return <p role="alert">{copy.error}</p>;
   return <div className="grid grid-cols-1 min-w-0 gap-2">
     {suggestion && <><p className="text-sm font-medium">Participante do pagamento</p>{row(suggestion)}</>}
-    <div className="flex gap-2">
-      <Input type="search" aria-label="Pesquisar destinatário" disabled={busy} value={query}
-        placeholder={shareId ? 'Nome, @utilizador ou grupo' : 'Nome ou @utilizador'} onChange={e => change(e.target.value)} />
-      <Button type="button" variant="outline" disabled={busy} onClick={() => { change(''); setScan(!scan); }}>{scan ? 'Fechar' : 'QR'}</Button>
+    <Input ref={input} type="search" aria-label="Pesquisar destinatário" disabled={busy} value={query}
+      placeholder="Nome, @utilizador ou ligação" onChange={e => change(e.target.value)} />
+    <p className="text-xs text-muted-foreground">Cole a ligação aqui{shareId && ' ou procure um grupo'}{phoneAccessEnabled && '. Aceita números autorizados'}.</p>
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" disabled={busy} onClick={() => { change(''); setScan(!scan); }}>{scan ? 'Fechar câmara' : 'Ler QR'}</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => { stopVoice(); setScan(false); gallery.current?.click(); }}>Importar QR</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={listening ? stopVoice : dictate}>{listening ? 'Parar ditado' : 'Ditar'}</Button>
+      <input hidden ref={gallery} type="file" accept="image/*" onChange={e => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (file) void importImage(file);
+      }} />
     </div>
     {scan && <ScanPayment profile onScan={id => { change(''); setScan(false); setMatch([id]); }} />}
     {!scan && <>
       {phoneAccessEnabled && normalizePhone(query) && <Button disabled={busy} onClick={() => void lookup()}>Pesquisar número autorizado</Button>}
       {match && <Button variant="ghost" onClick={() => change('')}>Limpar filtro</Button>}
-      <p className="text-xs text-muted-foreground">{query || match ? 'Resultados' : 'Favoritos, frequentes e recentes'} · Pode ditar o nome pelo teclado.</p>
+      <p className="text-xs text-muted-foreground">{query || match ? 'Resultados' : 'Favoritos, frequentes e recentes'}</p>
       {(failed || notice) && <p role="alert">{notice || copy.error}</p>}
-      {!results.length && !suggestion && <p role="status">{query || match ? 'Nenhum destinatário disponível nas suas relações.' : copy.empty}</p>}
+      {!notice && !results.length && !suggestion && <p role="status">{query || match ? 'Nenhum destinatário disponível nas suas relações.' : copy.empty}</p>}
       <div className="grid grid-cols-1 max-h-[36dvh] min-w-0 gap-2 overflow-y-auto">
         {results.slice(0,limit).map(row)}
         {results.length > limit && <Button variant="ghost" onClick={() => setLimit(limit + 20)}>Ver mais</Button>}
