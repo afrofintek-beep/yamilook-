@@ -6,7 +6,7 @@ import {GroupConferenceProvider,useGroupConference} from './GroupConferenceProvi
 const m=vi.hoisted(()=>({join:vi.fn(),leave:vi.fn(),action:vi.fn()}));
 vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:'me'}})}));
 vi.mock('@/hooks/useRingtone',()=>({useRingtone:()=>({startRingtone:vi.fn(),stopRingtone:vi.fn()})}));
-vi.mock('react-i18next',()=>({useTranslation:()=>({t:(key:string)=>key})}));
+vi.mock('react-i18next',async importOriginal=>({...(await importOriginal<typeof import('react-i18next')>()),useTranslation:()=>({t:(key:string)=>key})}));
 vi.mock('@/hooks/use-toast',()=>({toast:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{channel:()=>{const ch={on:()=>ch,subscribe:()=>ch};return ch;},removeChannel:vi.fn()}}));
 vi.mock('./api',()=>({conferenceAction:m.action,groupCallError:(e:Error)=>e.message}));
