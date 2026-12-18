@@ -1,3 +1,4 @@
+import { MentorDialogue } from './MentorDialogue';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { academiaContent } from '../content-copy';
 import { uiServerMessage } from '@/i18n/server-copy';
@@ -36,7 +37,7 @@ export function MentorSettings() {
   if (isError) return <Button variant="outline" onClick={() => refetch()}>{uiText("Tentar carregar candidatura novamente")}</Button>;
   if (!mentor) return null;
   const resubmit = ['rejected', 'inactive'].includes(mentor.status);
-  const lastDecision = decisions.find(decision => decision.reason);
+  const lastDecision = decisions.find(decision => decision.reason && !['reply','message','clarify','reserve','interview','review'].includes(decision.action));
   const lastReason = academiaContent(lastDecision?.reason, lastDecision?.reason_translations, locale);
   async function save() {
     setBusy(true);
@@ -60,6 +61,7 @@ export function MentorSettings() {
     <p>{mentorStatus[mentor.status] ?? mentor.status}{mentor.is_verified_mentor ? uiText(" · Verificado para cobrar") : ''}</p>
     {mentor.status !== 'active' && <p className="text-sm text-muted-foreground">{uiText("Novas sessões exigem aprovação. O histórico mantém-se disponível. Completa a tua apresentação para a revisão.")}</p>}
     {lastReason && <p className="text-sm break-words">{uiText("Última indicação: {{value1}}", { value1: `\u2068${lastReason}\u2069` })}</p>}
+    <MentorDialogue key={mentor.user_id} id={mentor.user_id} pending={['pending','review_required'].includes(mentor.status)} />
     {!editing ? <Button variant="outline" onClick={() => { setSpecialty(mentor.specialty); setBio(mentor.mentor_bio ?? ''); setExperience(mentor.experience); setEditing(true); }}>{resubmit ? uiText("Actualizar e recandidatar-me") : uiText("Editar apresentação")}</Button> : <div className="space-y-3">
       <Label htmlFor="edit-specialty">{uiText("Especialidade")}</Label><Input id="edit-specialty" maxLength={120} value={specialty} onChange={e => setSpecialty(e.target.value)} />
       <Label htmlFor="edit-bio">{uiText("Biografia")}</Label><EmojiTextarea id="edit-bio" maxLength={2000} value={bio} onValueChange={setBio} />
