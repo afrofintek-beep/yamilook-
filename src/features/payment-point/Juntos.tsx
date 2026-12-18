@@ -11,7 +11,7 @@ import { allocationCheck } from './allocation-check';
 import { AmountInput } from './AmountInput';
 import { Input } from '@/components/ui/input';
 import { parseAmount, money } from './api';
-import { calculate, itemAmount, methods, phases, type Dashboard, type Item, type Person } from './juntos';
+import { calculate, itemAmount, methods, phases, type Bill, type Dashboard, type Item, type Person } from './juntos';
 
 const categories = [
   'À mesa',
@@ -52,6 +52,44 @@ async function rpc<T>(actor: string, action: string, data: object = {}) {
   return result.data as T;
 }
 
+function Progress({ bill }: { bill: Bill }) {
+  if (!bill.own) return null;
+  const expected = bill.total - (bill.parts.find(p => p.status === 'self')?.amount ?? 0);
+  const received = bill.parts.reduce((sum, p) =>
+    sum + (p.status === 'paid' || p.status === 'other' ? p.amount : 0), 0);
+  if (expected <= 0) return null;
+  return <div className="space-y-1 text-sm">
+    <p>{bill.parts.length} participantes · {Math.floor(received * 100 / expected)}% das contribuições recebidas</p>
+    <progress aria-label="Contribuições recebidas" className="w-full" value={received} max={expected} />
+    <p>Recebido em teste · {money(received)} de {money(expected)}</p>
+    <p>Por reunir · {money(expected - received)}</p>
+    <p className="text-xs">Estes valores excluem a parte do organizador.</p>
+  </div>;
+}
+
+export function JuntosOrder({ actor, request, amount, own, description }: {
+  actor: string; request: string; amount: number; own: boolean; description: string;
+}) {
+  const query = useQuery({
+    queryKey: ['massa-juntos', actor],
+    queryFn: () => rpc<Dashboard>(actor, 'list'),
+    enabled: description?.startsWith('JUNTOS · '),
+    refetchOnMount: 'always',
+  });
+  const bill = query.data?.bills.find(b => b.own === own &&
+    b.parts.some(p => p.request === request && p.amount === amount));
+  const part = bill?.parts.find(p => p.request === request);
+  if (!bill || !part) return <p className="break-words">Motivo: {description}</p>;
+  return <div className="space-y-2 rounded-xl bg-primary/5 p-3 break-words">
+    <p className="text-sm font-semibold">JUNTOS · {bill.category}</p>
+    <h3 className="text-lg font-bold">{bill.title}</h3>
+    <p>{own ? 'Contribuição de @' + part.name : 'A sua contribuição · Organizador @' + bill.owner}</p>
+    <p>{bill.phase === 'before' ? 'Objectivo colectivo' : 'Total do grupo'} · {money(bill.total)}</p>
+    <Progress bill={bill} />
+    <Link className="inline-block underline py-2" to="/payment-point?tab=juntos#historico">Ver histórico do JUNTOS</Link>
+  </div>;
+}
+
 export function Juntos({ actor }: { actor: string }) {
   return <JuntosSession key={actor} actor={actor} />;
 }
@@ -70,7 +108,7 @@ function JuntosSession({ actor }: { actor: string }) {
     return {};
   });
   const initial = new URLSearchParams(window.location.hash.slice(1)).get('juntos') || '';
-  const [tab, setTab] = useState(new URLSearchParams(window.location.hash.slice(1)).has('juntos-sala') ? 4 : initial ? 1 : 0);
+  const [tab, setTab] = useState(new URLSearchParams(window.location.hash.slice(1)).has('juntos-sala') ? 4 : initial ? 1 : window.location.hash === '#historico' ? 3 : 0);
   const [token, setToken] = useState(initial);
   const [invite, setInvite] = useState<{ title: string; owner: string }>();
   const [group, setGroup] = useState('');
@@ -205,6 +243,7 @@ function JuntosSession({ actor }: { actor: string }) {
     <section className="space-y-4">
       <header className="rounded-2xl bg-primary p-4 text-primary-foreground">
         <h2 className="text-xl font-bold">MASSA JUNTOS</h2>
+        <p className="text-sm">O dinheiro que nos une.</p>
         <p className="text-sm">Despesas e objectivos partilhados · Simulação</p>
       </header>
       <div className="grid grid-cols-2 gap-2">
@@ -232,6 +271,20 @@ function JuntosSession({ actor }: { actor: string }) {
             onFinish={() => { void query.refetch(); setTab(2); }} />}
           {tab === 0 && !draft && (
             <>
+              <div className="grid grid-cols-2 gap-2">
+                {([
+                  ['Dividir uma conta', 'after', 'À mesa'],
+                  ['Recolher contribuições', 'before', 'Contribuições'],
+                  ['Criar um objectivo', 'before', 'Outras'],
+                  ['Solidariedade', 'before', 'Solidariedade'],
+                ] as const).map(([label, timing, kind]) => (
+                  <Button key={label} variant="outline" className="h-auto min-h-12 whitespace-normal"
+                    onClick={() => { setPhase(timing); setCategory(kind); }}>
+                    {label}
+                  </Button>
+                ))}
+              </div>
+              <p className="text-sm">{phases[phase]} · {category}. O total inclui a sua parte. Pode ajustar os valores antes de enviar os pedidos.</p>
               <JuntosCapture guide={{
                 contacts:Array.from(people.values(),p=>({...p,alias:aliases.get(p.id)})),
                 initial:{title,total,chosen},
@@ -589,11 +642,6 @@ function JuntosSession({ actor }: { actor: string }) {
               </Button>
               {!bills.length && <p>Sem despesas nesta lista.</p>}
               {bills.map((b) => {
-                const received = b.parts.reduce(
-                  (sum, p) => sum + (['paid', 'other'].includes(p.status) ? p.amount : 0),
-                  0,
-                );
-                const expected = b.total - (b.parts.find((p) => p.status === 'self')?.amount || 0);
                 return (
                   <article key={b.id} className={panel}>
                     <p className="text-sm">
@@ -604,14 +652,7 @@ function JuntosSession({ actor }: { actor: string }) {
                       {b.title} · {money(b.total)}
                     </h3>
                     <p>Organizador · @{b.owner}</p>
-                    {b.own && (
-                      <>
-                        <progress className="w-full" value={received} max={expected} />
-                        <p>
-                          Recebido em teste · {money(received)} de {money(expected)}
-                        </p>
-                      </>
-                    )}
+                    <Progress bill={b} />
                     {b.parts.map((p) => (
                       <div key={p.request || 'self'} className="border-t space-y-2 py-2">
                         <p>
