@@ -64,7 +64,7 @@ export function ScanPayment({ onScan, profile = false }: { profile?: boolean; on
   }, [attempt, decode]);
   return <div className="space-y-3">
     {camera === 'starting' && <p role="status">A activar a câmara…</p>}
-    {camera === 'failed' && <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Tentar novamente com a câmara</Button>}
+    {camera === 'failed' && <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>{profile ? 'Tentar novamente com a câmara' : 'Tentar novamente'}</Button>}
     <p className="text-sm text-muted-foreground">{profile ? 'Leia o QR de perfil do destinatário.' : 'Apenas pedidos MASSA de teste. QR de TPA MULTICAIXA e UNITEL Money ainda não são aceites.'}</p>
     <video hidden={camera !== 'ready'} ref={video} playsInline muted className="w-full rounded-xl bg-black" />
     {!profile && <><label className="block text-sm">Ligação do pedido<Input value={link} onChange={e => setLink(e.target.value)} /></label>
