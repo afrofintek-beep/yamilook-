@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PaymentPoint from './PaymentPoint';
@@ -57,9 +58,9 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 function renderOrder() {
-  render(<MemoryRouter initialEntries={[`/payment-point/${orderId}`]}><Routes>
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[`/payment-point/${orderId}`]}><Routes>
     <Route path="/payment-point/:id" element={<PaymentPoint />} />
-  </Routes></MemoryRouter>);
+  </Routes></MemoryRouter></QueryClientProvider>);
 }
 
 it('blocks local and Appy creation as soon as a UNITEL charge is submitted', async () => {
@@ -114,9 +115,9 @@ it('shows the UNITEL receipt and never offers a local refund for its external pa
 });
 
 it('does not add UNITEL to wallet top-ups', async () => {
-  render(<MemoryRouter initialEntries={['/payment-point?action=topup']}><Routes>
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/payment-point?action=topup']}><Routes>
     <Route path="/payment-point" element={<PaymentPoint />} />
-  </Routes></MemoryRouter>);
+  </Routes></MemoryRouter></QueryClientProvider>);
   fireEvent.click(await screen.findByRole('button', { name: 'Carregar' }));
   expect(await screen.findByText('AppyPay · Sandbox')).toBeInTheDocument();
   expect(screen.queryByText(copy.title)).not.toBeInTheDocument();
