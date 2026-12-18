@@ -6,7 +6,7 @@ import { useMessageNotification } from '@/hooks/useMessageNotification';
 import { PaymentRejected } from './api';
 import { WalletSessionConfirmation } from './WalletSessionConfirmation';
 import { TransferSecurity, preferences } from './TransferSecurity';
-import { Juntos } from './Juntos';
+import { Juntos, JuntosOrder } from './Juntos';
 import { WalletHeader, WalletNavigation } from './WalletNavigation';
 import { useHiddenBalance } from './useHiddenBalance';
 import { MovementHistory } from './MovementHistory';
@@ -331,7 +331,7 @@ export default function PaymentPoint() {
             { label: 'Levantar', icon: ArrowUpRight, action: 'withdraw' as const },
           ].map(action => <Button key={action.action} variant={action.action === activeAction ? 'default' : 'outline'} className={`transition-colors motion-reduce:transition-none h-auto min-h-16 flex-col gap-1.5 px-1 py-2 text-xs sm:text-sm border-border ${action.action === activeAction ? 'text-primary-foreground' : 'text-foreground'}`} onClick={() => openDialog(action.action)}><action.icon className="h-5 w-5" />{action.label}</Button>)}
         </div>
-        <Button className="juntos-entry w-full h-auto py-3" variant="outline" onClick={() => selectTab('juntos')}>JUNTOS · Partilhar despesa</Button>
+        <Button className="juntos-entry w-full h-auto py-3" variant="outline" onClick={() => selectTab('juntos')}><span className="whitespace-normal"><strong>JUNTOS</strong><span className="block text-sm font-normal">Dividir despesas e reunir contribuições</span></span></Button>
         {pendingOrders.length > 0 && <button className="w-full rounded-xl border p-3 text-left text-sm" onClick={() => selectTab('business')}>Cobranças que criei ({pendingOrders.length}) <span aria-hidden="true">→</span></button>}
       </>}
       {!id && tab === 'business' && <section className="space-y-3">
@@ -345,7 +345,10 @@ export default function PaymentPoint() {
         {order.status === 'paid' && <p className="break-all text-xs">Referência: {order.id}</p>}
         <p>Recebe {order.seller_name || 'Utilizador Yamilook'} · carteira …{order.seller_id.slice(-6)}</p>
         <p className="text-sm">Comissão de teste {money(0)} · Total {money(order.amount)}</p>
-        <p className="text-2xl font-semibold">{money(order.amount)}</p><p className="break-words">Motivo: {order.description}</p>
+        <p className="text-2xl font-semibold">{money(order.amount)}</p>
+        {user ? <JuntosOrder key={user.id + order.id} actor={user.id} request={order.id}
+          amount={order.amount} own={!!order.own} description={order.description || ''} />
+          : <p className="break-words">Motivo: {order.description}</p>}
         <p role="status">{externalOrderConfirmed ? (unitelOrderConfirmed ? unitelCopy.states.confirmed : appyCopy.states.confirmed) + ' · ' + money(order.amount) : order.status === 'paid'
           ? (order.own ? copy.received : 'Pagamento simulado concluído') + ' · ' + money(order.amount)
           : order.status === 'pending' && order.own
@@ -360,7 +363,7 @@ export default function PaymentPoint() {
           onConfirmed={refresh} onBlockedChange={setUnitelOrderBlocked} onAttempt={setUnitelAttempt} />}
         {order.status === 'pending' && new Date(order.expires_at) > new Date() && <>
           {order.own ? <>
-            <div ref={qr} className="bg-white p-4 rounded-lg w-fit"><QRCodeSVG includeMargin value={orderLink(order.id)} size={200} /></div>
+            <div ref={qr} className="bg-white p-4 rounded-lg w-fit mx-auto max-w-full"><QRCodeSVG includeMargin value={orderLink(order.id)} size={200} /></div>
             <Button variant="outline" disabled={busy || orderPaymentBlocked} onClick={() => run('cancel', order.id)}>Cancelar pedido</Button>
           </> : <Button disabled={busy || debitUnavailable || orderPaymentBlocked || !wallet || wallet.purchased + wallet.earned < order.amount} onClick={() => run('pay', order.id)}>Confirmar simulação</Button>}
           {!order.own && wallet && wallet.purchased + wallet.earned < order.amount && <div className="space-y-2"><p>Carregue saldo de teste para pagar este pedido.</p><Button onClick={() => openDialog('topup')}>Carregar saldo</Button></div>}
