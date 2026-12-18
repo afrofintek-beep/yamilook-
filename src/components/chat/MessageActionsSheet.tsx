@@ -61,6 +61,7 @@ interface MessageActionsSheetProps {
   isStarred: boolean;
   isPinned: boolean;
   highlight?: { color: string; label?: string };
+  onPayment?: () => void;
   onReply: () => void;
   onEdit?: () => void;
   onCopy: () => void;
@@ -77,7 +78,7 @@ interface MessageActionsSheetProps {
 export function MessageActionsSheet({
   open, onOpenChange, messageContent, messageType = 'text', mediaUrl,
   thumbnailUrl, durationSeconds, senderName, isViewOnce = false, isOwn, isStarred, isPinned,
-  highlight, onEdit, onReply, onCopy, onReact, onStar, onPin,
+  highlight, onPayment, onEdit, onReply, onCopy, onReact, onStar, onPin,
   onForward, onDelete, onDeleteForMe, onHighlight, onRemoveHighlight,
 }: MessageActionsSheetProps) {
   useUiLocale();
@@ -187,6 +188,8 @@ export function MessageActionsSheet({
         )}
 
         <div className="grid grid-cols-2 gap-1" role="group" aria-label={uiText("Ações rápidas")}>
+          {onPayment && !isViewOnce && <Button variant="outline" className="col-span-2" disabled={busy}
+            onClick={() => { onOpenChange(false); onPayment(); }}>Pagar com MASSA · Simulação</Button>}
           <Button variant="ghost" disabled={busy} className={actionClass} onClick={() => void handleAction(onReply)}>
             <Reply className="h-4 w-4 shrink-0" />{uiText("Responder")}</Button>
           {onEdit && <Button variant="ghost" disabled={busy} className={actionClass} onClick={() => { onOpenChange(false); onEdit(); }}>

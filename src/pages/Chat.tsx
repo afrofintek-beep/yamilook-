@@ -1,3 +1,4 @@
+import { takeReceipt } from '@/features/payment-point/chatQr';
 import { useReceiveLabels } from '@/features/payment-point/receive-labels';
 import { uiLocale, uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useGroupConference } from '@/features/group-calls/GroupConferenceProvider';
@@ -157,6 +158,20 @@ export default function Chat() {
   const conversation = conversations.find((c) => c.id === conversationId);
   const otherParticipantFromConv = conversation?.participants?.find((p) => p.user_id !== user?.id)?.profile;
   const isGroup = conversation?.type === 'group';
+  useEffect(() => {
+    if (!conversationId || !user || !conversation || isGroup || loading || !conversation.participants) return;
+    const members = conversation.participants.map(p => p.user_id);
+    if (!members.includes(user.id)) return;
+    const item = takeReceipt(conversationId, user.id, members.filter(id => id !== user.id));
+    if (!item) return;
+    const source = messages.find(m => m.id === item.message && m.sender_id === item.sender && !m.is_deleted);
+    const failed = () => toast({ title: 'Simulação concluída. Verifique a conversa antes de partilhar o comprovativo manualmente.' });
+    if (!source) { failed(); return; }
+    const content = 'Comprovativo de pagamento · TESTE\nVer comprovativo: https://www.yamilook.com/payment-point/' + item.order;
+    void sendMessage(content, 'text', undefined, source.id).then(result => {
+      if (result.error || !result.messageId) failed();
+    }).catch(failed);
+  }, [conversationId, conversation, isGroup, user, loading, messages, sendMessage, toast]);
   const [resolvingChat, setResolvingChat] = useState(false);
 
   // If we were navigated to /chat/<userId> by mistake, resolve to a real conversation id.
@@ -933,6 +948,7 @@ export default function Chat() {
                     className={highlightMessageId === message.id ? 'animate-pulse bg-primary/10 rounded-lg' : ''}
                   >
                     <EnhancedMessageBubble
+                      paymentChatId={conversation && !isGroup ? conversationId : undefined}
                       onDeclinePayment={isGroup ? undefined : async () =>
                         !!(await handleSend('Recuso este pedido de pagamento de teste.', 'text', undefined, message.id)).messageId}
                       message={message}

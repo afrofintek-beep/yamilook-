@@ -1,4 +1,5 @@
 import { EmojiTextarea } from './EmojiTextField';
+import { readChatImage } from '@/features/payment-point/chatQr';
 import { PaymentMessage, paymentIdFromMessage } from '@/features/payment-point/PaymentMessage';
 import { AfrolocAddressCard } from './AfrolocAddressCard';
 import { parseChatAfroloc } from '@/lib/chat-afroloc';
@@ -100,6 +101,7 @@ interface EnhancedMessageBubbleProps {
   onEdit?: (id: string, content: string) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
   onDeleteForMe?: (id: string) => Promise<void>;
+  paymentChatId?: string;
   onDeclinePayment?: () => Promise<boolean>;
   onReply?: (message: BubbleMessage) => void;
   onReact?: (messageId: string, emoji: string) => Promise<void>;
@@ -131,7 +133,7 @@ export function EnhancedMessageBubble({
   onEdit,
   onDelete,
   onDeleteForMe,
-  onDeclinePayment,
+  paymentChatId, onDeclinePayment,
   onReply,
   onReact,
   onStar,
@@ -152,6 +154,12 @@ export function EnhancedMessageBubble({
   const { toast } = useToast();
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const [showMediaPreview, setShowMediaPreview] = useState(false);
+  const [detected, setDetected] = useState<{ key: string; id: string }>();
+  const [payableId, setPayableId] = useState<string>();
+  const imageKey = message.id + ':' + message.media_url;
+  const qrId = !selectionMode && !message.is_view_once && message.message_type === 'image' && detected?.key === imageKey ? detected.id : undefined;
+  const originFor = (order: string) => paymentChatId && !isGroupChat && !isOwn && !message.forwarded_from_id
+    ? { chat: paymentChatId, sender: message.sender_id, message: message.id, order } : undefined;
   const [showActionsSheet, setShowActionsSheet] = useState(false);
 
   const [editDraft, setEditDraft] = useState<string | null>(null);
@@ -324,7 +332,13 @@ export function EnhancedMessageBubble({
         );
       case 'image':
         return (
-          <>
+          <div onLoadCapture={event => {
+            const target = event.target;
+            if (!(target instanceof HTMLImageElement) || message.is_view_once || detected?.key === imageKey) return;
+            void readChatImage(target).then(id => {
+              if (id && target.isConnected) setDetected({ key: imageKey, id });
+            }).catch(() => { /* Keep ordinary photos usable if canvas access is denied. */ });
+          }}>
             <MediaThumbnail
               url={message.media_url || ''}
               type="image"
@@ -333,7 +347,9 @@ export function EnhancedMessageBubble({
             {mediaCaption(message.content, message.media_url) && (
               <p className="text-sm mt-2">{parseFormattedText(message.content)}</p>
             )}
-          </>
+            {qrId && <PaymentMessage key={qrId} onAvailability={setPayableId} image id={qrId} content="" origin={originFor(qrId)}
+              onDecline={isOwn ? undefined : onDeclinePayment} />}
+          </div>
         );
       case 'video':
         return (
@@ -379,7 +395,7 @@ export function EnhancedMessageBubble({
         );
       default: {
         const paymentId = message.message_type === 'text' ? paymentIdFromMessage(message.content) : null;
-        if (paymentId) return <PaymentMessage onDecline={isOwn || selectionMode ? undefined : onDeclinePayment} id={paymentId} content={message.content!} />;
+        if (paymentId) return <PaymentMessage origin={originFor(paymentId)} onDecline={isOwn || selectionMode ? undefined : onDeclinePayment} id={paymentId} content={message.content!} />;
         const postId = message.message_type === 'text' ? sharedPostId(message.content) : null;
         if (postId) return <PostSharePreview id={postId} interactive={!selectionMode} />;
         const address = message.message_type === 'text' ? parseChatAfroloc(message.content) : null;
@@ -665,6 +681,7 @@ export function EnhancedMessageBubble({
 
       {/* Mobile actions sheet */}
       <MessageActionsSheet
+        onPayment={qrId && payableId === qrId && !isOwn ? () => navigate('/payment-point/' + qrId, { state: { receiptOrigin: originFor(qrId) } }) : undefined}
         open={showActionsSheet}
         onOpenChange={setShowActionsSheet}
         messageContent={message.content || undefined}

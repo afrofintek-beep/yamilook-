@@ -12,7 +12,8 @@ import { useHiddenBalance } from './useHiddenBalance';
 import { MovementHistory } from './MovementHistory';
 import { WalletAccessManager } from './WalletAccess';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { queueReceipt, type OriginChat } from './chatQr';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { QrCode, Eye, EyeOff, ArrowDownLeft, Plus, ArrowUpRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -93,6 +94,11 @@ export default function PaymentPoint() {
   const [outgoingBlocked, setOutgoingBlocked] = useState<boolean | null>(null);
   const [overview, setOverview] = useState<Overview>();
   const [order, setOrder] = useState<PaymentOrder>();
+  const origin = useLocation().state?.receiptOrigin as OriginChat | undefined;
+  const [sendReceipt, setSendReceipt] = useState(true);
+  const receiptChat = origin && order && origin.order === order.id && order.id === id &&
+    origin.sender === order.seller_id && !order.own && origin.sender !== user?.id &&
+    /^[0-9a-f-]{36}$/i.test(origin.chat) && /^[0-9a-f-]{36}$/i.test(origin.message) ? origin : undefined;
   const [externalOrderBlocked, setExternalOrderBlocked] = useState(false);
   const [externalTopupBlocked, setExternalTopupBlocked] = useState(false);
   const [externalAttempt, setExternalAttempt] = useState<AppyPayAttempt | null>(null);
@@ -131,7 +137,9 @@ export default function PaymentPoint() {
     const summary = await paymentAction<Overview>('overview');
     setOverview(summary);
     if (id) setOrder(await paymentAction<PaymentOrder>('view', id));
+    return summary;
   }, [id]);
+  const refreshAfterConfirmation = useCallback(async () => { await refresh(); }, [refresh]);
   useEffect(() => {
     let active = true;
     setOrder(undefined); setError(''); setOutgoingBlocked(null);
@@ -169,6 +177,8 @@ export default function PaymentPoint() {
     actionLock.current = true; setBusy(true); setError('');
     let submitted = false;
     try {
+      if (action === 'pay' && (!order || order.id !== reference || order.own || order.status !== 'pending' ||
+          !(Date.parse(order.expires_at) > Date.now()))) throw new Error('Pedido indisponível. Actualize a carteira.');
       if (action === 'pay' || action === 'withdraw' || action === 'refund') {
         const security = await preferences();
         setOutgoingBlocked(security.blocked);
@@ -196,7 +206,13 @@ export default function PaymentPoint() {
       if (submitted) { sessionStorage.removeItem(pendingKey); setUncertain(false); }
       submitted = false;
       requestId.current = crypto.randomUUID(); setDialog(null); setAmount(''); setDestination('');
-      await refresh();
+      const fresh = await refresh();
+      if (action === 'pay' && sendReceipt && receiptChat && user && reference === receiptChat.order &&
+          fresh.orders.some(item => item.id === reference && item.status === 'paid' &&
+            item.buyer_id === user.id && item.seller_id === receiptChat.sender)) {
+        queueReceipt(receiptChat, user.id);
+        navigate('/chat/' + receiptChat.chat, { replace: true });
+      }
     } catch (e) {
       if (submitted && !(e instanceof PaymentRejected)) setUncertain(true);
       else {
@@ -357,15 +373,20 @@ export default function PaymentPoint() {
         <p className="text-xs text-muted-foreground">Válido até {new Date(order.expires_at).toLocaleString('pt-AO')}</p>
         {user && <AppyPaySandbox key={`${user.id}:${order.id}`} userId={user.id} orderId={order.id} amountMinor={order.amount}
           readOnly={!!order.own} canCreate={!busy && !uncertain && !unitelOrderBlocked && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()}
-          onConfirmed={refresh} onBlockedChange={setExternalOrderBlocked} onAttempt={setExternalAttempt} />}
+          onConfirmed={refreshAfterConfirmation} onBlockedChange={setExternalOrderBlocked} onAttempt={setExternalAttempt} />}
         {user && <UnitelMoneySandbox key={`unitel:${user.id}:${order.id}`} userId={user.id} orderId={order.id} amountMinor={order.amount}
           readOnly={!!order.own} canCreate={!busy && !uncertain && !externalOrderBlocked && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()}
-          onConfirmed={refresh} onBlockedChange={setUnitelOrderBlocked} onAttempt={setUnitelAttempt} />}
+          onConfirmed={refreshAfterConfirmation} onBlockedChange={setUnitelOrderBlocked} onAttempt={setUnitelAttempt} />}
         {order.status === 'pending' && new Date(order.expires_at) > new Date() && <>
           {order.own ? <>
             <div ref={qr} className="bg-white p-4 rounded-lg w-fit mx-auto max-w-full"><QRCodeSVG includeMargin value={orderLink(order.id)} size={200} /></div>
             <Button variant="outline" disabled={busy || orderPaymentBlocked} onClick={() => run('cancel', order.id)}>Cancelar pedido</Button>
-          </> : <Button disabled={busy || debitUnavailable || orderPaymentBlocked || !wallet || wallet.purchased + wallet.earned < order.amount} onClick={() => run('pay', order.id)}>Confirmar simulação</Button>}
+          </> : <>
+            {receiptChat && <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={sendReceipt} disabled={busy} onChange={e => setSendReceipt(e.target.checked)} />
+              Enviar comprovativo de teste na conversa privada com o beneficiário
+            </label>}
+            <Button disabled={busy || debitUnavailable || orderPaymentBlocked || !wallet || wallet.purchased + wallet.earned < order.amount} onClick={() => run('pay', order.id)}>Confirmar simulação</Button></>}
           {!order.own && wallet && wallet.purchased + wallet.earned < order.amount && <div className="space-y-2"><p>Carregue saldo de teste para pagar este pedido.</p><Button onClick={() => openDialog('topup')}>Carregar saldo</Button></div>}
         </>}
         {order.id === id && ((order.own && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()) ||
@@ -439,7 +460,7 @@ export default function PaymentPoint() {
             <Button variant="outline" disabled={busy || externalTopupBlocked} onClick={() => submitAmount('topup')}>{busy ? appyCopy.states.submitting : appyCopy.localAction}</Button>
           </div>
           {user && <AppyPaySandbox key={`${user.id}:topup`} userId={user.id} amountMinor={parsedTopupAmount} canCreate={!busy}
-            onConfirmed={refresh} onBlockedChange={setExternalTopupBlocked} />}
+            onConfirmed={refreshAfterConfirmation} onBlockedChange={setExternalTopupBlocked} />}
         </> : <Button disabled={busy || debitUnavailable || !wallet?.earned} onClick={() => submitAmount('withdraw')}>{busy ? 'A processar…' : 'Confirmar teste'}</Button>}
       </div>}
       </DialogContent>
