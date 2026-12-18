@@ -139,6 +139,7 @@ export default function PaymentPoint() {
     if (id) setOrder(await paymentAction<PaymentOrder>('view', id));
     return summary;
   }, [id]);
+  const refreshAfterConfirmation = useCallback(async () => { await refresh(); }, [refresh]);
   useEffect(() => {
     let active = true;
     setOrder(undefined); setError(''); setOutgoingBlocked(null);
@@ -372,10 +373,10 @@ export default function PaymentPoint() {
         <p className="text-xs text-muted-foreground">Válido até {new Date(order.expires_at).toLocaleString('pt-AO')}</p>
         {user && <AppyPaySandbox key={`${user.id}:${order.id}`} userId={user.id} orderId={order.id} amountMinor={order.amount}
           readOnly={!!order.own} canCreate={!busy && !uncertain && !unitelOrderBlocked && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()}
-          onConfirmed={async () => { await refresh(); }} onBlockedChange={setExternalOrderBlocked} onAttempt={setExternalAttempt} />}
+          onConfirmed={refreshAfterConfirmation} onBlockedChange={setExternalOrderBlocked} onAttempt={setExternalAttempt} />}
         {user && <UnitelMoneySandbox key={`unitel:${user.id}:${order.id}`} userId={user.id} orderId={order.id} amountMinor={order.amount}
           readOnly={!!order.own} canCreate={!busy && !uncertain && !externalOrderBlocked && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()}
-          onConfirmed={async () => { await refresh(); }} onBlockedChange={setUnitelOrderBlocked} onAttempt={setUnitelAttempt} />}
+          onConfirmed={refreshAfterConfirmation} onBlockedChange={setUnitelOrderBlocked} onAttempt={setUnitelAttempt} />}
         {order.status === 'pending' && new Date(order.expires_at) > new Date() && <>
           {order.own ? <>
             <div ref={qr} className="bg-white p-4 rounded-lg w-fit mx-auto max-w-full"><QRCodeSVG includeMargin value={orderLink(order.id)} size={200} /></div>
@@ -459,7 +460,7 @@ export default function PaymentPoint() {
             <Button variant="outline" disabled={busy || externalTopupBlocked} onClick={() => submitAmount('topup')}>{busy ? appyCopy.states.submitting : appyCopy.localAction}</Button>
           </div>
           {user && <AppyPaySandbox key={`${user.id}:topup`} userId={user.id} amountMinor={parsedTopupAmount} canCreate={!busy}
-            onConfirmed={async () => { await refresh(); }} onBlockedChange={setExternalTopupBlocked} />}
+            onConfirmed={refreshAfterConfirmation} onBlockedChange={setExternalTopupBlocked} />}
         </> : <Button disabled={busy || debitUnavailable || !wallet?.earned} onClick={() => submitAmount('withdraw')}>{busy ? 'A processar…' : 'Confirmar teste'}</Button>}
       </div>}
       </DialogContent>
