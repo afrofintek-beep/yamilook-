@@ -4,7 +4,17 @@ import { readPaymentCode } from './bill';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
-export function ScanPayment({ onScan }: { onScan: (id: string) => void }) {
+function profileId(raw: string) {
+  try {
+    const url = new URL(raw);
+    const match = url.pathname.match(/^\/profile\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/?$/i);
+    if (url.protocol === 'https:' && ['yamilook.com','www.yamilook.com','kosolola.com','www.kosolola.com'].includes(url.host) && match) return match[1].toLowerCase();
+  } catch { /* malformed URL */ }
+  throw new Error('Use um QR de perfil YAMILOOK ou KOSOLOLA.');
+}
+
+export function ScanPayment({ onScan, profile = false }: { profile?: boolean; onScan: (id: string) => void }) {
+  const decode = profile ? profileId : readPaymentCode;
   const video = useRef<HTMLVideoElement>(null);
   const onResult = useRef(onScan); onResult.current = onScan;
   const [error, setError] = useState('');
@@ -27,7 +37,7 @@ export function ScanPayment({ onScan }: { onScan: (id: string) => void }) {
         const data = context.getImageData(0, 0, canvas.width, canvas.height);
         const qr = jsQR(data.data, data.width, data.height);
         if (qr) {
-          try { const id = readPaymentCode(qr.data); stream?.getTracks().forEach(t => t.stop()); onResult.current(id); return; }
+          try { const id = decode(qr.data); stream?.getTracks().forEach(t => t.stop()); onResult.current(id); return; }
           catch (e) { setError((e as Error).message); }
         }
       }
@@ -47,18 +57,18 @@ export function ScanPayment({ onScan }: { onScan: (id: string) => void }) {
       stream?.getTracks().forEach(track => track.stop());
       setCamera('failed');
       setError(cause?.name === 'NotAllowedError'
-        ? 'Permita o acesso à câmara nas definições ou cole a ligação do pedido.'
+        ? 'Permita o acesso à câmara nas definições ou cole a ligação.'
         : 'Não foi possível abrir a câmara. Tente novamente ou cole a ligação.');
     });
     return () => { stopped = true; cancelAnimationFrame(frame); stream?.getTracks().forEach(t => t.stop()); };
-  }, [attempt]);
+  }, [attempt, decode]);
   return <div className="space-y-3">
     {camera === 'starting' && <p role="status">A activar a câmara…</p>}
     {camera === 'failed' && <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</Button>}
-    <p className="text-sm text-muted-foreground">Apenas pedidos MASSA de teste. QR de TPA MULTICAIXA e UNITEL Money ainda não são aceites.</p>
+    <p className="text-sm text-muted-foreground">{profile ? 'Leia o QR de perfil do destinatário.' : 'Apenas pedidos MASSA de teste. QR de TPA MULTICAIXA e UNITEL Money ainda não são aceites.'}</p>
     <video hidden={camera !== 'ready'} ref={video} playsInline muted className="w-full rounded-xl bg-black" />
-    <label className="block text-sm">Ligação do pedido<Input value={link} onChange={e => setLink(e.target.value)} /></label>
-    <Button disabled={!link.trim()} onClick={() => { try { onScan(readPaymentCode(link)); } catch (e) { setError((e as Error).message); } }}>Abrir pedido</Button>
+    <label className="block text-sm">{profile ? 'Ligação do perfil' : 'Ligação do pedido'}<Input value={link} onChange={e => setLink(e.target.value)} /></label>
+    <Button disabled={!link.trim()} onClick={() => { try { onScan(decode(link)); } catch (e) { setError((e as Error).message); } }}>{profile ? 'Procurar perfil' : 'Abrir pedido'}</Button>
     {error && <p role="alert">{error}</p>}
   </div>;
 }

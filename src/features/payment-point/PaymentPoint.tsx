@@ -372,7 +372,10 @@ export default function PaymentPoint() {
               aria-expanded={sharing === order.id}>{order.status === 'paid' ? 'Partilhar comprovativo' : copy.share}</Button>
             {sharing === order.id && <>
               <p className="text-sm font-medium">{surface === 'papos' ? 'Partilhar na KOSOLOLA' : 'Partilhar na YAMILOOK'}</p>
-              <ContactPicker shareId={order.id} />
+              <ContactPicker key={order.id + user?.id} shareId={order.id} history={overview?.orders}
+                suggested={order.status === 'paid' && user ? (order.seller_id === user.id
+                  ? overview?.orders.find(item => item.id === order.id && item.seller_id === user.id && item.status === 'paid')?.buyer_id
+                  : overview?.orders.some(item => item.id === order.id && item.buyer_id === user.id && item.status === 'paid') ? order.seller_id : undefined) : undefined} />
               <Button variant="outline" asChild><a href={(surface === 'papos' ? 'https://www.yamilook.com' : 'https://www.kosolola.com/papos-app') + '/payment-point/' + order.id + '?share=1'}>
                 {surface === 'papos' ? 'Partilhar na YAMILOOK' : 'Partilhar na KOSOLOLA'}
               </a></Button>
