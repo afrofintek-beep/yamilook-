@@ -1,3 +1,4 @@
+import { MentorDialogue, stages } from '@/features/academia/components/MentorDialogue';
 import { uiText, useUiLocale, uiLocale } from '@/i18n/ui-copy';
 import { academiaContent } from '@/features/academia/content-copy';
 import { uiServerMessage } from '@/i18n/server-copy';
@@ -67,7 +68,7 @@ export default function AdminMentors() {
   if (loading) return <p className="p-6">{uiText("A verificar acesso…")}</p>;
   if (!isAdmin) return <p className="p-6" role="alert">{uiText("Acesso reservado a administradores.")}</p>;
   return <main className="mx-auto max-w-3xl p-4 pb-24 space-y-4 safe-top">
-    <Link to="/admin">{uiText("← Administração")}</Link><h1 className="text-xl font-bold">{uiText("Gestão de Mentores")}</h1>
+    <Link to="/admin">{uiText("← Administração")}</Link><h1 className="text-xl font-bold">{uiText("Centro de Candidaturas · Mentores")}</h1>
     <p className="text-sm text-muted-foreground">{uiText("A aprovação permite criar sessões. A verificação permite cobrar. Desactivar preserva a conta e todo o histórico.")}</p>
     <Input aria-label={uiText("Pesquisar mentores")} placeholder={uiText("Nome, @utilizador ou especialidade")} value={search} onChange={e => setSearch(e.target.value)} />
     <select aria-label={uiText("Filtrar estado")} className="w-full rounded border bg-background p-3" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">{uiText("Todos os estados")}</option>{Object.entries(mentorStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}<option value="exit">{uiText("Pedidos de desactivação")}</option></select>
@@ -82,6 +83,9 @@ export default function AdminMentors() {
         {m.latest_action === 'request_deactivation' && <p className="font-medium">{uiText("Desactivação solicitada")}</p>}
         <p><strong>{uiText("Especialidade:")}</strong> <bdi>{academiaContent(m.specialty, m.translations?.specialty) || uiText("Por preencher")}</bdi></p><p className="whitespace-pre-wrap"><strong>{uiText("Biografia:")}</strong> <bdi>{academiaContent(m.mentor_bio, m.translations?.biography) || uiText("Por preencher")}</bdi></p><p className="whitespace-pre-wrap"><strong>{uiText("Experiência:")}</strong> <bdi>{academiaContent(m.experience, m.translations?.experience) || uiText("Por preencher")}</bdi></p>
         <p className="text-sm">{uiText("Sessões agendadas ou em curso: {{value1}}", { value1: (m.pending_sessions) ?? "" })}</p>
+        {stages[m.latest_action] && <p>{uiText(stages[m.latest_action])}</p>}
+        {m.latest_action === 'reply' && <p>{uiText('Resposta do candidato')}</p>}
+        <MentorDialogue admin id={m.user_id} pending={['pending','review_required'].includes(m.status)} />
         <div className="flex flex-wrap gap-2">{actions.map(action => <Button key={action} variant="outline" onClick={() => { setDecision({ mentor: m, action }); setReason(''); }}>{mentorActions[action]}</Button>)}<Button variant="ghost" onClick={() => setHistory(m.user_id)}>{uiText("Histórico de decisões")}</Button></div>
       </section>;
     })}
