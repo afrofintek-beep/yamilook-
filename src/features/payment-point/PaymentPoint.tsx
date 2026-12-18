@@ -84,6 +84,7 @@ export default function PaymentPoint() {
   }
   const [activeAction, setActiveAction] = useState<'create' | 'scan' | 'topup' | 'withdraw'>('scan');
   function openDialog(next: typeof activeAction) {
+    if (next === 'withdraw' && !destination.trim()) setDestination('Eu próprio');
     setActiveAction(next);
     setError('');
     setDialog(next);
@@ -200,7 +201,10 @@ export default function PaymentPoint() {
       if (submitted && !(e instanceof PaymentRejected)) setUncertain(true);
       else {
         if (submitted) {sessionStorage.removeItem(pendingKey); setUncertain(false);}
-        setError((e as Error).message);
+        const message = (e as Error).message;
+        setError(action === 'withdraw' && message?.includes('payment_point_withdrawals_destination_check')
+          ? 'Destino inválido. Escreva «Eu» ou indique um destino com 3 a 120 caracteres.'
+          : message);
       }
     }
     finally { actionLock.current = false; setBusy(false); }
@@ -208,8 +212,19 @@ export default function PaymentPoint() {
   function submitAmount(action: string) {
     try {
       const cents = parseAmount(amount);
-      if (action === 'withdraw' && !window.confirm('Levantar '+money(cents)+' para '+destination.trim()+'? Comissão de teste '+money(0)+'.')) return;
-      void run(action, requestId.current, cents, destination);
+      let target = destination;
+      if (action === 'withdraw') {
+        target = destination.trim();
+        if (target.toLowerCase() === 'eu') target = 'Eu próprio';
+        const length = Array.from(target).length;
+        if (length < 3 || length > 120) {
+          setError('Escreva «Eu» ou indique um destino com 3 a 120 caracteres.');
+          return;
+        }
+        setDestination(target);
+        if (!window.confirm('Levantar '+money(cents)+' para '+target+'? Comissão de teste '+money(0)+'.')) return;
+      }
+      void run(action, requestId.current, cents, target);
     }
     catch (e) { setError((e as Error).message); }
   }
@@ -409,7 +424,7 @@ export default function PaymentPoint() {
         <p className="text-sm text-muted-foreground">Esta operação utiliza valores simulados.</p>
         {dialog === 'withdraw' && <p className="text-sm">Disponível para levantamento: {money(wallet?.earned || 0)}. Apenas os ganhos recebidos são elegíveis neste piloto.</p>}
         <label className="block text-sm">Valor em kwanzas<AmountInput value={amount} disabled={busy || (dialog === 'topup' && externalTopupBlocked)} onValueChange={value => { setAmount(value); requestId.current = crypto.randomUUID(); }} /></label>
-        {dialog === 'withdraw' && <label className="block text-sm">Destino de teste<Input placeholder="Ex. Conta de teste Maria" value={destination} disabled={busy} maxLength={120} onChange={e => { setDestination(e.target.value); requestId.current = crypto.randomUUID(); }} /></label>}
+        {dialog === 'withdraw' && <label className="block text-sm">Destino de teste<Input placeholder="Eu ou outro destino de teste" value={destination} disabled={busy} maxLength={120} onChange={e => { setError(''); setDestination(e.target.value); requestId.current = crypto.randomUUID(); }} /></label>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {dialog === 'topup' ? <>
           <div className="rounded-xl border p-3 space-y-2">
