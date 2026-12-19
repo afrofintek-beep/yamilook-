@@ -105,11 +105,9 @@ function CardScreen({userId,requested}:{userId:string;requested?:string}){
  const text=address?cardText(name,t('ACESSO PROTEGIDO'),protectedLines,notice)+'\n'+access.url:'';
  const share=async()=>{if(!ready||!image||!unexpired())return;setSharing(true);setFeedback('');try{const result=await shareCard(image.blob,text);if(result!=='cancelled')setFeedback(result==='downloaded'?'Imagem guardada. Podes anexá-la à tua mensagem.':'Cartão partilhado.');}catch{setFeedback('Não foi possível partilhar. Usa Guardar imagem ou Copiar dados.');}finally{setSharing(false)}};
  const print=()=>{if(!ready||!image)return;const w=window.open('','_blank');if(!w){setFeedback('Permita abrir a janela de impressão.');return;}const img=w.document.createElement('img'),u=URL.createObjectURL(image.blob);img.style.cssText='width:100%;max-width:180mm;display:block;margin:auto';img.onload=()=>{w.focus();w.print();URL.revokeObjectURL(u)};img.src=u;w.document.title=t('Cartão AFROLOC');w.document.body.replaceChildren(img);};
- const codeInput=useRef<HTMLInputElement>(null);
+ const codeInput=useRef<HTMLTextAreaElement>(null);
  const copyCode=async()=>{
   if(!address)return;
-  codeInput.current?.focus();
-  codeInput.current?.select();
   try{
    await navigator.clipboard.writeText(address.code);
    setFeedback('Dados copiados.');
@@ -122,7 +120,7 @@ function CardScreen({userId,requested}:{userId:string;requested?:string}){
  const type=address?.temporary?t('Endereço temporário'):t('Residência principal');
  const cardTitle=excluded['Tipo de endereço']?'':type;
  return <main className="mx-auto w-full max-w-xl px-4 pb-12 space-y-4" dir={locale==='ar'?'rtl':'ltr'}>
-  <header className="sticky top-0 z-10 -mx-4 flex items-center gap-3 border-b bg-background px-4 py-3">
+  <header className="sticky top-0 z-10 -mx-4 flex items-center gap-3 border-b bg-background px-4 pb-3" style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 0.75rem)"}}>
    <Link to="/settings" aria-label={t('Voltar à Yamilook')} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border"><ArrowLeft className="h-5 w-5"/></Link>
    <h1 className="min-w-0 flex-1 text-base font-semibold">{t('O meu cartão AFROLOC')}</h1>
    <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={t('Opções do cartão')}><MoreHorizontal className="h-5 w-5"/></Button></DropdownMenuTrigger>
@@ -134,25 +132,22 @@ function CardScreen({userId,requested}:{userId:string;requested?:string}){
     </DropdownMenuContent>
    </DropdownMenu>
   </header>
-  <ReceivedAccessQr/>
   {busy&&<p role="status" className="text-sm text-muted-foreground">{t('A actualizar o cartão…')}</p>}
   {warning&&<p role="alert" className="text-sm">{t(warning)}</p>}
   {!fresh&&!busy&&snapshot&&!warning&&<p role="alert" className="text-sm">{t('Não foi possível actualizar o cartão. Verifica a ligação e tenta novamente.')}</p>}
-  {(addresses.length>1||(!address&&addresses.length>0))?<label className="block space-y-1 text-sm"><span className="text-muted-foreground">{t('Endereço')}</span><select className="w-full min-w-0 rounded-lg border bg-background p-3 text-sm" value={address?.id||''} onChange={e=>setSelected(e.target.value)}>{!address&&<option value="" disabled>{t('Endereço')}</option>}{addresses.map(a=><option key={a.id} value={a.id}>{a.temporary?a.label:t('Residência principal')} · {a.code}</option>)}</select></label>:address?<p className="text-sm font-medium">{type}</p>:null}
+  {(addresses.length>1||(!address&&addresses.length>0))?<label className="block space-y-1 text-sm"><span className="text-muted-foreground">{t('Endereço')}</span><select className="w-full min-w-0 rounded-lg border bg-background p-3 text-sm" value={address?.id||''} onChange={e=>setSelected(e.target.value)}>{!address&&<option value="" disabled>{t('Endereço')}</option>}{addresses.map(a=><option key={a.id} value={a.id}>{a.temporary?a.label:t('Residência principal')}{addresses.filter(other=>(other.temporary?other.label:t('Residência principal'))===(a.temporary?a.label:t('Residência principal'))).length>1?' · '+a.code.slice(-5):''}</option>)}</select></label>:address?<p className="text-sm font-medium">{type}</p>:null}
   {address&&profile?<>
-   <div className="space-y-2 rounded-xl border p-3">
-    <label className="block text-sm font-medium" htmlFor="afroloc-copy-code">{t('Código AFROLOC')}</label>
-    <div className="flex items-center gap-2">
-     <input id="afroloc-copy-code" ref={codeInput} readOnly dir="ltr" value={address.code}
-      className="min-w-0 flex-1 rounded-lg border bg-background p-3 font-mono text-sm"
-      onFocus={event=>event.currentTarget.select()}/>
-     <Button type="button" variant="outline" className="min-h-11 gap-2" onClick={()=>void copyCode()}>
-      <Copy className="h-4 w-4" aria-hidden="true"/>{t('Copiar')}
-     </Button>
-    </div>
+   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+    {lines.filter(line=>line.field==='Revisão local'||line.field==='Validade').map(line=>
+     <span key={line.field} className={line.field==='Revisão local'?'rounded-full bg-muted px-3 py-1 font-semibold':'font-medium'}>{line.label} · {line.value}</span>)}
    </div>
    <section aria-label={t('Cartão AFROLOC')} className="overflow-hidden rounded-2xl border shadow-sm">
     <CardPreview link={access.url||null} name={name} code={excluded.code?t('ACESSO PROTEGIDO'):address.code} lines={compactLines} photo={photoData} notice={notice} rtl={locale==='ar'} title={cardTitle} qrLabel={t('Abrir localização')} />
+    <div className="flex flex-wrap gap-2 p-2">
+     <Button type="button" variant="outline" className="min-h-11 flex-1 gap-2" onClick={()=>void copyCode()}><Copy className="h-4 w-4"/>{t('Copiar')} · {t('Código AFROLOC')}</Button>
+     <Button type="button" variant="outline" className="min-h-11 flex-1 gap-2" disabled={!ready} onClick={()=>{if(image&&unexpired())downloadCard(image.blob)}}><Download className="h-4 w-4"/>{t('Guardar imagem')}</Button>
+     <textarea ref={codeInput} tabIndex={-1} aria-label={t('Código AFROLOC')} readOnly dir="ltr" rows={3} value={address.code} className="sr-only focus:not-sr-only focus:w-full focus:break-all focus:rounded-lg focus:bg-background focus:p-2 focus:font-mono"/>
+    </div>
    </section>
    <div hidden aria-hidden="true"><CardPreview ref={svg} link={access.url||null} name={name} code={t('ACESSO PROTEGIDO')} lines={protectedLines} photo={photoData} notice={notice} rtl={locale==='ar'} title={cardTitle} qrLabel={t('Abrir acesso protegido')}/></div>
    <div className="grid grid-cols-2 gap-3">
@@ -189,6 +184,7 @@ function CardScreen({userId,requested}:{userId:string;requested?:string}){
     {address.temporary&&<p className="mt-3 text-sm text-muted-foreground">{t('Um endereço temporário não altera a tua residência principal.')}</p>}
    </details>
   </>:!busy&&!warning?<section className="rounded-xl border p-4 space-y-4"><p>{requested?t('O cartão deste endereço não está disponível. Volta ao mapa e actualiza os teus endereços.'):t('Ainda não tens um endereço AFROLOC associado ou activo.')}</p><Button asChild><Link to="/profile">{t('Criar ou associar o meu endereço AFROLOC')}</Link></Button></section>:null}
+  <div className="rounded-xl border p-3 [&_button]:min-h-11 [&_button]:h-auto [&_button]:whitespace-normal"><ReceivedAccessQr/></div>
   <Button asChild variant="outline"><Link to="/afroloc/comunidade">{t('Endereços da comunidade e atribuições')}</Link></Button>
   <details className="rounded-xl border p-4"><summary className="cursor-pointer font-medium">{t('Outros endereços')}</summary>
    <div className="mt-4 space-y-3">
