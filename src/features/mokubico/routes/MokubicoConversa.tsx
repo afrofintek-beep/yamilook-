@@ -176,7 +176,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
           </p>
         </div>
         {isHost && !ended && conversa?.space === 'sala' && (
-          <MokubicoSalaInviteButton conversaId={id} />
+          <MokubicoSalaInviteButton conversaId={id} present={new Set(room.connected ? room.peers.map(peer => peer.id) : [])} />
         )}
         {isHost && !ended && (
           <Button size="sm" variant="destructive" className="rounded-full h-8" onClick={endConversa} disabled={endMutation.isPending}>

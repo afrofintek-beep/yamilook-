@@ -20,14 +20,16 @@ interface Props {
   single?: boolean;
   selected: InvitedUser[];
   onConfirm: (users: InvitedUser[]) => void | Promise<void | boolean>;
-  excludedIds?: ReadonlySet<string>;
+  states?: ReadonlyMap<string, string>;
+  present?: ReadonlySet<string>;
+  remind?: (id: string) => Promise<void>;
   requireSelection?: boolean;
 }
 
 /** Pick people to invite into a private MOKUBICO space (Quarto / Cozinha).
  *  Sources the user's contacts; single mode enforces one pick. */
 export function MokubicoInviteSheet({
-  open, onOpenChange, single, selected, onConfirm, excludedIds, requireSelection,
+  open, onOpenChange, single, selected, onConfirm, states, present, remind, requireSelection,
 }: Props) {
   useUiLocale();
   const { contacts, loading } = useContacts();
@@ -39,14 +41,15 @@ export function MokubicoInviteSheet({
   const seed = useMemo(() => selected.map((s) => s.id).join(','), [selected]);
   useMemo(() => setPicked(selected), [seed]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const normalize = (value: string) => value.trim().replace(/^@/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const people = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalize(query);
     return contacts
-      .filter((c) => !excludedIds || (!c.is_blocked && !excludedIds.has(c.contact_user_id)))
+      .filter((c) => !c.is_blocked)
       .map((c) => c.profile)
       .filter((p): p is NonNullable<typeof p> => !!p?.id)
-      .filter((p) => !q || (p.display_name ?? '').toLowerCase().includes(q) || (p.username ?? '').toLowerCase().includes(q));
-  }, [contacts, excludedIds, query]);
+      .filter((p) => !q || normalize(p.display_name ?? '').includes(q) || normalize(p.username ?? '').includes(q));
+  }, [contacts, query]);
 
   const isPicked = (id: string) => picked.some((p) => p.id === id);
 
@@ -59,7 +62,9 @@ export function MokubicoInviteSheet({
   };
 
   const confirm = async () => {
-    const result = onConfirm(picked);
+    const eligible = picked.filter(p => !states?.has(p.id) && !present?.has(p.id));
+    if (requireSelection && !eligible.length) return;
+    const result = onConfirm(eligible);
     if (!result) {
       onOpenChange(false);
       return;
@@ -104,14 +109,27 @@ export function MokubicoInviteSheet({
           ) : (
             people.map((p) => {
               const u: InvitedUser = { id: p.id, name: p.display_name ?? 'Anónimo', avatar_url: p.avatar_url ?? null };
-              const on = isPicked(p.id);
+              const status = present?.has(p.id) ? 'present' : states?.get(p.id);
+              const on = !status && isPicked(p.id);
+              const action = status === 'pending' ? uiText("Reenviar convite")
+                : status === 'guest' || status === 'accepted' ? uiText("Partilhar link") : null;
+              const label = status === 'present' ? uiText("Presente na sala")
+                : status === 'pending' ? uiText("Convite pendente")
+                : status === 'declined' ? uiText("Convite recusado")
+                : status === 'expired' ? uiText("Convite expirado")
+                : status ? uiText("Já tem acesso") : uiText("Convidar");
               return (
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => toggle(u)}
-                  disabled={submitting}
-                  aria-pressed={on}
+                  onClick={async () => {
+                    if (!status) return toggle(u);
+                    if (!action || !remind) return;
+                    setSubmitting(true);
+                    try { await remind(p.id); } finally { setSubmitting(false); }
+                  }}
+                  disabled={submitting || (!!status && !action)}
+                  aria-pressed={status ? undefined : on}
                   className={`w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-colors ${
                     on ? 'bg-primary/10' : 'hover:bg-muted/50'
                   }`}
@@ -123,14 +141,15 @@ export function MokubicoInviteSheet({
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium truncate">{p.display_name ?? uiText("Anónimo")}</div>
                     {p.username && <div className="text-xs text-muted-foreground truncate">@{p.username}</div>}
+                    {states && <div className={status === 'present' ? 'text-xs text-green-600' : 'text-xs text-muted-foreground'}>{label}</div>}
                   </div>
-                  <div
+                  {status ? <span className="max-w-[35%] text-xs text-primary">{action}</span> : <div
                     className={`h-5 w-5 rounded-full border flex items-center justify-center shrink-0 ${
                       on ? 'bg-primary border-primary' : 'border-border'
                     }`}
                   >
                     {on && <Check className="h-3 w-3 text-primary-foreground" />}
-                  </div>
+                  </div>}
                 </button>
               );
             })
