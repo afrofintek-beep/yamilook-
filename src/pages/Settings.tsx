@@ -6,6 +6,7 @@ import { pilotPath } from '@/features/dangereux/paths';
 import MaguelaIdentityManagement from '@/components/account-link/MaguelaIdentityManagement';
 import AuthorizedAfrolocLink from '@/components/account-link/AuthorizedAfrolocLink';
 import { genderCtx } from '@/lib/i18n-gender';
+import { canUsePaidPromotions } from '@/lib/paid-promotions';
 import React, { useState, useCallback } from 'react';
 import { VISIBILITY_OPTIONS } from '@/lib/visibility-options';
 import { useNavigate } from 'react-router-dom';
@@ -632,29 +633,31 @@ export default function Settings() {
             }
           />
 
-          <Separator />
-
-          {/* Advertising */}
-          <SectionHeader title={t('settings.advertising') || uiText("Publicidade")} delay={0.41} />
-          <SettingItem
-            icon={Megaphone}
-            label={t('settings.advertisingSettings') || 'Publicidade'}
-            description={
-              businessProfile
-                ? t('settings.manageAds') || uiText("Gerir anúncios e créditos")
-                : t('settings.promoteYourBusiness') || uiText("Promova o seu negócio")
-            }
-            delay={0.42}
-            onClick={() => navigate('/advertising')}
-            badge={businessProfile ? `${businessProfile.credit_balance || 0} créditos` : undefined}
-            rightElement={
-              !businessProfile ? (
-                <Badge variant="default" className="bg-primary text-primary-foreground">
-                  {t('common.activate') || uiText("Ativar")}
-                </Badge>
-              ) : undefined
-            }
-          />
+          {canUsePaidPromotions() && (
+            <>
+              <Separator />
+              <SectionHeader title={t('settings.advertising') || uiText("Publicidade")} delay={0.41} />
+              <SettingItem
+                icon={Megaphone}
+                label={t('settings.advertisingSettings') || 'Publicidade'}
+                description={
+                  businessProfile
+                    ? t('settings.manageAds') || uiText("Gerir anúncios e créditos")
+                    : t('settings.promoteYourBusiness') || uiText("Promova o seu negócio")
+                }
+                delay={0.42}
+                onClick={() => navigate('/advertising')}
+                badge={businessProfile ? `${businessProfile.credit_balance || 0} créditos` : undefined}
+                rightElement={
+                  !businessProfile ? (
+                    <Badge variant="default" className="bg-primary text-primary-foreground">
+                      {t('common.activate') || uiText("Ativar")}
+                    </Badge>
+                  ) : undefined
+                }
+              />
+            </>
+          )}
 
           <Separator />
 

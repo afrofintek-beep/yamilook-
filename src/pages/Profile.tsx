@@ -1,5 +1,6 @@
 import { useBusinessRegistrationAccess } from '@/hooks/useBusinessRegistrationAccess';
 import { useWalletAccess } from '@/features/payment-point/WalletAccess';
+import { canUsePaidPromotions } from '@/lib/paid-promotions';
 import ProfileInitiatives from "@/features/social-initiatives/ProfileInitiatives";
 import { socialInitiativesEnabled } from "@/features/social-initiatives/api";
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
@@ -656,10 +657,12 @@ function ProfileContent() {
                   {businessAccess.data && <DropdownMenuItem onClick={() => navigate('/meus-negocios')} className="rounded-lg">
                     <Store className="w-4 h-4 mr-2" />{t('entry.myBusinesses')}
                   </DropdownMenuItem>}
-                  <DropdownMenuItem onClick={() => navigate('/advertising')} className="rounded-lg">
-                    <Megaphone className="w-4 h-4 mr-2" />
-                    {t('settings.advertisingSettings', 'Publicidade')}
-                  </DropdownMenuItem>
+                  {canUsePaidPromotions() && (
+                    <DropdownMenuItem onClick={() => navigate('/advertising')} className="rounded-lg">
+                      <Megaphone className="w-4 h-4 mr-2" />
+                      {t('settings.advertisingSettings', 'Publicidade')}
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onClick={() => navigate('/settings')} className="rounded-lg">
                     <Settings className="w-4 h-4 mr-2" />
                     {t('nav.settings')}
