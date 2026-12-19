@@ -49,7 +49,7 @@ function SalaInvites({ userId }: { userId: string }) {
     queryKey: ['mokubico-sala-invites', userId],
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase.from('mokubico_sala_invites')
-        .select('conversa_id, title')
+        .select('conversa_id, title, created_at')
         .eq('user_id', userId)
         .eq('status', 'pending')
         .order('created_at')
@@ -83,7 +83,8 @@ function SalaInvites({ userId }: { userId: string }) {
   useEffect(() => {
     if (!invites) return;
     const shown = notices.current;
-    const pending = new Set(invites.map(({ conversa_id }) => conversa_id));
+    const key = (row: { conversa_id: string; created_at: string }) => row.conversa_id + ':' + row.created_at;
+    const pending = new Set(invites.map(key));
     for (const [conversaId, toastId] of shown) {
       if (!pending.has(conversaId)) {
         toast.dismiss(toastId);
@@ -91,7 +92,7 @@ function SalaInvites({ userId }: { userId: string }) {
       }
     }
     for (const invite of invites) {
-      if (shown.has(invite.conversa_id)) continue;
+      if (shown.has(key(invite))) continue;
 
       const respond = async (accept: boolean) => {
         const { data, error } = await supabase.rpc('mokubico_respond_to_sala_invite', {
@@ -123,7 +124,7 @@ function SalaInvites({ userId }: { userId: string }) {
         <SalaInviteNotice invite={invite} respond={respond} />,
         { duration: Infinity, dismissible: false },
       );
-      shown.set(invite.conversa_id, toastId);
+      shown.set(key(invite), toastId);
     }
   }, [invites, queryClient, userId]);
 
