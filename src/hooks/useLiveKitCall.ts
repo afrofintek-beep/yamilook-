@@ -15,6 +15,31 @@ import { toast } from '@/hooks/use-toast';
 import { holdCallUpdates } from '@/lib/call-update-guard';
 import { reconcileDirectCalls } from '@/lib/direct-call-reconciliation';
 
+function cameraMessage(error: unknown) {
+  const name = (error as Error | null)?.name;
+  if (name === 'NotAllowedError' || name === 'SecurityError')
+    return uiText("Acesso à câmara bloqueado. Verifica a permissão da câmara nas definições da aplicação.");
+  if (name === 'NotReadableError' || name === 'AbortError')
+    return uiText("Não foi possível abrir a câmara. Fecha outras aplicações que a estejam a usar e tenta novamente.");
+  return uiText("A chamada continua por voz. Podes voltar a ligar a câmara.");
+}
+
+async function enableCamera(room: Room, active: () => boolean) {
+  const local = room.localParticipant;
+  try {
+    await local.setCameraEnabled(true);
+  } catch (error) {
+    const name = (error as Error | null)?.name;
+    if (!name || !['OverconstrainedError', 'NotReadableError', 'AbortError', 'NotSupportedError', 'OperationError'].includes(name)) throw error;
+    await new Promise(resolve => setTimeout(resolve, 350));
+    if (!active() || local.isCameraEnabled) return;
+    await local.setCameraEnabled(true, {
+      resolution: { width: 320, height: 240, frameRate: 15 },
+      facingMode: 'user',
+    }, { simulcast: false });
+  }
+}
+
 // Parallel setup tasks must retain their own failure stage.
 class CallSetupError extends Error {
   constructor(readonly stage: string, readonly originalError: unknown) {
@@ -232,10 +257,22 @@ export function useLiveKitCall() {
   }, [user, profile?.display_name, refresh, fail]);
 
   const startCamera = useCallback(async (room: Room, epoch: number) => {
-    try { await room.localParticipant.setCameraEnabled(true); }
-    catch {
-      if (roomRef.current === room && generation.current === epoch) {
-        toast({ title: uiText("Câmara indisponível"), description: uiText("A chamada continua por voz. Podes voltar a ligar a câmara.") });
+    if (parked.current || changingCamera.current === room) return;
+    changingCamera.current = room;
+    setState(s => ({ ...s, isCameraChanging: true }));
+    const active = () => roomRef.current === room && generation.current === epoch && !parked.current;
+    try {
+      await enableCamera(room, active);
+      if (roomRef.current === room && parked.current && room.localParticipant.isCameraEnabled)
+        await room.localParticipant.setCameraEnabled(false);
+    } catch (error) {
+      if (active()) {
+        toast({ title: uiText("Câmara indisponível"), description: cameraMessage(error) });
+      }
+    } finally {
+      if (changingCamera.current === room) {
+        changingCamera.current = null;
+        setState(s => ({ ...s, isCameraChanging: false }));
       }
     }
     // Permission may resolve after hangup or after a different call has started.
@@ -391,7 +428,8 @@ export function useLiveKitCall() {
       if (roomRef.current !== room || parked.current) return;
       processor.current?.stop(); processor.current = null; rawCamera.current = null;
       effects.current = { ...DEFAULT_EFFECTS };
-      await room.localParticipant.setCameraEnabled(enable);
+      if (enable) await enableCamera(room, () => roomRef.current === room && !parked.current);
+      else await room.localParticipant.setCameraEnabled(false);
       if (roomRef.current !== room) {
         room.localParticipant.getTrackPublication(sdkRef.current!.Track.Source.Camera)?.videoTrack?.stop();
         return;
@@ -401,12 +439,18 @@ export function useLiveKitCall() {
         return;
       }
       refresh(room);
-      if (user) await lifecycleRef.current.updateMediaStatus(id, user.id, undefined, room.localParticipant.isCameraEnabled);
-    } catch {
+      if (user) {
+        try {
+          await lifecycleRef.current.updateMediaStatus(id, user.id, undefined, room.localParticipant.isCameraEnabled);
+        } catch {
+          if (roomRef.current === room) toast({ title: uiText("Não foi possível sincronizar o estado da câmara.") });
+        }
+      }
+    } catch (error) {
       if (roomRef.current === room && !parked.current) {
         toast({
           title: uiText("Não foi possível alterar a câmara"),
-          description: enable ? uiText("A chamada continua por voz. Podes voltar a ligar a câmara.") : undefined,
+          description: enable ? cameraMessage(error) : undefined,
           variant: 'destructive',
         });
       }
