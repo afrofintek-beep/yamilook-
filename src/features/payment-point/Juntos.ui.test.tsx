@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { Juntos } from './Juntos';
+import { Juntos } from './JuntosWallet';
 
 const rpc = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ data: { groups: [], bills: [] }, error: null }),

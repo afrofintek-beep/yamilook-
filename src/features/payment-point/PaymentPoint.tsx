@@ -6,7 +6,7 @@ import { useMessageNotification } from '@/hooks/useMessageNotification';
 import { PaymentRejected } from './api';
 import { WalletSessionConfirmation } from './WalletSessionConfirmation';
 import { TransferSecurity, preferences } from './TransferSecurity';
-import { Juntos, JuntosOrder } from './Juntos';
+import { Juntos, JuntosOrder } from './JuntosWallet';
 import { WalletHeader, WalletNavigation } from './WalletNavigation';
 import { useHiddenBalance } from './useHiddenBalance';
 import { MovementHistory } from './MovementHistory';
