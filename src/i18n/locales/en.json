@@ -1,4 +1,5 @@
 {
+  "ota": {"title": "Update available", "hint": "Save your work before reloading YAMILOOK.", "later": "Later", "apply": "Update"},
   "brandTagline": "Life as it is.",
   "auth": {
     "login": "Sign In",

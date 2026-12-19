@@ -31,6 +31,15 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
+    {
+      name: 'web-release',
+      generateBundle() {
+        const sha = process.env.VERCEL_GIT_COMMIT_SHA || '';
+        if (/^[a-f0-9]{40}$/i.test(sha)) {
+          this.emitFile({ type: 'asset', fileName: 'web-release.json', source: JSON.stringify({ id: sha.slice(0, 12) }) });
+        }
+      },
+    },
     kosololaOtpRehearsal(),
     react(),
     publicSharing(),

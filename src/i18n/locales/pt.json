@@ -1,4 +1,5 @@
 {
+  "ota": {"title": "Actualização disponível", "hint": "Guarda o teu trabalho antes de recarregar a YAMILOOK.", "later": "Mais tarde", "apply": "Actualizar"},
   "brandTagline": "A vida como ela é.",
   "welcome": {
     "title": "Bem-vindo",
