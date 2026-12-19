@@ -75,6 +75,8 @@ npx cap sync
 npx cap open android   # ou ios
 ```
 
+Para TestFlight e App Review, consulta o [guia de distribuição iOS](docs/ios-distribution.md).
+
 ## Licença
 
 Proprietary © Yamilook.
