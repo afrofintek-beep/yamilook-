@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { canUsePaidPromotions } from '@/lib/paid-promotions';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, TrendingUp, Users, Hash, ArrowLeft, X } from 'lucide-react';
@@ -276,7 +277,7 @@ export default function Discover() {
           <LocalBusinessSection 
             userCity={userCity}
             userMarket={userMarket}
-            onViewAll={() => navigate('/advertising')}
+            onViewAll={canUsePaidPromotions() ? () => navigate('/advertising') : undefined}
           />
         )}
 

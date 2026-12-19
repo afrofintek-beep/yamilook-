@@ -1,6 +1,7 @@
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { PostText } from '@/components/feed/PostText';
 import { sharePostLink } from '@/lib/post-sharing';
+import { canUsePaidPromotions } from '@/lib/paid-promotions';
 import { useState, useRef, useCallback, useEffect, memo, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -307,10 +308,12 @@ export const PostCard = memo(function PostCard({ mediaPriority = false, post, on
             )}
             {isOwner ? (
               <>
-                <DropdownMenuItem onClick={() => navigate(`/advertising?promote=${post.id}`)}>
-                  <Megaphone className="w-4 h-4 mr-2" />
-                  {t('feed.promotePost', 'Promover')}
-                </DropdownMenuItem>
+                {canUsePaidPromotions() && (
+                  <DropdownMenuItem onClick={() => navigate(`/advertising?promote=${post.id}`)}>
+                    <Megaphone className="w-4 h-4 mr-2" />
+                    {t('feed.promotePost', 'Promover')}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={() => { setEditEverOpened(true); setShowEdit(true); }}>
                   <Pencil className="w-4 h-4 mr-2" />
                   {t('feed.editPost', 'Editar publicação')}
