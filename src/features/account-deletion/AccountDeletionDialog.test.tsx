@@ -25,14 +25,14 @@ function renderDialog() {
 
 it('shows the processing time and submits only after confirmation, then shows the receipt', async () => {
   vi.mocked(accountDeletion)
-    .mockResolvedValueOnce({ processingDays: 30, request: null })
+    .mockResolvedValueOnce({ processingDays: 7, request: null })
     .mockResolvedValueOnce({
-      processingDays: 30,
-      request: { id: 'receipt-123', requested_at: '2026-12-19T07:00:00Z', processing_days: 30 },
+      processingDays: 7,
+      request: { id: 'receipt-123', requested_at: '2026-12-19T07:00:00Z', processing_days: 7 },
     });
   const user = renderDialog();
   await user.click(screen.getByRole('button', { name: 'Delete account' }));
-  expect(await screen.findByText(/up to 30 calendar days/i)).toBeInTheDocument();
+  expect(await screen.findByText(/up to 7 calendar days/i)).toBeInTheDocument();
   expect(accountDeletion).toHaveBeenCalledTimes(1);
 
   await user.click(screen.getByRole('button', { name: 'Request permanent deletion' }));

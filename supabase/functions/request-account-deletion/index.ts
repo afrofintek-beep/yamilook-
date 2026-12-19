@@ -34,9 +34,7 @@ Deno.serve(async (request: Request) => {
     const userId = data.user?.id;
     if (error || !userId) return reply({ error: 'unauthenticated' }, 401);
 
-    const configuredDays = Number(Deno.env.get('YAMILOOK_ACCOUNT_DELETION_PROCESSING_DAYS'));
-    const processingDays = Number.isInteger(configuredDays) && configuredDays > 0 && configuredDays <= 32767
-      ? configuredDays : null;
+    const processingDays = 7;
     const db = createClient(url, serviceKey, options);
     const lookup = () => db.from('account_deletion_requests').select(fields).eq('user_id', userId).maybeSingle();
     const state = (receipt: unknown) => reply({ processingDays, request: receipt });
@@ -44,7 +42,7 @@ Deno.serve(async (request: Request) => {
     const existing = await lookup();
     if (existing.error) throw new Error('lookup');
     if (existing.data || action === 'status') return state(existing.data);
-    if (processingDays === null) return reply({ error: 'unavailable' }, 503);
+
 
     const { error: writeError } = await db.from('account_deletion_requests').upsert({
       user_id: userId,
