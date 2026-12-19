@@ -1,4 +1,6 @@
 import { PhoneAccess } from '@/features/phone-access/PhoneAccess';
+import { AccountDeletionDialog } from '@/features/account-deletion/AccountDeletionDialog';
+import { Capacitor } from '@capacitor/core';
 import { AdminAreasLink } from '@/features/admin-areas/AdminAreas';
 import { AccessDashboardLink } from '@/features/access-dashboard/AccessDashboardLink';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
@@ -732,15 +734,15 @@ export default function Settings() {
             </AlertDialogContent>
           </AlertDialog>
 
-          <AlertDialog>
+          {user && Capacitor.getPlatform() === 'ios' ? (
+            <AccountDeletionDialog
+              key={user.id}
+              userId={user.id}
+              trigger={<SettingItem icon={Trash2} label={t('settings.deleteAccount')} danger delay={0.54} onClick={() => {}} />}
+            />
+          ) : <AlertDialog>
             <AlertDialogTrigger asChild>
-              <SettingItem
-                icon={Trash2}
-                label={t('settings.deleteAccount')}
-                danger
-                delay={0.54}
-                onClick={() => {}}
-              />
+              <SettingItem icon={Trash2} label={t('settings.deleteAccount')} danger delay={0.54} onClick={() => {}} />
             </AlertDialogTrigger>
             <AlertDialogContent className="rounded-2xl">
               <AlertDialogHeader>
@@ -769,7 +771,7 @@ export default function Settings() {
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
-          </AlertDialog>
+          </AlertDialog>}
 
           {/* App Version Footer */}
           <motion.div
