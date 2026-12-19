@@ -66,6 +66,7 @@
     }
   ],
   "headers": [
+    { "source": "/web-release.json", "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }] },
     { "source": "/retomar", "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }] },
     { "source": "/app/retomar", "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }] },
     {
