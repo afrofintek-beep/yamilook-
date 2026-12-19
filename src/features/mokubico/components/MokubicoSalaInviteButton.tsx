@@ -6,8 +6,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { uiText } from '@/i18n/ui-copy';
 import { MokubicoInviteSheet, type InvitedUser } from './MokubicoInviteSheet';
 
-export function MokubicoSalaInviteButton({ conversaId }: { conversaId: string }) {
-  const [excludedIds, setExcludedIds] = useState<Set<string> | null>(null);
+export function MokubicoSalaInviteButton({ conversaId, present }: { conversaId: string; present: ReadonlySet<string> }) {
+  const [states, setStates] = useState<Map<string, string> | null>(null);
   const [loading, setLoading] = useState(false);
 
   const openPicker = async () => {
@@ -15,15 +15,42 @@ export function MokubicoSalaInviteButton({ conversaId }: { conversaId: string })
     try {
       const [guests, invites] = await Promise.all([
         supabase.from('mokubico_conversa_guests').select('user_id').eq('conversa_id', conversaId),
-        supabase.from('mokubico_sala_invites').select('user_id').eq('conversa_id', conversaId),
+        supabase.from('mokubico_sala_invites').select('user_id,status').eq('conversa_id', conversaId),
       ]);
       if (guests.error || invites.error) {
         toast.error(uiText("Não foi possível convidar."));
         return;
       }
-      setExcludedIds(new Set([...guests.data, ...invites.data].map(({ user_id }) => user_id)));
+      const next = new Map<string, string>();
+      for (const row of invites.data) next.set(row.user_id, row.status);
+      for (const row of guests.data) next.set(row.user_id, 'guest');
+      setStates(next);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const remind = async (id: string) => {
+    try {
+      if (states?.get(id) === 'pending') {
+        const client = supabase as unknown as {
+          rpc(name: 'mokubico_resend_sala', args: { p_conversa: string; p_user: string }): Promise<{ data: boolean; error: unknown }>;
+        };
+        const { data, error } = await client.rpc('mokubico_resend_sala', { p_conversa: conversaId, p_user: id });
+        if (error) throw error;
+        if (data) toast.success(uiText("Convite reenviado."));
+        else toast.info(uiText("Verifica se o convite continua pendente e aguarda um minuto entre envios."));
+        await openPicker();
+        return;
+      }
+      const url = new URL('/mokubico/conversa/' + conversaId, window.location.origin).href;
+      if (navigator.share) await navigator.share({ title: 'MOKUBICO', url });
+      else {
+        await navigator.clipboard.writeText(url);
+        toast.success(uiText("Link copiado."));
+      }
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) toast.error(uiText("Não foi possível enviar o convite."));
     }
   };
 
@@ -61,9 +88,9 @@ export function MokubicoSalaInviteButton({ conversaId }: { conversaId: string })
         <UserPlus className="h-4 w-4" aria-hidden="true" />
         {uiText("Convidar pessoas")}
       </Button>
-      {excludedIds && (
-        <MokubicoInviteSheet open selected={[]} excludedIds={excludedIds} requireSelection
-          onOpenChange={(open) => { if (!open) setExcludedIds(null); }}
+      {states && (
+        <MokubicoInviteSheet open selected={[]} states={states} present={present} remind={remind} requireSelection
+          onOpenChange={(open) => { if (!open) setStates(null); }}
           onConfirm={sendInvites} />
       )}
     </>
