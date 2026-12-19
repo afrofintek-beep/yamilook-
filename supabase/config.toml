@@ -24,6 +24,10 @@ verify_jwt = false
 [functions.export-user-data]
 verify_jwt = false
 
+# The handler verifies the caller with Supabase Auth before accessing the private queue.
+[functions.request-account-deletion]
+verify_jwt = false
+
 [functions.create-appypay-payment]
 verify_jwt = false
 
