@@ -32,11 +32,13 @@ Deno.serve(async req => {
     if (!apnsConfig()) return reply({ error: 'not_configured' }, 503);
     if (body.action === 'subscribe') {
       if (body.expectedUserId !== user.id) return reply({ error: 'session_changed' }, 409);
-      if (!deviceToken(body.token)) return reply({ error: 'token' }, 400);
+      // Capacitor iOS encodes bytes with %02X. Store one canonical token per device.
+      const token = typeof body.token === 'string' ? body.token.toLowerCase() : null;
+      if (!deviceToken(token)) return reply({ error: 'token' }, 400);
       // A renewed OS token replaces the previous token for this login session.
       // Conflicting ownership fails closed, without silently transferring devices.
       const { error } = await db.from('native_call_devices').upsert({ user_id: user.id, session_id: session,
-        token: body.token, expires_at: new Date(Date.now() + 30 * 86400000).toISOString() }, { onConflict: 'session_id' });
+        token, expires_at: new Date(Date.now() + 30 * 86400000).toISOString() }, { onConflict: 'session_id' });
       if (error) throw error;
       return reply({ ok: true });
     }
