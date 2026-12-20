@@ -43,7 +43,7 @@ Deno.serve(async req => {
     if (body.action !== 'send' || typeof body.callId !== 'string' || !UUID.test(body.callId)) return reply({ error: 'request' }, 400);
     const { data: call, error: ce } = await db.from('calls').select('id,status,initiator_id,created_at').eq('id', body.callId).maybeSingle();
     if (ce) throw ce;
-    if (!activeCall(call, user.id)) return reply({ error: 'call_unavailable' }, 403);
+    if (!call || !activeCall(call, user.id)) return reply({ error: 'call_unavailable' }, 403);
     const { data: people, error: pe } = await db.from('call_participants').select('user_id').eq('call_id', call.id).eq('status', 'ringing').neq('user_id', user.id);
     if (pe) throw pe;
     let sent = 0;
