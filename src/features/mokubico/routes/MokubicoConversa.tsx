@@ -157,15 +157,15 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
     : room.connecting ? uiText("A entrar…") : uiText("Sem ligação");
 
   return (
-    <div className="flex flex-col h-screen-safe overflow-hidden bg-background">
+    <div className="fixed inset-x-0 top-0 flex h-screen-safe min-w-0 flex-col overflow-hidden overscroll-none [@media(max-height:540px)]:overflow-y-auto [@media(max-height:540px)]:[&>section]:min-h-32 bg-background pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
       <AudioInterruption stream={room.micStream} muted={!room.micOn || paused} recover={room.recoverAudio} />
       {paused && !directBusy && <Button onClick={() => setPaused(false)}>{uiText("Retomar chamada")}</Button>}
       {directBusy && <p role="status">{uiText("Chamada em curso no KOSOLOLA")}</p>}
       {/* Header */}
-      <header className="flex items-center gap-3 px-4 min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] border-b border-border safe-top shrink-0">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-1 sm:flex-nowrap sm:gap-3 sm:px-4 sm:pb-0 min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] border-b border-border safe-top shrink-0">
         <button aria-label={uiText("Voltar")} onClick={() => navigate(`/mokubico/${conversa?.space ?? ''}`)} className="p-1 -ml-1"><ArrowLeft className="h-5 w-5" /></button>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-sm font-bold truncate">{conversa?.title || uiText("Conversa")}</h1>
+        <div className="min-w-0 basis-[calc(100%-2.5rem)] grow py-1 sm:flex-1">
+          <h1 className="text-sm font-bold line-clamp-2 [overflow-wrap:anywhere] sm:line-clamp-1">{conversa?.title || uiText("Conversa")}</h1>
           <p className="text-[11px] text-muted-foreground flex items-center gap-1">
             <Users className="h-3 w-3" />{' '}
             {ended
@@ -176,10 +176,12 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
           </p>
         </div>
         {isHost && !ended && conversa?.space === 'sala' && (
-          <MokubicoSalaInviteButton conversaId={id} present={new Set(room.connected ? room.peers.map(peer => peer.id) : [])} />
+          <div className="ml-auto flex min-w-0 max-w-full [&>button]:h-auto [&>button]:min-h-10 [&>button]:max-w-full [&>button]:whitespace-normal">
+            <MokubicoSalaInviteButton conversaId={id} present={new Set(room.connected ? room.peers.map(peer => peer.id) : [])} />
+          </div>
         )}
         {isHost && !ended && (
-          <Button size="sm" variant="destructive" className="rounded-full h-8" onClick={endConversa} disabled={endMutation.isPending}>
+          <Button size="sm" variant="destructive" className="rounded-full min-h-10 h-auto max-w-full whitespace-normal" onClick={endConversa} disabled={endMutation.isPending}>
             {endMutation.isPending ? uiText("A terminar…") : uiText("Terminar")}
           </Button>
         )}
@@ -202,7 +204,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
 
       {/* Text chat */}
       <div ref={messagesViewportRef} hidden={showExpanded}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-2">
+        className="min-h-0 [@media(max-height:540px)]:min-h-24 min-w-0 flex-1 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] px-4 py-3 space-y-2">
         {room.messages.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-8">{uiText("Sê o primeiro a escrever.")}</p>
         ) : (
@@ -277,7 +279,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
                 onValueChange={setText}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) send(); }}
                 placeholder={uiText("Escreve uma mensagem…")}
-                className="h-11 min-w-0 rounded-full"
+                className="h-11 min-w-0 flex-1 rounded-full text-base sm:text-sm"
               />
               <Button size="icon" className="rounded-full h-11 w-11 shrink-0" onClick={send} disabled={!text.trim()} aria-label={uiText("Enviar mensagem")}>
                 <Send className="h-5 w-5" />
