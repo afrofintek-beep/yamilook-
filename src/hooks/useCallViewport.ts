@@ -6,6 +6,10 @@ export function useCallViewport(rootRef: RefObject<HTMLDivElement>) {
 
   useLayoutEffect(() => {
     const visual = window.visualViewport;
+    // Contain iOS edge bounce only for the lifetime of the full-screen call.
+    const page = document.documentElement;
+    const previousOverscroll = page.style.overscrollBehaviorX;
+    page.style.overscrollBehaviorX = 'none';
     let baseline = window.innerHeight;
     let lastWidth = window.innerWidth;
     const fit = () => {
@@ -18,6 +22,12 @@ export function useCallViewport(rootRef: RefObject<HTMLDivElement>) {
       baseline = Math.max(baseline, window.innerHeight, height);
       const root = rootRef.current;
       if (!root) return;
+      // Keep the whole call aligned when WebKit pans the visual viewport.
+      root.style.width = `${visual?.width || width}px`;
+      root.style.left = `${visual?.offsetLeft ?? 0}px`;
+      root.style.right = 'auto';
+      root.style.overscrollBehaviorX = 'none';
+      root.style.touchAction = 'pan-y pinch-zoom';
       root.style.height = `${height}px`;
       root.style.top = `${visual?.offsetTop ?? 0}px`;
       const focused = document.activeElement;
@@ -31,6 +41,7 @@ export function useCallViewport(rootRef: RefObject<HTMLDivElement>) {
     document.addEventListener('focusin', fit);
     document.addEventListener('focusout', fit);
     return () => {
+      page.style.overscrollBehaviorX = previousOverscroll;
       visual?.removeEventListener('resize', fit);
       visual?.removeEventListener('scroll', fit);
       window.removeEventListener('resize', fit);
