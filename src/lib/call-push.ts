@@ -94,6 +94,7 @@ export async function refreshCallPush(userId: string) {
 }
 export async function notifyIncomingCall(callId: string) {
   // Do not fail an otherwise working call if push delivery is unavailable.
+  void import('@/features/native-push/client').then(({ nativeApi }) => nativeApi({ action: 'send', callId })).catch(() => {});
   try { await api({ action: 'send', callId }); }
   catch { console.warn('Alerta push indisponível; a chamada continua na aplicação.'); }
 }

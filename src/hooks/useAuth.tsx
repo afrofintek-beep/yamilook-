@@ -412,6 +412,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async (scope: 'global' | 'local' = 'local') => {
+    const { disableNativePush } = await import('@/features/native-push/client');
+    await disableNativePush();
     if (window.location.pathname.startsWith('/papos-app')) {
       const { disableCallPush } = await import('@/lib/call-push');
       await disableCallPush();

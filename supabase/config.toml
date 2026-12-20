@@ -213,3 +213,7 @@ verify_jwt = false
 # Requires the dedicated server-side reconciliation token.
 [functions.massa-unitel-reconcile]
 verify_jwt = false
+
+# getUser verifies the caller's JWT before all operations.
+[functions.native-call-push]
+verify_jwt = false

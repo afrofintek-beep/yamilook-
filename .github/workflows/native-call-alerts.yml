@@ -1,0 +1,30 @@
+name: Native call alert checks
+on:
+  pull_request:
+    paths:
+      - 'src/features/native-push/**'
+      - 'src/lib/call-push*'
+      - 'supabase/functions/native-call-push/**'
+      - 'supabase/migrations/20261220213016_native_call_push.sql'
+      - 'tests/native-push/**'
+      - '.github/workflows/native-call-alerts.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/features/native-push/client.test.ts src/lib/call-push.test.ts
+      - run: node --test tests/native-push/database.test.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --no-config --no-lock --node-modules-dir=none supabase/functions/native-call-push/index.ts

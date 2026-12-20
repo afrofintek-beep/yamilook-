@@ -445,6 +445,7 @@ export function useCalls({ loadHistory = true }: { loadHistory?: boolean } = {})
     const onOnline = () => { void checkForRingingCall(); };
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('online', onOnline);
+    window.addEventListener('yamilook:native-call-alert', onOnline);
     void checkForRingingCall();
     pollIntervalId = setInterval(pollIfDue, 2000);
 
@@ -520,6 +521,7 @@ export function useCalls({ loadHistory = true }: { loadHistory?: boolean } = {})
       navigator.serviceWorker?.removeEventListener('message', onPushClick);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('yamilook:native-call-alert', onOnline);
       if (pollIntervalId) {
         clearInterval(pollIntervalId);
       }
