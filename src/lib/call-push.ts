@@ -46,6 +46,8 @@ export async function enableCallPush(userId: string, publicKey: string) {
   } catch (error) { await subscription.unsubscribe(); throw error; }
 }
 export async function disableCallPush() {
+  const { disableNativePush } = await import('@/features/native-push/client');
+  await disableNativePush();
   if (!('serviceWorker' in navigator)) return;
   const reg = await navigator.serviceWorker.getRegistration('/papos-app/');
   if (!reg || new URL(reg.scope).pathname !== '/papos-app/') return;
@@ -94,6 +96,7 @@ export async function refreshCallPush(userId: string) {
 }
 export async function notifyIncomingCall(callId: string) {
   // Do not fail an otherwise working call if push delivery is unavailable.
+  void import('@/features/native-push/client').then(({ nativeApi }) => nativeApi({ action: 'send', callId })).catch(() => {});
   try { await api({ action: 'send', callId }); }
   catch { console.warn('Alerta push indisponível; a chamada continua na aplicação.'); }
 }

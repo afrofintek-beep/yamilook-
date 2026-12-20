@@ -1,3 +1,4 @@
+import { NativePushSettings } from '@/features/native-push/NativePush';
 import { PhoneAccess } from '@/features/phone-access/PhoneAccess';
 import { AccountDeletionDialog } from '@/features/account-deletion/AccountDeletionDialog';
 import { Capacitor } from '@capacitor/core';
@@ -794,6 +795,7 @@ export default function Settings() {
           </SheetHeader>
           <ScrollArea className="min-h-0 flex-1 [&_[data-radix-scroll-area-viewport]]:overscroll-y-contain">
             <div className="p-4 space-y-4">
+              <NativePushSettings />
               {/* Message Notifications */}
               <div className="space-y-2">
                 <h4 className="text-sm font-medium text-muted-foreground px-1">{t('settings.messageNotifications')}</h4>

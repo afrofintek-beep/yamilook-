@@ -1,3 +1,4 @@
+import { NativePushRuntime } from '@/features/native-push/NativePush';
 import { profileHandoff } from "@/lib/profile-handoff";
 import MaguelaLogin from "./pages/MaguelaLogin";
 import { AdminAreaGuard, AdminAreaPage } from '@/features/admin-areas/AdminAreas';
@@ -537,7 +538,7 @@ function AppContent() {
       <KosololaProfileGuard>
       <FriendRequestAlerts>
       <OnlineStatusTracker />
-      <GlobalMessageNotifier />
+      <GlobalMessageNotifier /><NativePushRuntime />
       <GlobalLiveInviteNotifier />
       <GlobalMokubicoSalaInvites />
       <WalletAccessGate silent><KumbuEarnNotifier /></WalletAccessGate>
