@@ -26,7 +26,7 @@ case "${1:-}" in
     fi
     ;;
   sign)
-    require APPLE_TEAM_ID IOS_DISTRIBUTION_P12_BASE64 IOS_DISTRIBUTION_P12_PASSWORD IOS_APP_STORE_PROFILE_BASE64
+    require APPLE_TEAM_ID IOS_DISTRIBUTION_P12_BASE64 IOS_DISTRIBUTION_P12_PASSWORD
     umask 077
     signing_dir="$(mktemp -d "$RUNNER_TEMP/yamilook-signing.XXXXXX")"
     trap 'rm -rf "$signing_dir"' EXIT
@@ -34,7 +34,12 @@ case "${1:-}" in
     keychain_password="$(openssl rand -hex 32)"
 
     printf '%s' "$IOS_DISTRIBUTION_P12_BASE64" | base64 -D > "$signing_dir/distribution.p12"
-    printf '%s' "$IOS_APP_STORE_PROFILE_BASE64" | base64 -D > "$signing_dir/profile.mobileprovision"
+    if ! REVIEW_OPERATION=download-profile PROFILE_PATH="$signing_dir/profile.mobileprovision" node scripts/ios-app-review.mjs; then
+      echo 'Cannot fetch the active profile from Apple. Checking the stored profile instead.' >&2
+      require IOS_APP_STORE_PROFILE_BASE64
+      printf '%s' "$IOS_APP_STORE_PROFILE_BASE64" | base64 -D > "$signing_dir/profile.mobileprovision"
+    fi
+    unset ASC_PRIVATE_KEY ASC_KEY_ID ASC_ISSUER_ID
     security cms -D -i "$signing_dir/profile.mobileprovision" > "$signing_dir/profile.plist"
     profile_uuid="$(python3 - "$signing_dir/profile.plist" "$bundle_id" "$APPLE_TEAM_ID" <<'PY'
 import datetime
