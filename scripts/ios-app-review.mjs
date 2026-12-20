@@ -1,4 +1,4 @@
-import { appendFile } from 'node:fs/promises';
+import { appendFile, writeFile } from 'node:fs/promises';
 import { sign } from 'node:crypto';
 
 const apiOrigin = 'https://api.appstoreconnect.apple.com';
@@ -177,7 +177,22 @@ async function run() {
 }
 
 try {
-  await run();
+  if (operation === 'download-profile') {
+    const name = 'YAMILOOK iOS App Store CI';
+    const { data } = await apple('/v1/profiles', { query: {
+      'filter[name]': name, 'filter[profileType]': 'IOS_APP_STORE',
+      limit: '100',
+    } });
+    const matches = data.filter(p => p.attributes.name === name &&
+      p.attributes.profileType === 'IOS_APP_STORE' && p.attributes.profileState === 'ACTIVE');
+    if (matches.length !== 1) throw new Error('Expected one active YAMILOOK iOS App Store CI profile.');
+    const profile = await apple('/v1/profiles/' + encodeURIComponent(matches[0].id));
+    const content = profile.data.attributes.profileContent;
+    if (!content) throw new Error('Missing signed Apple provisioning profile.');
+    await writeFile(process.env.PROFILE_PATH, Buffer.from(content, 'base64'), { flag: 'wx', mode: 0o600 });
+  } else {
+    await run();
+  }
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
