@@ -54,6 +54,8 @@ if (team_id not in profile['TeamIdentifier'] or
 if (profile.get('ProvisionedDevices') or profile.get('ProvisionsAllDevices') or
         entitlements.get('get-task-allow') is not False):
     sys.exit('Use an App Store distribution provisioning profile.')
+if entitlements.get('aps-environment') != 'production':
+    sys.exit('Enable Push Notifications on com.yamilook.app and renew IOS_APP_STORE_PROFILE_BASE64 for production APNs.')
 expiration = profile['ExpirationDate'].replace(tzinfo=datetime.timezone.utc)
 if expiration <= datetime.datetime.now(datetime.timezone.utc):
     sys.exit('The Apple provisioning profile has expired.')

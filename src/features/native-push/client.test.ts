@@ -10,7 +10,7 @@ beforeEach(() => {
  mock.session.mockResolvedValue({ data: { session: { user: { id: 'alice' }, access_token: 'test-session-token' } } });
  mock.invoke.mockResolvedValue({ data: { ok: true } });
  mock.add.mockImplementation(async (name, cb) => { mock.listeners.set(name, cb); return { remove: mock.remove }; });
- mock.register.mockImplementation(async () => mock.listeners.get('registration')?.({ value: 'a'.repeat(64) }));
+ mock.register.mockImplementation(async () => mock.listeners.get('registration')?.({ value: 'A'.repeat(64) }));
 });
 it('saves consent only after registration and server subscription succeed', async () => {
  await enableNativePush('alice'); expect(wantsNativePush('alice')).toBe(true);

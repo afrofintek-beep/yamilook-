@@ -25,7 +25,7 @@ export function registerNativePush(userId: string): Promise<void> {
       const token = await new Promise<string>((resolve, reject) => {
         timer = setTimeout(() => reject(new Error('O iPhone não respondeu ao pedido de notificações. Tenta novamente.')), 12000);
         void (async () => {
-          success = await PushNotifications.addListener('registration', value => resolve(value.value));
+          success = await PushNotifications.addListener('registration', value => resolve(value.value.toLowerCase()));
           if (finished) { await success.remove(); return; }
           failure = await PushNotifications.addListener('registrationError', () => reject(new Error('O registo de notificações da Apple falhou.')));
           if (finished) { await failure.remove(); return; }
