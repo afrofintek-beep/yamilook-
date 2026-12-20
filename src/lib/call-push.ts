@@ -46,8 +46,6 @@ export async function enableCallPush(userId: string, publicKey: string) {
   } catch (error) { await subscription.unsubscribe(); throw error; }
 }
 export async function disableCallPush() {
-  const { disableNativePush } = await import('@/features/native-push/client');
-  await disableNativePush();
   if (!('serviceWorker' in navigator)) return;
   const reg = await navigator.serviceWorker.getRegistration('/papos-app/');
   if (!reg || new URL(reg.scope).pathname !== '/papos-app/') return;
