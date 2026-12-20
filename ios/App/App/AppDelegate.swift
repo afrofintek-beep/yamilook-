@@ -1,4 +1,5 @@
 import UIKit
+import AudioToolbox
 import Capacitor
 
 @UIApplicationMain
@@ -7,7 +8,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        if let controller = window?.rootViewController as? CAPBridgeViewController {
+            _ = controller.view
+            controller.bridge?.registerPluginInstance(YamilookVibrationPlugin())
+        }
         return true
     }
 
@@ -54,4 +58,22 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
+}
+
+@objc(YamilookVibrationPlugin)
+public final class YamilookVibrationPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "YamilookVibrationPlugin"
+    public let jsName = "YamilookVibration"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "pulse", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func pulse(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if UIApplication.shared.applicationState == .active {
+                AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+            }
+            call.resolve()
+        }
+    }
 }
