@@ -1,3 +1,4 @@
+import { supportsVibration } from '@/lib/vibration';
 import { NativePushSettings } from '@/features/native-push/NativePush';
 import { PhoneAccess } from '@/features/phone-access/PhoneAccess';
 import { AccountDeletionDialog } from '@/features/account-deletion/AccountDeletionDialog';
@@ -148,7 +149,7 @@ export default function Settings() {
   const { businessProfile } = useAdvertising();
   const { notify, playNotificationSound, triggerVibration } = useMessageNotification();
   const { isAdmin } = useAdmin();
-  const isVibrationSupported = typeof navigator !== 'undefined' && 'vibrate' in navigator;
+  const isVibrationSupported = supportsVibration();
   const [signingOut, setSigningOut] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
@@ -845,7 +846,10 @@ export default function Settings() {
                     <Switch
                       checked={isVibrationSupported && (settings?.vibration_enabled ?? true)}
                       disabled={!isVibrationSupported}
-                      onCheckedChange={(v) => handleToggleSetting('vibration_enabled', v)}
+                      onCheckedChange={(v) => {
+                        handleToggleSetting('vibration_enabled', v);
+                        if (v) triggerVibration('message');
+                      }}
                     />
                   }
                 />
@@ -928,7 +932,10 @@ export default function Settings() {
                   rightElement={
                     <Switch
                       checked={settings?.call_vibration_enabled ?? true}
-                      onCheckedChange={(v) => handleToggleSetting('call_vibration_enabled', v)}
+                      onCheckedChange={(v) => {
+                        handleToggleSetting('call_vibration_enabled', v);
+                        if (v) triggerVibration('message');
+                      }}
                     />
                   }
                 />

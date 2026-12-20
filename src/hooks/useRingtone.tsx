@@ -1,3 +1,4 @@
+import { supportsVibration as isVibrationSupported, playVibration } from '@/lib/vibration';
 import { useEffect, useRef, useCallback } from 'react';
 import { useSettings } from './useSettings';
 import { getSharedAudioContext } from '@/lib/audio-context';
@@ -98,16 +99,12 @@ const VIBRATION_PATTERNS = {
   silent: [],
 };
 
-// Check if Vibration API is supported
-const isVibrationSupported = (): boolean => {
-  return 'vibrate' in navigator;
-};
 
 // Trigger vibration
 const vibrate = (pattern: number | number[]): boolean => {
   if (isVibrationSupported() && pattern && (Array.isArray(pattern) ? pattern.length > 0 : pattern > 0)) {
     try {
-      return navigator.vibrate(pattern);
+      return playVibration(pattern);
     } catch (error) {
       console.warn('[Vibration] Error triggering vibration:', error);
       return false;
@@ -120,7 +117,7 @@ const vibrate = (pattern: number | number[]): boolean => {
 const stopVibration = (): void => {
   if (isVibrationSupported()) {
     try {
-      navigator.vibrate(0);
+      playVibration(0);
     } catch (error) {
       console.warn('[Vibration] Error stopping vibration:', error);
     }

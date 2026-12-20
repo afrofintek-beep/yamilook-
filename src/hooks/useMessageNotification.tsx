@@ -1,3 +1,4 @@
+import { supportsVibration as isVibrationSupported, playVibration } from '@/lib/vibration';
 import { useCallback, useEffect, useRef } from 'react';
 import { useSettings } from './useSettings';
 import { SoundName, SOUND_PLAYERS } from '@/lib/notification-sounds';
@@ -9,10 +10,6 @@ const VIBRATION_PATTERNS = {
   mention: [100, 30, 100, 30, 100],
 };
 
-// Check if Vibration API is supported
-const isVibrationSupported = (): boolean => {
-  return typeof navigator !== 'undefined' && 'vibrate' in navigator;
-};
 
 // Check if current time is within quiet hours
 const isInQuietHours = (
@@ -153,7 +150,7 @@ export function useMessageNotification() {
     if (!isVibrationSupported()) return false;
     
     try {
-      return navigator.vibrate(VIBRATION_PATTERNS[pattern]);
+      return playVibration(VIBRATION_PATTERNS[pattern]);
     } catch (error) {
       console.warn('[MessageNotification] Error triggering vibration:', error);
       return false;
