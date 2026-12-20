@@ -26,7 +26,9 @@ create index native_call_deliveries_recent on public.native_call_deliveries(devi
 -- Caller is supplied only by the server after getUser validates its JWT.
 -- Locked device row serializes deduplication and rate limits across requests.
 create function public.claim_native_call_push(p_call uuid, p_device uuid, p_caller uuid)
-returns text language plpgsql security invoker set search_path = '' as $$
+-- Definer is required to inspect auth.sessions, which service_role cannot read.
+-- EXECUTE is restricted to service_role below; all relations are qualified.
+returns text language plpgsql security definer set search_path = '' as $$
 declare d public.native_call_devices;
 begin
  select * into d from public.native_call_devices where id=p_device for update;

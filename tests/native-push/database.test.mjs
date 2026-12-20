@@ -20,7 +20,12 @@ test('native delivery enforces eligibility, expiry, blocking, session validity, 
  await db.query('insert into calls values($1,$2,$3,now())',[id(n),id(1),'ringing']);
  await db.query('insert into call_participants values($1,$2,$3)',[id(n),id(2),'ringing']);
  };
- const claim = async (n,caller=1) => (await db.query('select claim_native_call_push($1,$2,$3) as token',[id(n),id(4),id(caller)])).rows[0].token;
+ const claim = async (n,caller=1) => {
+   await db.exec('set role service_role');
+   try { return (await db.query('select claim_native_call_push($1,$2,$3) as token',[id(n),id(4),id(caller)])).rows[0].token; }
+   finally { await db.exec('reset role'); }
+ };
+ assert.equal((await db.query("select has_table_privilege('service_role','auth.sessions','select') as allowed")).rows[0].allowed,false);
  await call(10);assert.equal(await claim(10,2),null);assert.equal(await claim(10),'a'.repeat(64));assert.equal(await claim(10),null);
  await call(11);await db.exec("update calls set status='ended' where id='"+id(11)+"'");assert.equal(await claim(11),null);
  await call(12);await db.exec("update calls set created_at=now()-interval '2 minutes' where id='"+id(12)+"'");assert.equal(await claim(12),null);
