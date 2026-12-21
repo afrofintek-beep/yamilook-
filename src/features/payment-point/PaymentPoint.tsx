@@ -1,3 +1,4 @@
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { AmountInput } from './AmountInput';
 import { useReceiveLabels } from '@/features/payment-point/receive-labels';
 import { useAppSurface } from '@/lib/app-surface';
@@ -30,12 +31,19 @@ import { UnitelMoneySandbox } from './UnitelMoneySandbox';
 import { useUnitelLabels } from './unitel-labels';
 import type { UnitelAttempt } from './unitel-api';
 
-const labels: Record<string, string> = {
-  pending: 'Pendente', processing: 'Em processamento', completed: 'Concluído', rejected: 'Rejeitado',
-  cancelled: 'Cancelado', paid: 'Pagamento confirmado', refunded: 'Reembolsado',
-  topup: 'Carregamento de teste', payment: 'Pagamento', refund: 'Reembolso', reserve: 'Reserva para levantamento',
-  withdrawal_completed: 'Levantamento de teste', withdrawal_rejected: 'Reserva devolvida', withdrawal_cancel_withdrawal: 'Reserva devolvida',
-};
+function orderStatus(status: string) {
+  switch (status) {
+    case 'pending': return uiText('Pendente');
+    case 'processing': return uiText('Em processamento');
+    case 'completed': return uiText('Concluído');
+    case 'rejected': return uiText('Rejeitado');
+    case 'cancelled': return uiText('Cancelado');
+    case 'paid': return uiText('Pagamento confirmado');
+    case 'refunded': return uiText('Reembolsado');
+    case 'expired': return uiText('Expirado');
+    default: return uiText('Indisponível');
+  }
+}
 
 const feeReferences = [
   { name: 'Angola · BFA Multicaixa', rate: '1,00', terms: 'TPA físico ou virtual. Tecto de 12.000,00 Kz.', url: 'https://www.bfa.ao/media/7597/contrato-de-adesao-ao-tpa.pdf' },
@@ -70,6 +78,7 @@ function CommissionBenchmark() {
 }
 
 export default function PaymentPoint() {
+  const locale = useUiLocale();
   const { id } = useParams();
   const copy = useReceiveLabels();
   const appyCopy = useAppyPayLabels();
@@ -234,7 +243,7 @@ export default function PaymentPoint() {
         if (target.toLowerCase() === 'eu') target = 'Eu próprio';
         const length = Array.from(target).length;
         if (length < 3 || length > 120) {
-          setError('Escreva «Eu» ou indique um destino com 3 a 120 caracteres.');
+          setError(uiText("Escreva «Eu» ou indique um destino com 3 a 120 caracteres."));
           return;
         }
         setDestination(target);
@@ -260,14 +269,14 @@ export default function PaymentPoint() {
     if (!id) return;
     try {
       const url = orderLink(id);
-      if (navigator.share) await navigator.share({ title: order?.status === 'paid' ? 'Comprovativo de teste' : 'Pedido de pagamento de teste', url });
-      else { await navigator.clipboard.writeText(url); setError('Ligação copiada.'); }
-    } catch (e) { if ((e as Error).name !== 'AbortError') setError('Não foi possível partilhar a ligação.'); }
+      if (navigator.share) await navigator.share({ title: order?.status === 'paid' ? uiText("Comprovativo de teste") : uiText("Pedido de pagamento de teste"), url });
+      else { await navigator.clipboard.writeText(url); setError(uiText("Ligação copiada.")); }
+    } catch (e) { if ((e as Error).name !== 'AbortError') setError(uiText("Não foi possível partilhar a ligação.")); }
   }
   const debitUnavailable = outgoingBlocked !== false;
   const securityNotice = outgoingBlocked === true && <div role="status" className="rounded-lg border p-3 space-y-2">
-    <p>As saídas de dinheiro estão bloqueadas.</p>
-    <Button variant="outline" onClick={() => { setError(''); setDialog('security'); }}>Abrir segurança</Button>
+    <p>{uiText("As saídas de dinheiro estão bloqueadas.")}</p>
+    <Button variant="outline" onClick={() => { setError(''); setDialog('security'); }}>{uiText("Abrir segurança")}</Button>
   </div>;
   const wallet = overview?.wallet;
   const displayMoney = (value: number) => hidden ? '•••• Kz' : money(value);
@@ -282,20 +291,20 @@ export default function PaymentPoint() {
     || (externalAttempt?.order_id === order?.id && externalAttempt?.state === 'confirmed');
   function renderWithdrawals(pendingOnly: boolean) {
     if (!overview) return null;
-    return <section className="space-y-2"><h2 className="font-semibold">{tab === 'admin' ? 'Gerir levantamentos' : pendingOnly ? 'Levantamentos em curso' : 'Meus levantamentos'}</h2>
-          {!overview.withdrawals.filter(item => (tab === 'admin' || item.user_id === user?.id) && (!pendingOnly || ['pending', 'processing'].includes(item.status))).length && <p className="text-sm text-muted-foreground">Ainda sem levantamentos.</p>}
+    return <section className="space-y-2"><h2 className="font-semibold">{tab === 'admin' ? uiText("Gerir levantamentos") : pendingOnly ? uiText("Levantamentos em curso") : uiText("Meus levantamentos")}</h2>
+          {!overview.withdrawals.filter(item => (tab === 'admin' || item.user_id === user?.id) && (!pendingOnly || ['pending', 'processing'].includes(item.status))).length && <p className="text-sm text-muted-foreground">{uiText("Ainda sem levantamentos.")}</p>}
           {overview.withdrawals.filter(item => (tab === 'admin' || item.user_id === user?.id) && (!pendingOnly || ['pending', 'processing'].includes(item.status))).map(item => <div key={item.id} className="rounded-xl border p-3 space-y-2">
-            <p>{displayMoney(item.amount)} · {labels[item.status]}</p><p className="text-sm break-all">{item.destination}</p>
+            <p>{displayMoney(item.amount)} · {orderStatus(item.status)}</p><p className="text-sm break-all">{item.destination}</p>
             {item.evidence && <p className="text-sm">{item.evidence}</p>}
-            {item.user_id === user?.id && item.status === 'pending' && <Button variant="outline" disabled={busy} onClick={() => run('cancel_withdrawal', item.id)}>Cancelar</Button>}
-            {tab === 'admin' && overview.admin && item.status === 'pending' && <Button disabled={busy} onClick={() => run('processing', item.id)}>Iniciar processamento</Button>}
+            {item.user_id === user?.id && item.status === 'pending' && <Button variant="outline" disabled={busy} onClick={() => run('cancel_withdrawal', item.id)}>{uiText("Cancelar")}</Button>}
+            {tab === 'admin' && overview.admin && item.status === 'pending' && <Button disabled={busy} onClick={() => run('processing', item.id)}>{uiText("Iniciar processamento")}</Button>}
             {tab === 'admin' && overview.admin && item.status === 'processing' && <Button disabled={busy} onClick={() => {
-              const evidence = window.prompt('Referência de confirmação do levantamento simulado');
+              const evidence = window.prompt(uiText("Referência de confirmação do levantamento simulado"));
               if (evidence) void run('completed', item.id, undefined, evidence);
-            }}>Concluir teste</Button>}
+            }}>{uiText("Concluir teste")}</Button>}
             {tab === 'admin' && overview.admin && ['pending', 'processing'].includes(item.status) && <Button variant="outline" disabled={busy} onClick={() => {
-              const reason = window.prompt('Motivo da rejeição'); if (reason) void run('rejected', item.id, undefined, reason);
-            }}>Rejeitar</Button>}
+              const reason = window.prompt(uiText("Motivo da rejeição")); if (reason) void run('rejected', item.id, undefined, reason);
+            }}>{uiText("Rejeitar")}</Button>}
           </div>)}
         </section>;
   }
@@ -303,11 +312,11 @@ export default function PaymentPoint() {
     <WalletHeader security={() => setDialog('security')} section={id ? 'order' : tab} admin={overview?.admin} back={id || tab === 'juntos' ? '/payment-point' : '/feed'} />
     <main className="max-w-xl mx-auto p-4 space-y-4">
       <div role="status" className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-foreground">
-        Ambiente de testes · Valores simulados
+        {uiText("Ambiente de testes · Valores simulados")}
       </div>
       {securityNotice}
       {uncertain && <div role="status" className="rounded-lg border p-3">
-        <p>A confirmar a operação. A carteira consulta o estado automaticamente.</p>
+        <p>{uiText("A confirmar a operação. A carteira consulta o estado automaticamente.")}</p>
         <Button disabled={busy || debitUnavailable} variant="outline" onClick={()=>{
           const saved = sessionStorage.getItem(pendingKey);
           if (!saved) return;
@@ -318,59 +327,59 @@ export default function PaymentPoint() {
           if (window.confirm(pending.action === 'withdraw' ? 'Confirmar levantamento de '+money(pending.cents)+' para '+pending.text+'?' : 'Confirmar novamente a operação de '+money(order!.amount)+' com a referência original?')) {
             void run(pending.action,pending.reference,pending.cents,pending.text);
           }
-        }}>Rever operação pendente</Button>
+        }}>{uiText("Rever operação pendente")}</Button>
       </div>}
       {error && <p role="alert" className="rounded-lg border p-3 text-sm">{error}</p>}
-      {!wallet && !error && <p>A carregar…</p>}
+      {!wallet && !error && <p>{uiText("A carregar…")}</p>}
       {!id && tab === 'juntos' && user && <>
-        <Button variant="outline" onClick={() => selectTab('wallet')}>← Carteira</Button>
+        <Button variant="outline" onClick={() => selectTab('wallet')}><span aria-hidden="true" className="rtl:rotate-180">←</span>{uiText("Carteira")}</Button>
         <Juntos key={user.id} actor={user.id} />
       </>}
       {wallet && !id && tab === 'wallet' && <>
         <section className="massa-balance rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 to-background p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">Disponível para pagar</p>
-            <Button variant="ghost" size="icon" aria-label={hidden ? 'Mostrar valores' : 'Ocultar valores'} aria-pressed={hidden} onClick={() => setHidden(!hidden)}>{hidden ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</Button>
+            <p className="text-sm text-muted-foreground">{uiText("Disponível para pagar")}</p>
+            <Button variant="ghost" size="icon" aria-label={hidden ? uiText("Mostrar valores") : uiText("Ocultar valores")} aria-pressed={hidden} onClick={() => setHidden(!hidden)}>{hidden ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</Button>
           </div>
           <p className="text-3xl sm:text-4xl font-semibold tracking-tight break-words">{displayMoney(wallet.purchased + wallet.earned)}</p>
           <div className="grid grid-cols-2 gap-3 border-t border-primary/20 pt-3 text-sm">
-            <div><p className="text-muted-foreground">Para levantar</p><p className="font-semibold mt-1">{displayMoney(wallet.earned)}</p></div>
-            <div><p className="text-muted-foreground">Reservado</p><p className="font-semibold mt-1">{displayMoney(wallet.reserved)}</p></div>
+            <div><p className="text-muted-foreground">{uiText("Para levantar")}</p><p className="font-semibold mt-1">{displayMoney(wallet.earned)}</p></div>
+            <div><p className="text-muted-foreground">{uiText("Reservado")}</p><p className="font-semibold mt-1">{displayMoney(wallet.reserved)}</p></div>
           </div>
-          <button className="py-1 text-sm text-primary" onClick={() => setDialog('info')}>Sobre o saldo</button>
+          <button className="py-1 text-sm text-primary" onClick={() => setDialog('info')}>{uiText("Sobre o saldo")}</button>
         </section>
         <div className="grid grid-cols-4 gap-2">
           {[
-            { label: 'Pagar', icon: QrCode, action: 'scan' as const },
+            { label: uiText("Pagar"), icon: QrCode, action: 'scan' as const },
             { label: copy.receive, icon: ArrowDownLeft, action: 'create' as const },
-            { label: 'Carregar', icon: Plus, action: 'topup' as const },
-            { label: 'Levantar', icon: ArrowUpRight, action: 'withdraw' as const },
-          ].map(action => <Button key={action.action} variant={action.action === activeAction ? 'default' : 'outline'} className={`transition-colors motion-reduce:transition-none h-auto min-h-16 flex-col gap-1.5 px-1 py-2 text-xs sm:text-sm border-border ${action.action === activeAction ? 'text-primary-foreground' : 'text-foreground'}`} onClick={() => openDialog(action.action)}><action.icon className="h-5 w-5" />{action.label}</Button>)}
+            { label: uiText("Carregar"), icon: Plus, action: 'topup' as const },
+            { label: uiText("Levantar"), icon: ArrowUpRight, action: 'withdraw' as const },
+          ].map(action => <Button key={action.action} variant={action.action === activeAction ? 'default' : 'outline'} className={`transition-colors motion-reduce:transition-none h-auto min-h-16 flex-col gap-1.5 whitespace-normal break-words px-1 py-2 text-center text-xs leading-tight sm:text-sm border-border ${action.action === activeAction ? 'text-primary-foreground' : 'text-foreground'}`} onClick={() => openDialog(action.action)}><action.icon className="h-5 w-5" />{action.label}</Button>)}
         </div>
-        <Button className="juntos-entry w-full h-auto py-3" variant="outline" onClick={() => selectTab('juntos')}><span className="whitespace-normal"><strong>JUNTOS</strong><span className="block text-sm font-normal">Dividir despesas e reunir contribuições</span></span></Button>
-        {pendingOrders.length > 0 && <button className="w-full rounded-xl border p-3 text-left text-sm" onClick={() => selectTab('business')}>Cobranças que criei ({pendingOrders.length}) <span aria-hidden="true">→</span></button>}
+        <Button className="juntos-entry w-full h-auto py-3" variant="outline" onClick={() => selectTab('juntos')}><span className="whitespace-normal"><strong>JUNTOS</strong><span className="block text-sm font-normal">{uiText("Dividir despesas e reunir contribuições")}</span></span></Button>
+        {pendingOrders.length > 0 && <button className="w-full rounded-xl border p-3 text-start text-sm" onClick={() => selectTab('business')}>{uiText("Cobranças que criei ({{total}})", { total: pendingOrders.length })} <span aria-hidden="true" className="inline-block rtl:rotate-180">→</span></button>}
       </>}
       {!id && tab === 'business' && <section className="space-y-3">
-        <Button variant="outline" onClick={() => navigate('/facturacao')}>Facturação de teste</Button>
-        <div className="rounded-2xl border p-4"><p className="text-sm text-muted-foreground">Total das minhas cobranças pendentes</p><p className="text-2xl font-semibold mt-1">{displayMoney(pendingOrders.reduce((total, item) => total + item.amount, 0))}</p></div>
-        <Button className="w-full min-h-12" onClick={() => openDialog('create')}><Plus className="mr-2 h-5 w-5" />Criar cobrança</Button>
-        <p className="text-sm text-muted-foreground">Crie um pedido com valor e motivo. Partilhe a ligação ou apresente o QR ao cliente.</p>
+        <Button variant="outline" onClick={() => navigate('/facturacao')}>{uiText("Facturação de teste")}</Button>
+        <div className="rounded-2xl border p-4"><p className="text-sm text-muted-foreground">{uiText("Total das minhas cobranças pendentes")}</p><p className="text-2xl font-semibold mt-1">{displayMoney(pendingOrders.reduce((total, item) => total + item.amount, 0))}</p></div>
+        <Button className="w-full min-h-12" onClick={() => openDialog('create')}><Plus className="mr-2 h-5 w-5" />{uiText("Criar cobrança")}</Button>
+        <p className="text-sm text-muted-foreground">{uiText("Crie um pedido com valor e motivo. Partilhe a ligação ou apresente o QR ao cliente.")}</p>
       </section>}
       {order && <section className="rounded-2xl border p-4 space-y-3">
-        <h2 className="font-semibold">{order.status === 'paid' ? 'Comprovativo de pagamento simulado' : copy.testRequest}</h2>
-        {order.status === 'paid' && <p className="break-all text-xs">Referência: {order.id}</p>}
-        <p>Recebe {order.seller_name || 'Utilizador Yamilook'} · carteira …{order.seller_id.slice(-6)}</p>
-        <p className="text-sm">Comissão de teste {money(0)} · Total {money(order.amount)}</p>
+        <h2 className="font-semibold">{order.status === 'paid' ? uiText("Comprovativo de pagamento simulado") : copy.testRequest}</h2>
+        {order.status === 'paid' && <p className="break-all text-xs">{uiText("Referência:")} {order.id}</p>}
+        <p>{uiText("Beneficiário: {{name}}", { name: order.seller_name || uiText("Utilizador Yamilook") })} · {uiText("Carteira …")}{order.seller_id.slice(-6)}</p>
+        <p className="text-sm">{uiText("Comissão de teste: {{amount}}", { amount: money(0) })} · {uiText("Total")} {money(order.amount)}</p>
         <p className="text-2xl font-semibold">{money(order.amount)}</p>
         {user ? <JuntosOrder key={user.id + order.id} actor={user.id} request={order.id}
           amount={order.amount} own={!!order.own} description={order.description || ''} />
-          : <p className="break-words">Motivo: {order.description}</p>}
+          : <p className="break-words">{uiText("Motivo:")} {order.description}</p>}
         <p role="status">{externalOrderConfirmed ? (unitelOrderConfirmed ? unitelCopy.states.confirmed : appyCopy.states.confirmed) + ' · ' + money(order.amount) : order.status === 'paid'
-          ? (order.own ? copy.received : 'Pagamento simulado concluído') + ' · ' + money(order.amount)
+          ? (order.own ? copy.received : uiText("Pagamento simulado concluído")) + ' · ' + money(order.amount)
           : order.status === 'pending' && order.own
-            ? (Date.parse(order.expires_at) > Date.now() ? copy.awaiting : 'Pedido expirado')
-            : labels[order.status] + ' · teste'}</p>
-        <p className="text-xs text-muted-foreground">Válido até {new Date(order.expires_at).toLocaleString('pt-AO')}</p>
+            ? (Date.parse(order.expires_at) > Date.now() ? copy.awaiting : uiText("Pedido expirado"))
+            : [orderStatus(order.status), uiText("Teste")].join(" · ")}</p>
+        <p className="text-xs text-muted-foreground">{uiText("Válido até {{date}}", { date: new Date(order.expires_at).toLocaleString(locale, { timeZone: 'Africa/Luanda' }) })}</p>
         {user && <AppyPaySandbox key={`${user.id}:${order.id}`} userId={user.id} orderId={order.id} amountMinor={order.amount}
           readOnly={!!order.own} canCreate={!busy && !uncertain && !unitelOrderBlocked && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()}
           onConfirmed={refreshAfterConfirmation} onBlockedChange={setExternalOrderBlocked} onAttempt={setExternalAttempt} />}
@@ -380,50 +389,50 @@ export default function PaymentPoint() {
         {order.status === 'pending' && new Date(order.expires_at) > new Date() && <>
           {order.own ? <>
             <div ref={qr} className="bg-white p-4 rounded-lg w-fit mx-auto max-w-full"><QRCodeSVG includeMargin value={orderLink(order.id)} size={200} /></div>
-            <Button variant="outline" disabled={busy || orderPaymentBlocked} onClick={() => run('cancel', order.id)}>Cancelar pedido</Button>
+            <Button variant="outline" disabled={busy || orderPaymentBlocked} onClick={() => run('cancel', order.id)}>{uiText("Cancelar pedido")}</Button>
           </> : <>
             {receiptChat && <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={sendReceipt} disabled={busy} onChange={e => setSendReceipt(e.target.checked)} />
-              Enviar comprovativo de teste na conversa privada com o beneficiário
+              {uiText("Enviar comprovativo de teste na conversa privada com o beneficiário")}
             </label>}
-            <Button disabled={busy || debitUnavailable || orderPaymentBlocked || !wallet || wallet.purchased + wallet.earned < order.amount} onClick={() => run('pay', order.id)}>Confirmar simulação</Button></>}
-          {!order.own && wallet && wallet.purchased + wallet.earned < order.amount && <div className="space-y-2"><p>Carregue saldo de teste para pagar este pedido.</p><Button onClick={() => openDialog('topup')}>Carregar saldo</Button></div>}
+            <Button disabled={busy || debitUnavailable || orderPaymentBlocked || !wallet || wallet.purchased + wallet.earned < order.amount} onClick={() => run('pay', order.id)}>{uiText("Confirmar simulação")}</Button></>}
+          {!order.own && wallet && wallet.purchased + wallet.earned < order.amount && <div className="space-y-2"><p>{uiText("Carregue saldo de teste para pagar este pedido.")}</p><Button onClick={() => openDialog('topup')}>{uiText("Carregar saldo")}</Button></div>}
         </>}
         {order.id === id && ((order.own && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()) ||
           (order.status === 'paid' && user && (order.seller_id === user.id || overview?.orders.some(item => item.id === order.id && item.buyer_id === user.id)))) &&
           <div className="grid gap-2">
             <Button onClick={() => { setSharing(sharing === order.id ? '' : order.id); setNotice(''); }}
-              aria-expanded={sharing === order.id}>{order.status === 'paid' ? 'Partilhar comprovativo' : copy.share}</Button>
+              aria-expanded={sharing === order.id}>{order.status === 'paid' ? uiText("Partilhar comprovativo") : copy.share}</Button>
             {sharing === order.id && <>
-              <p className="text-sm font-medium">{surface === 'papos' ? 'Partilhar na KOSOLOLA' : 'Partilhar na YAMILOOK'}</p>
+              <p className="text-sm font-medium">{surface === 'papos' ? uiText("Partilhar na KOSOLOLA") : uiText("Partilhar na YAMILOOK")}</p>
               <ContactPicker key={order.id + user?.id} shareId={order.id} history={overview?.orders}
                 suggested={order.status === 'paid' && user ? (order.seller_id === user.id
                   ? overview?.orders.find(item => item.id === order.id && item.seller_id === user.id && item.status === 'paid')?.buyer_id
                   : overview?.orders.some(item => item.id === order.id && item.buyer_id === user.id && item.status === 'paid') ? order.seller_id : undefined) : undefined} />
               <Button variant="outline" asChild><a href={(surface === 'papos' ? 'https://www.yamilook.com' : 'https://www.kosolola.com/papos-app') + '/payment-point/' + order.id + '?share=1'}>
-                {surface === 'papos' ? 'Partilhar na YAMILOOK' : 'Partilhar na KOSOLOLA'}
+                {surface === 'papos' ? uiText("Partilhar na YAMILOOK") : uiText("Partilhar na KOSOLOLA")}
               </a></Button>
-              <Button variant="outline" onClick={share}>Partilhar noutras aplicações</Button>
+              <Button variant="outline" onClick={share}>{uiText("Partilhar noutras aplicações")}</Button>
               <Button variant="outline" onClick={async () => {
-                try { await navigator.clipboard.writeText(orderLink(order.id)); setNotice('Ligação copiada.'); }
-                catch { setNotice('Não foi possível copiar a ligação.'); }
-              }}>Copiar ligação</Button>
-              {order.status === 'pending' && <Button variant="outline" onClick={saveQR}>Guardar código QR</Button>}
+                try { await navigator.clipboard.writeText(orderLink(order.id)); setNotice(uiText("Ligação copiada.")); }
+                catch { setNotice(uiText("Não foi possível copiar a ligação.")); }
+              }}>{uiText("Copiar ligação")}</Button>
+              {order.status === 'pending' && <Button variant="outline" onClick={saveQR}>{uiText("Guardar código QR")}</Button>}
               <p role="status">{notice}</p>
             </>}
           </div>}
         {order.own && order.status === 'paid' && !['appypay', 'unitel'].includes(order.payment_provider || '') && !externalOrderConfirmed && <Button variant="outline" disabled={busy || debitUnavailable} onClick={() => {
           if (window.confirm(`Reembolsar ${money(order.amount)} ao comprador?`)) void run('refund', order.id);
-        }}>Reembolsar compra</Button>}
+        }}>{uiText("Reembolsar compra")}</Button>}
       </section>}
       {overview && !id && <>
         {tab === 'admin' && overview.admin && <CommissionBenchmark />}
         {tab === 'admin' && overview.admin && <WalletAccessManager />}
-        {tab === 'business' && <section className="space-y-2"><h2 className="font-semibold">Pedidos</h2>
-          {!visibleOrders.length && <p className="text-sm text-muted-foreground">Ainda sem pedidos.</p>}
-          {visibleOrders.map(item => <button key={item.id} className="w-full text-left rounded-xl border p-3" onClick={() => navigate(`/payment-point/${item.id}`)}>
+        {tab === 'business' && <section className="space-y-2"><h2 className="font-semibold">{uiText("Pedidos")}</h2>
+          {!visibleOrders.length && <p className="text-sm text-muted-foreground">{uiText("Ainda sem pedidos.")}</p>}
+          {visibleOrders.map(item => <button key={item.id} className="w-full text-start rounded-xl border p-3" onClick={() => navigate(`/payment-point/${item.id}`)}>
             <span className="block font-medium">{item.description} · {displayMoney(item.amount)}</span>
-            <span className="text-sm text-muted-foreground">{item.seller_id === user?.id ? 'A receber' : 'Compra'} · {item.status === 'confirmed' ? appyCopy.states.confirmed : labels[item.status]}</span>
+            <span className="text-sm text-muted-foreground">{item.seller_id === user?.id ? uiText("A receber") : uiText("Compra")} · {item.status === 'confirmed' ? appyCopy.states.confirmed : orderStatus(item.status)}</span>
           </button>)}
         </section>}
         {tab === 'admin' && overview.admin && renderWithdrawals(false)}
@@ -434,24 +443,24 @@ export default function PaymentPoint() {
     <WalletNavigation tab={id ? '' : tab} />
     <Dialog open={!!dialog} onOpenChange={open => { if (!open && !busy) { setDialog(null); setError(''); } }}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>
-        {dialog === 'security' ? 'Segurança das transferências' : dialog === 'info' ? 'Sobre o saldo' : dialog === 'create' ? (tab === 'business' ? copy.request : copy.how) : dialog === 'scan' ? 'Ler QR' : dialog === 'topup' ? 'Carregar saldo de teste' : 'Pedir levantamento de teste'}
+        {dialog === 'security' ? uiText("Segurança das transferências") : dialog === 'info' ? uiText("Sobre o saldo") : dialog === 'create' ? (tab === 'business' ? copy.request : copy.how) : dialog === 'scan' ? uiText("Ler QR") : dialog === 'topup' ? uiText("Carregar saldo de teste") : uiText("Pedir levantamento de teste")}
       </DialogTitle></DialogHeader>
       {dialog === 'security' && <TransferSecurity onChange={value => { setOutgoingBlocked(value.blocked); setError(''); }} />}
       {dialog === 'info' && <div className="space-y-3 text-sm">
-        <p><strong>Disponível para pagar</strong> reúne os carregamentos e os ganhos recebidos.</p>
-        <p><strong>Para levantar</strong> indica os ganhos elegíveis para levantamento neste piloto.</p>
-        <p><strong>Reservado</strong> corresponde a pedidos de levantamento em curso.</p>
-        <p>Os valores em kwanzas deste ambiente são simulados. Os Kumbu têm saldo e regras próprios.</p>
+        <p>{uiText("O saldo disponível para pagar reúne os carregamentos e os ganhos recebidos.")}</p>
+        <p>{uiText("Podes levantar os ganhos elegíveis neste piloto.")}</p>
+        <p>{uiText("O saldo reservado corresponde aos levantamentos em curso.")}</p>
+        <p>{uiText("Os valores em kwanzas deste ambiente são simulados. Os Kumbu têm saldo e regras próprios.")}</p>
       </div>}
       {dialog === 'create' && tab !== 'business' && <ReceiveOptions initialSplit={searchParams.get('action') === 'split'} onCreated={async newId => { setDialog(null); if (searchParams.get('action') === 'split') setSharing(newId); navigate(`/payment-point/${newId}`); }} />}
       {dialog === 'create' && tab === 'business' && <RequestPayment business onCreated={async newId => { setDialog(null); navigate(`/payment-point/${newId}`); }} />}
       {dialog === 'scan' && <ScanPayment onScan={newId => { setDialog(null); navigate(`/payment-point/${newId}`); }} />}
       {(dialog === 'topup' || dialog === 'withdraw') && <div className="space-y-3">
         {dialog === 'withdraw' && securityNotice}
-        <p className="text-sm text-muted-foreground">Esta operação utiliza valores simulados.</p>
-        {dialog === 'withdraw' && <p className="text-sm">Disponível para levantamento: {money(wallet?.earned || 0)}. Apenas os ganhos recebidos são elegíveis neste piloto.</p>}
-        <label className="block text-sm">Valor em kwanzas<AmountInput value={amount} disabled={busy || (dialog === 'topup' && externalTopupBlocked)} onValueChange={value => { setAmount(value); requestId.current = crypto.randomUUID(); }} /></label>
-        {dialog === 'withdraw' && <label className="block text-sm">Destino de teste<Input placeholder="Eu ou outro destino de teste" value={destination} disabled={busy} maxLength={120} onChange={e => { setError(''); setDestination(e.target.value); requestId.current = crypto.randomUUID(); }} /></label>}
+        <p className="text-sm text-muted-foreground">{uiText("Esta operação utiliza valores simulados.")}</p>
+        {dialog === 'withdraw' && <p className="text-sm">{uiText("Disponível para levantamento: {{amount}}. Apenas os ganhos recebidos são elegíveis neste piloto.", { amount: money(wallet?.earned || 0) })}</p>}
+        <label className="block text-sm">{uiText("Valor em kwanzas")}<AmountInput value={amount} disabled={busy || (dialog === 'topup' && externalTopupBlocked)} onValueChange={value => { setAmount(value); requestId.current = crypto.randomUUID(); }} /></label>
+        {dialog === 'withdraw' && <label className="block text-sm">{uiText("Destino de teste")}<Input placeholder={uiText("Eu ou outro destino de teste")} value={destination} disabled={busy} maxLength={120} onChange={e => { setError(''); setDestination(e.target.value); requestId.current = crypto.randomUUID(); }} /></label>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {dialog === 'topup' ? <>
           <div className="rounded-xl border p-3 space-y-2">
@@ -461,7 +470,7 @@ export default function PaymentPoint() {
           </div>
           {user && <AppyPaySandbox key={`${user.id}:topup`} userId={user.id} amountMinor={parsedTopupAmount} canCreate={!busy}
             onConfirmed={refreshAfterConfirmation} onBlockedChange={setExternalTopupBlocked} />}
-        </> : <Button disabled={busy || debitUnavailable || !wallet?.earned} onClick={() => submitAmount('withdraw')}>{busy ? 'A processar…' : 'Confirmar teste'}</Button>}
+        </> : <Button disabled={busy || debitUnavailable || !wallet?.earned} onClick={() => submitAmount('withdraw')}>{busy ? uiText("A processar…") : uiText("Confirmar teste")}</Button>}
       </div>}
       </DialogContent>
     </Dialog>

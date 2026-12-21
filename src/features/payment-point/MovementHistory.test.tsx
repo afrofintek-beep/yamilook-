@@ -1,8 +1,12 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MovementHistory, groupMovements } from './MovementHistory';
 import type { Overview } from './api';
+import { appLanguages } from '@/i18n/afroloc-languages';
+import { changeAppLanguage } from '@/i18n';
+import { uiText } from '@/i18n/ui-copy';
+import { WalletHeader, WalletNavigation } from './WalletNavigation';
 const overview = {
   orders: [{ id: 'order-reference', description: 'Bolo de aniversário', status: 'paid' }],
   entries: [
@@ -12,7 +16,7 @@ const overview = {
     { id: 4, amount: -1000, operation: 'reserve', reference: 'withdraw-reference', created_at: '2026-11-19T12:00:00Z' },
   ],
 } as Overview;
-afterEach(cleanup);
+afterEach(async () => { cleanup(); await changeAppLanguage('pt'); });
 it('combines payment funding entries and excludes internal reservation movements', () => {
   const result = groupMovements(overview.entries);
   expect(result).toHaveLength(2);
@@ -33,4 +37,25 @@ it('requests only pending withdrawals in the pending filter', () => {
   render(<MemoryRouter><MovementHistory overview={overview} hidden={false} withdrawals={withdrawals} /></MemoryRouter>);
   fireEvent.click(screen.getByRole('button', { name: 'Pendentes' }));
   expect(withdrawals).toHaveBeenCalledWith(true);
+});
+
+it('changes the wallet language without clearing a search or translating a saved description', async () => {
+  await changeAppLanguage('pt');
+  render(<MemoryRouter>
+    <WalletHeader />
+    <MovementHistory overview={overview} hidden={false} withdrawals={() => null} />
+    <WalletNavigation />
+  </MemoryRouter>);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Pesquisar movimentos' }), { target: { value: 'Bolo' } });
+  for (const { code } of appLanguages) {
+    await act(async () => { await changeAppLanguage(code); });
+    const searchLabel = uiText('Pesquisar movimentos');
+    if (code !== 'pt') expect(searchLabel).not.toBe('Pesquisar movimentos');
+    expect(screen.getByRole('textbox', { name: searchLabel })).toHaveValue('Bolo');
+    expect(screen.getByRole('navigation', { name: uiText('Navegação da carteira') })).toBeInTheDocument();
+    expect(screen.getByText('Bolo de aniversário')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'MASSA' })).toHaveAttribute('href', '/payment-point');
+    expect(screen.getByRole('link', { name: 'KUMBU' })).toHaveAttribute('href', '/kumbu');
+    expect(document.documentElement.dir).toBe(code === 'ar' ? 'rtl' : 'ltr');
+  }
 });

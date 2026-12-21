@@ -1,11 +1,11 @@
-import { useTranslation } from 'react-i18next';
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import i18n from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { paymentPushPreference, callPushStatus, disableCallPush, enableCallPush } from '@/lib/call-push';
 export default function CallPushSettings() {
-  useTranslation();
+  useUiLocale();
   const { user } = useAuth();
   const [status, setStatus] = useState<Awaited<ReturnType<typeof callPushStatus>> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -59,9 +59,9 @@ export default function CallPushSettings() {
       const enabled = event.target.checked;
       setBusy(true);
       try { setPaymentEnabled(await paymentPushPreference(enabled)); }
-      catch { setError('Não foi possível guardar a preferência.'); }
+      catch { setError(uiText('Não foi possível guardar a preferência.')); }
       finally { setBusy(false); }
-    }} />Avisar neste dispositivo quando receber um pedido de pagamento</label>}
+    }} />{uiText('Avisar neste dispositivo quando receber um pedido de pagamento')}</label>}
     {status?.enabled && <p role="status" className="text-sm">{i18n.t('settingsScreen.text25')}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <p className="text-xs text-muted-foreground">{i18n.t('settingsScreen.text26')}</p>

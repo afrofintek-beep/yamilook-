@@ -1,4 +1,5 @@
 import {ParticipantPicker,ShareSummary,rememberParticipants} from './ParticipantPicker';
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { JuntosCapture } from './JuntosCapture';
 import { JuntosCollab } from './JuntosCollab';
 import { useEffect, useRef, useState } from 'react';
@@ -25,7 +26,6 @@ const categories = [
   'Contribuições',
   'Outras',
 ];
-const tabs = ['Nova despesa', 'Grupos', 'Pendentes', 'Histórico', 'Colaborar'];
 const states: Record<string, string> = {
   pending: 'Pendente',
   paid: 'Pago',
@@ -70,6 +70,7 @@ function Progress({ bill }: { bill: Bill }) {
 export function JuntosOrder({ actor, request, amount, own, description }: {
   actor: string; request: string; amount: number; own: boolean; description: string;
 }) {
+  useUiLocale();
   const query = useQuery({
     queryKey: ['massa-juntos', actor],
     queryFn: () => rpc<Dashboard>(actor, 'list'),
@@ -79,7 +80,7 @@ export function JuntosOrder({ actor, request, amount, own, description }: {
   const bill = query.data?.bills.find(b => b.own === own &&
     b.parts.some(p => p.request === request && p.amount === amount));
   const part = bill?.parts.find(p => p.request === request);
-  if (!bill || !part) return <p className="break-words">Motivo: {description}</p>;
+  if (!bill || !part) return <p className="break-words">{uiText('Motivo:')} {description}</p>;
   return <div className="space-y-2 rounded-xl bg-primary/5 p-3 break-words">
     <p className="text-sm font-semibold">JUNTOS · {bill.category}</p>
     <h3 className="text-lg font-bold">{bill.title}</h3>
@@ -94,6 +95,14 @@ export function Juntos({ actor }: { actor: string }) {
   return <JuntosSession key={actor} actor={actor} />;
 }
 function JuntosSession({ actor }: { actor: string }) {
+  useUiLocale();
+  const tabs = [
+    { id: 'new', label: uiText('Nova despesa') },
+    { id: 'groups', label: uiText('Grupos') },
+    { id: 'pending', label: uiText('Pendentes') },
+    { id: 'history', label: uiText('Histórico') },
+    { id: 'collaborate', label: uiText('Colaborar') },
+  ];
   const storageKey = 'massa-juntos-draft:' + actor;
   const [saved] = useState(() => {
     try {
@@ -243,13 +252,13 @@ function JuntosSession({ actor }: { actor: string }) {
     <section className="space-y-4">
       <header className="rounded-2xl bg-primary p-4 text-primary-foreground">
         <h2 className="text-xl font-bold">MASSA JUNTOS</h2>
-        <p className="text-sm">O dinheiro que nos une.</p>
-        <p className="text-sm">Despesas e objectivos partilhados · Simulação</p>
+        <p className="text-sm">{uiText('O dinheiro que nos une.')}</p>
+        <p className="text-sm">{uiText('Despesas e objectivos partilhados · Simulação')}</p>
       </header>
       <div className="grid grid-cols-2 gap-2">
-        {tabs.map((name, i) => (
+        {tabs.map(({ id, label }, i) => (
           <Button
-            key={name}
+            key={id}
             variant={tab === i ? 'default' : 'outline'}
             disabled={busy}
             onClick={() => {
@@ -257,7 +266,7 @@ function JuntosSession({ actor }: { actor: string }) {
               setTab(i);
             }}
           >
-            {name}
+            {label}
           </Button>
         ))}
       </div>

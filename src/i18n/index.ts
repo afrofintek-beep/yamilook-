@@ -13,6 +13,7 @@ import ptResidence from './residence/pt.json';
 import ptAfroloc from './afroloc/pt.json';
 import ptAdminInterface from './admin-interface/pt.json';
 import ptManuals from './manuals/pt.json';
+import ptWallet from './wallet/pt.json';
 
 const manualLoaders = import.meta.glob('./manuals/*.json', { import: 'default' }) as Record<string, () => Promise<Record<string, string>>>;
 
@@ -20,6 +21,7 @@ const adminInterfaceLoaders = import.meta.glob('./admin-interface/*.json', { imp
 const afrolocLoaders = import.meta.glob('./afroloc/*.json', { import: 'default' }) as Record<string, () => Promise<Record<string, string>>>;
 const residenceLoaders = import.meta.glob('./residence/*.json', { import: 'default' }) as Record<string, () => Promise<Record<string, string>>>;
 const interfaceLoaders = import.meta.glob('./interface/*.json', { import: 'default' }) as Record<string, () => Promise<Record<string, string>>>;
+const walletLoaders = import.meta.glob('./wallet/*.json', { import: 'default' }) as Record<string, () => Promise<Record<string, string>>>;
 
 export const languages = appLanguages;
 
@@ -90,15 +92,16 @@ const loadBaseLanguage = async (lng: string): Promise<{ translation: Record<stri
 
 const loadLanguage = async (lng: string) => {
   const code = normalizeAppLanguage(lng);
-  const [resources, interfaceCopy, adminCopy, manualCopy, residenceCopy, afrolocCopy] = await Promise.all([
+  const [resources, interfaceCopy, adminCopy, manualCopy, residenceCopy, afrolocCopy, walletCopy] = await Promise.all([
     loadBaseLanguage(lng),
     interfaceLoaders[`./interface/${code}.json`]?.() ?? Promise.resolve(ptInterface),
     adminInterfaceLoaders[`./admin-interface/${code}.json`]?.() ?? Promise.resolve(ptAdminInterface),
     manualLoaders[`./manuals/${code}.json`]?.() ?? Promise.resolve(ptManuals),
     residenceLoaders[`./residence/${code}.json`]?.() ?? Promise.resolve(ptResidence),
     afrolocLoaders[`./afroloc/${code}.json`]?.() ?? Promise.resolve(ptAfroloc),
+    walletLoaders[`./wallet/${code === 'pt-banda' ? 'pt' : code}.json`]?.() ?? Promise.resolve({}),
   ]);
-  return { translation: { ...resources.translation, entry: entryTranslations[code] || entryTranslations.pt }, interface: { ...interfaceCopy, ...adminCopy, ...manualCopy, ...residenceCopy, ...afrolocCopy, ...(maguelaPickupCopy[code] || maguelaPickupCopy.pt), ...(maguelaIdentityCopy[code] || maguelaIdentityCopy.pt) } };
+  return { translation: { ...resources.translation, entry: entryTranslations[code] || entryTranslations.pt }, interface: { ...interfaceCopy, ...adminCopy, ...manualCopy, ...residenceCopy, ...afrolocCopy, ...walletCopy, ...(maguelaPickupCopy[code] || maguelaPickupCopy.pt), ...(maguelaIdentityCopy[code] || maguelaIdentityCopy.pt) } };
 };
 
 i18n
@@ -106,7 +109,7 @@ i18n
   .use(initReactI18next)
   .init({
     resources: {
-      pt: { translation: { ...pt, entry: entryTranslations.pt }, interface: { ...ptInterface, ...ptAdminInterface, ...ptManuals, ...ptResidence, ...ptAfroloc, ...maguelaPickupCopy.pt, ...maguelaIdentityCopy.pt } },
+      pt: { translation: { ...pt, entry: entryTranslations.pt }, interface: { ...ptInterface, ...ptAdminInterface, ...ptManuals, ...ptResidence, ...ptAfroloc, ...ptWallet, ...maguelaPickupCopy.pt, ...maguelaIdentityCopy.pt } },
     },
     fallbackLng: { yo: ['en', 'pt'], sn: ['en', 'pt'], zu: ['en', 'pt'], default: ['pt'] },
     interpolation: {

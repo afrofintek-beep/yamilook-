@@ -455,7 +455,7 @@ export function EnhancedChatInput({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
-              {walletVisible && <DropdownMenuItem disabled={disabled || sending} onSelect={() => { setShareOrder(''); setRequestForm(false); setPaymentConversation(conversationId); }}>CARTEIRA</DropdownMenuItem>}
+              {walletVisible && <DropdownMenuItem disabled={disabled || sending} onSelect={() => { setShareOrder(''); setRequestForm(false); setPaymentConversation(conversationId); }}>{uiText("Carteira")}</DropdownMenuItem>}
               <DropdownMenuItem onClick={() => imageInputRef.current?.click()}>
                 <Image className="w-4 h-4 mr-2" />{uiText("Photo or Video")}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
@@ -559,7 +559,7 @@ export function EnhancedChatInput({
       )}
 
       <Dialog open={!(import.meta.env.VITE_NATIVE_EVENT === 'true') && paymentConversation === conversationId} onOpenChange={open => { if (!open) setPaymentConversation(null); }}>
-        <DialogContent><DialogHeader><DialogTitle>{shareOrder ? 'Confirmar partilha' : requestForm ? (recipientName ? copy.recipient.replace('{name}', () => recipientName) : copy.ask) : uiText('Carteira')}</DialogTitle></DialogHeader>
+        <DialogContent><DialogHeader><DialogTitle>{shareOrder ? uiText("Confirmar partilha") : requestForm ? (recipientName ? copy.recipient.replace('{name}', () => recipientName) : copy.ask) : uiText('Carteira')}</DialogTitle></DialogHeader>
           {!walletVisible ? <p role="status">{access.loading || (access.allowed && eligibility.isPending) ? copy.loading : copy.error}</p> : shareOrder ? <ShareOrder key={conversationId + shareOrder + user?.id} id={shareOrder} recipient={recipientName}
             disabled={!!disabled || sending} send={async (content, request) => {
               const { messageId } = await onSend(content, 'text');

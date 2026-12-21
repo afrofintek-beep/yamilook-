@@ -10,10 +10,11 @@ import manualPortuguese from './manuals/pt.json';
 import residencePortuguese from './residence/pt.json';
 
 import afrolocPortuguese from './afroloc/pt.json';
+import walletPortuguese from './wallet/pt.json';
 
 import { maguelaPickupCopy } from './maguela-pickup-copy';
 import { maguelaIdentityCopy } from './maguela-identity-copy';
-const copy = { ...maguelaPickupCopy.pt, ...maguelaIdentityCopy.pt, ...portuguese, ...adminPortuguese, ...manualPortuguese, ...residencePortuguese, ...afrolocPortuguese };
+const copy = { ...maguelaPickupCopy.pt, ...maguelaIdentityCopy.pt, ...portuguese, ...adminPortuguese, ...manualPortuguese, ...residencePortuguese, ...afrolocPortuguese, ...walletPortuguese };
 
 it('has a dictionary entry for every fixed UI source and never translates a runtime value', () => {
   const root = process.cwd();

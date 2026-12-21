@@ -1,3 +1,4 @@
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ export function ShareOrder({ id, recipient, send, disabled }: {
   id: string; recipient?: string; disabled: boolean;
   send: (content: string, request: boolean) => Promise<void>;
 }) {
+  useUiLocale();
   const { user } = useAuth();
   const uid = user?.id || '';
   const active = useRef(true);
@@ -39,8 +41,8 @@ export function ShareOrder({ id, recipient, send, disabled }: {
   });
   const order = query.data;
   const kind = order && shareKind(order, uid);
-  if (query.isLoading) return <p role="status">A verificar pedido…</p>;
-  if (!order || order.id !== id || !kind || query.isError) return <p role="alert">Este pedido não está disponível para partilha nesta conta.</p>;
+  if (query.isLoading) return <p role="status">{uiText("A verificar pedido…")}</p>;
+  if (!order || order.id !== id || !kind || query.isError) return <p role="alert">{uiText("Este pedido não está disponível para partilha nesta conta.")}</p>;
   async function confirmShare() {
     if (disabled || lock.current || !order || !kind) return;
     lock.current = true;
@@ -51,7 +53,7 @@ export function ShareOrder({ id, recipient, send, disabled }: {
       if (!active.current) return;
       if (fresh.id !== id || shareKind(fresh, uid) !== kind || fresh.amount !== order.amount ||
           fresh.description !== order.description || fresh.seller_id !== order.seller_id) {
-        setError('O pedido mudou. Volte à carteira para verificar o estado.');
+        setError(uiText("O pedido mudou. Volte à carteira para verificar o estado."));
         return;
       }
       const request = kind === 'request';
@@ -60,13 +62,13 @@ export function ShareOrder({ id, recipient, send, disabled }: {
       const link = ['www.kosolola.com', 'kosolola.com', 'www.yamilook.com', 'yamilook.com'].includes(window.location.hostname)
         ? 'https://www.yamilook.com/payment-point/' + id : orderLink(id);
       await send([heading, fresh.description, money(fresh.amount), (request ? 'Pagar pedido: ' : 'Ver comprovativo: ') + link].join('\n'), request);
-    } catch { setError('Não foi possível confirmar o envio. Verifique a conversa antes de repetir.'); }
+    } catch { setError(uiText("Não foi possível confirmar o envio. Verifique a conversa antes de repetir.")); }
     finally { lock.current = false; setBusy(false); }
   }
   return <div className="grid gap-3">
-    <p>Para {recipient || 'esta conversa'} · Valores simulados</p>
+    <p>{uiText("Para {{recipient}}", { recipient: recipient || uiText("esta conversa") })} · {uiText("Valores simulados")}</p>
     <strong>{money(order.amount)}</strong><p className="break-words">{order.description}</p>
     {error && <p role="alert">{error}</p>}
-    <Button disabled={busy || disabled} onClick={confirmShare}>{kind === 'request' ? 'Enviar pedido' : 'Enviar comprovativo'}</Button>
+    <Button disabled={busy || disabled} onClick={confirmShare}>{kind === 'request' ? uiText("Enviar pedido") : uiText("Enviar comprovativo")}</Button>
   </div>;
 }
