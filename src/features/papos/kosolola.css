@@ -169,7 +169,7 @@ html[data-brand="kosolola"] .chat-page textarea {
 html[data-brand="kosolola"] .app-bottom-nav a {
   min-width: 0;
   padding-inline: 0;
-  font-size: clamp(10px, 2.8vw, 11px);
+  font-size: clamp(11px, 3vw, 12px);
 }
 html[data-brand="kosolola"] .app-bottom-nav a > span {
   max-width: 100%;
@@ -179,7 +179,7 @@ html[data-brand="kosolola"] .app-bottom-nav a > span {
 html[data-brand="kosolola"] .app-bottom-nav a > div > span { display: none; }
 html[data-brand="kosolola"] .app-bottom-nav [data-wallet] > div {
   border-radius: 50%;
-  padding: .55rem;
+  padding: .35rem;
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
 }
@@ -229,4 +229,90 @@ html.dark[data-brand="kosolola"] .kumbu-balance {
     clip-path: inset(50%);
   }
   html[data-brand="kosolola"] .wallet-header h1 { font-size: 1rem; }
+}
+
+/* Keep changes local to the standalone app, including portalled navigation. */
+html[data-brand="kosolola"] .app-bottom-nav a {
+  padding-block: 2px;
+  gap: 3px;
+}
+html[data-brand="kosolola"] .app-bottom-nav a > span { line-height: 1.12; }
+html[data-brand="kosolola"] .app-bottom-nav a > div {
+  border-radius: 999px;
+  padding-inline: 12px;
+}
+html[data-brand="kosolola"] .app-bottom-nav [data-wallet][aria-current="page"] > div {
+  box-shadow: 0 0 0 2px hsl(var(--accent));
+}
+html[data-brand="kosolola"] :is(.kosolola-filters, .calls-filters, .contact-filters) {
+  display: flex;
+  overflow-x: auto;
+  justify-content: flex-start;
+  flex-shrink: 0;
+  gap: 6px;
+  block-size: auto;
+  padding: 6px 12px;
+  scroll-padding-inline: 12px;
+  background: hsl(var(--card));
+  margin: 0;
+}
+html[data-brand="kosolola"] :is(.kosolola-filters button, .calls-filters [role="tab"]) {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  font-size: .875rem;
+  font-weight: 500;
+  box-shadow: none;
+}
+html[data-brand="kosolola"] :is(.kosolola-filters [aria-pressed="true"], .calls-filters [role="tab"][data-state="active"]) {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-weight: 600;
+}
+html[data-brand="kosolola"] :is(.kosolola-filters, .calls-filters, .app-bottom-nav) :focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.kosolola-list .conversation-name { font-size: .9375rem; line-height: 1.4; }
+.kosolola-list .conversation-preview { font-size: .84375rem; line-height: 1.45; }
+html[data-brand="kosolola"] .chat-page :is(.bubble-sent, .bubble-received) {
+  line-height: 1.45;
+  box-shadow: 0 1px 3px rgb(0 36 37 / .09);
+}
+html[data-brand="kosolola"] .voice-playback {
+  min-width: min(200px, 54vw);
+  font-variant-numeric: tabular-nums;
+}
+html[data-brand="kosolola"] .voice-playback > button { width: 44px; height: 44px; }
+html[data-brand="kosolola"] .voice-playback > div { min-width: 0; }
+html[data-brand="kosolola"] .voice-playback .opacity-70 { opacity: .92; }
+html[data-brand="kosolola"] .bubble-received .voice-playback button svg { color: hsl(var(--primary-foreground)); }
+html[data-brand="kosolola"] .contact-row button { min-height: 44px; }
+html[data-brand="kosolola"] .massa-balance {
+  border: 1px solid hsl(var(--primary) / .22);
+  border-radius: 18px;
+  padding-block: 16px;
+}
+html[data-brand="kosolola"] .calls-screen {
+  height: calc(var(--kosolola-height, 100dvh) - 5rem - env(safe-area-inset-bottom, 0px));
+  padding-bottom: 0;
+}
+html[data-brand="kosolola"] .calls-screen [role="tabpanel"] { padding-bottom: 5rem; }
+html[data-brand="kosolola"] .calls-schedule {
+  bottom: calc(var(--kosolola-bottom, 0px) + 6rem + env(safe-area-inset-bottom, 0px));
+  right: auto;
+  inset-inline-end: 1rem;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-brand="kosolola"] :is(.app-bottom-nav, .calls-screen, .wallet-nav) * {
+    transition-duration: 0s !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
