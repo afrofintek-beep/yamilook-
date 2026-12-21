@@ -189,7 +189,7 @@ export function MessageActionsSheet({
 
         <div className="grid grid-cols-2 gap-1" role="group" aria-label={uiText("Ações rápidas")}>
           {onPayment && !isViewOnce && <Button variant="outline" className="col-span-2" disabled={busy}
-            onClick={() => { onOpenChange(false); onPayment(); }}>Pagar com MASSA · Simulação</Button>}
+            onClick={() => { onOpenChange(false); onPayment(); }}>{uiText("Pagar com MASSA · Simulação")}</Button>}
           <Button variant="ghost" disabled={busy} className={actionClass} onClick={() => void handleAction(onReply)}>
             <Reply className="h-4 w-4 shrink-0" />{uiText("Responder")}</Button>
           {onEdit && <Button variant="ghost" disabled={busy} className={actionClass} onClick={() => { onOpenChange(false); onEdit(); }}>
