@@ -7,7 +7,7 @@ import {Button} from '@/components/ui/button';
 import {supabase} from '@/integrations/supabase/client';
 
 const build=import.meta.env.APP_BUILD_ID;
-const audience={all:'Todas as contas activas',iOS:'iOS (últimos 90 dias)',Android:'Android (últimos 90 dias)',unconfirmed:'Sem utilização da app confirmada'};
+const audience={pilot:'Grupo piloto · até 25 contas',all:'Todas as contas activas',iOS:'iOS (últimos 90 dias)',Android:'Android (últimos 90 dias)',unconfirmed:'Sem utilização da app confirmada'};
 const field='w-full rounded-lg border bg-background p-3';
 const panel='rounded-xl border bg-card p-4 space-y-3 break-words';
 type Preferences={mail:boolean;push:boolean};
@@ -60,12 +60,18 @@ function Inbox({uid,home}:{uid:string;home:boolean}){
 }
 export function ReleaseAdmin(){
  const {user}=useAuth();
+ type Person={id:string;username:string;display_name:string};
+ const [people,pick]=useState<Person[]>([]);
+ const [term,search]=useState('');
  const [draft,set]=useState({title:'',body:'',audience:'all',mail:false,push:false});
+ const name=term.trim().replace(/^@/,'');
+ const found=useQuery({queryKey:['yl-find',user?.id,name],queryFn:()=>admin<Person[]>('lookup',{name}),enabled:draft.audience==='pilot'&&name.length>=2,gcTime:0,retry:false});
+ const ids=draft.audience==='pilot'?people.map(p=>p.id):[];
  const [preview,show]=useState<{id:string;total:number;mail:number;push:number}|null>(null);
  const [busy,lock]=useState(false);
  const [message,tell]=useState('');
  const reports=useQuery({queryKey:['yl-admin',user?.id],queryFn:()=>admin<Report[]>('list'),retry:false,gcTime:0});
- if(!reports.data)return reports.isError?<p className="p-3">Central indisponível. Verifica o acesso de administrador.</p>:null;
+ if(!reports.data)return reports.isError?<button className="p-3" onClick={()=>reports.refetch()}>Central indisponível. Verifica o acesso e tenta novamente.</button>:<p role="status">A carregar a central…</p>;
  async function run(fn:()=>Promise<void>){
  lock(true);tell('');
  try{await fn();}catch{tell('Não foi possível concluir. Actualiza os indicadores e verifica o histórico antes de repetir.');}
@@ -83,21 +89,29 @@ export function ReleaseAdmin(){
  <p className="text-sm">O aviso fica disponível durante 14 dias. A utilização da app é registada desde a activação da central. O sistema identifica iOS e Android também no navegador.</p>
  <fieldset disabled={busy||!!preview} className="space-y-2">
  <label>Público<select className={field} value={draft.audience} onChange={e=>set({...draft,audience:e.target.value})}>{Object.entries(audience).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+ {draft.audience==='pilot'&&<div className="space-y-2">
+ <input aria-label="Procurar utilizador" placeholder="Início do nome de utilizador" maxLength={60} className={field} value={term} onChange={e=>search(e.target.value)}/>
+ {found.isError&&<p role="alert">Pesquisa indisponível.</p>}
+ {found.data?.length===0&&<p>Sem resultados.</p>}
+ {found.data?.filter(p=>!ids.includes(p.id)).map(p=><button type="button" key={p.id} className="block w-full text-left min-h-11 border-b" disabled={ids.length>=25} onClick={()=>{pick([...people,p]);search('')}}>Adicionar @{p.username} · {p.display_name}</button>)}
+ <strong>Seleccionados ({people.length}/25)</strong>
+ {people.map(p=><button type="button" className="block min-h-11 text-left" key={p.id} onClick={()=>pick(people.filter(x=>x.id!==p.id))}>@{p.username} · Remover</button>)}
+ </div>}
  <input aria-label="Título" className={field} maxLength={80} placeholder="Título da novidade" value={draft.title} onChange={e=>set({...draft,title:e.target.value})}/>
  <textarea aria-label="Mensagem" className={field} rows={4} maxLength={500} placeholder="O que mudou e como experimentar" value={draft.body} onChange={e=>set({...draft,body:e.target.value})}/>
  {(['mail','push'] as const).map(k=><label className="block" key={k}><input type="checkbox" checked={draft[k]} onChange={e=>set({...draft,[k]:e.target.checked})}/> Avisar também por {k==='mail'?'e-mail':'push no iPhone'} com autorização</label>)}
  </fieldset>
- {!preview?<Button disabled={busy||!draft.title.trim()||!draft.body.trim()} onClick={()=>run(async()=>show({...await admin<{total:number;mail:number;push:number}>('preview',draft),id:crypto.randomUUID()}))}>Pré-visualizar</Button>:
+ {!preview?<Button disabled={busy||(draft.audience==='pilot'&&!ids.length)||!draft.title.trim()||!draft.body.trim()} onClick={()=>run(async()=>show({...await admin<{total:number;mail:number;push:number}>('preview',{...draft,ids}),id:crypto.randomUUID()}))}>Pré-visualizar</Button>:
  <div className={panel}><strong>{draft.title}</strong><p className="whitespace-pre-wrap">{draft.body}</p>
  <p>iOS abre o TestFlight. Android e computador abrem a versão web.</p>
- <p>{preview.total} contas · {draft.mail?preview.mail:0} e-mails · {draft.push?preview.push:0} avisos push</p>
+ <p>{draft.audience==='pilot'?people.map(p=>'@'+p.username).join(', '):audience[draft.audience as keyof typeof audience]}</p><p>{preview.total} {preview.total===1?'conta':'contas'} · {draft.mail?preview.mail:0} e-mails · {draft.push?preview.push:0} avisos push</p>
  <p>Os avisos externos remetem para as Notificações da YAMILOOK.</p>
  <Button disabled={busy} variant="outline" onClick={()=>show(null)}>Editar</Button>
  <Button disabled={busy||!preview.total} onClick={()=>run(async()=>{
- await admin('publish',{...draft,id:preview.id,total:preview.total,build});
- show(null);set({...draft,title:'',body:''});tell('Aviso publicado na YAMILOOK.');
+ await admin('publish',{...draft,ids,id:preview.id,total:preview.total,build});
+ show(null);pick([]);search('');set({...draft,title:'',body:''});tell('Aviso publicado na YAMILOOK.');
  if(draft.mail||draft.push)await dispatch(preview.id);
- })}>Publicar para {preview.total} contas</Button></div>}
+ })}>Publicar para {preview.total} {preview.total===1?'conta':'contas'}</Button></div>}
  <p role="status">{busy?'A processar…':message}</p>
  <Button variant="outline" onClick={()=>reports.refetch()}>Actualizar indicadores</Button>
  <p className="text-xs">Utilização mede o acesso à versão web indicada, incluindo dentro da app. Aceitação pelo fornecedor não confirma leitura.</p>

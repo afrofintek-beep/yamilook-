@@ -231,7 +231,7 @@ describe('central access dashboard', () => {
     await setup();
     fireEvent.click(screen.getByRole('tab', { name: 'Grupos' }));
     const panel = within(screen.getByRole('tabpanel', { name: 'Grupos' }));
-    fireEvent.change(panel.getByRole('textbox', { name: 'Nome do grupo' }), { target: { value: 'Promotores' } });
+    fireEvent.change(panel.getByRole('combobox', { name: 'Nome do grupo' }), { target: { value: 'Promotores' } });
     fireEvent.click(panel.getByRole('button', { name: 'Criar grupo' }));
     await panel.findByRole('option', { name: 'Promotores (0)' });
     fireEvent.change(panel.getByRole('combobox', { name: 'Escolher grupo' }), { target: { value: 'new-group' } });

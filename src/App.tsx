@@ -414,6 +414,8 @@ function AnimatedRoutes() {
           <Route path="/dev-tools" element={<DevTools />} />
           <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
           <Route path="/admin/areas" element={<ProtectedRoute><AdminAreas /></ProtectedRoute>} />
+          <Route path="/admin/actualizacoes" element={<ProtectedRoute><AdminCampaigns /></ProtectedRoute>} />
+          <Route path="/admin/convites" element={<ProtectedRoute><AdminCampaigns /></ProtectedRoute>} />
           <Route path="/admin/campanhas" element={<ProtectedRoute><AdminCampaigns /></ProtectedRoute>} />
           <Route path="/admin/convites-confianca" element={<ProtectedRoute><AdminTrustedInvites /></ProtectedRoute>} />
           <Route path="/admin/ferramentas" element={<ProtectedRoute><AdminTechnical /></ProtectedRoute>} />

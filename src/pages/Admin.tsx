@@ -1,4 +1,4 @@
-import { AdminAreaLinks } from '@/features/admin-areas/AdminAreas';
+import { Executive, OperationsMenu } from '@/features/admin-areas/Executive';
 import { AccessDashboardLink } from '@/features/access-dashboard/AccessDashboardLink';
 import { accessDashboardCopy } from '@/features/access-dashboard/copy';
 import InitiativeAdmin from "@/features/social-initiatives/InitiativeAdmin";
@@ -98,6 +98,9 @@ export default function Admin() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { hash } = useLocation();
+  const section=hash.slice(1)||'overview';
+  const people=['users','integrations','activity'].includes(section);
+  useEffect(()=>{window.scrollTo(0,0)},[hash]);
   useEffect(() => {
     const destination = ({ '#convites-coletivos': '/admin/campanhas', '#convites-confianca': '/admin/convites-confianca' } as Record<string, string>)[hash];
     if (destination) navigate(destination, { replace: true });
@@ -135,11 +138,11 @@ export default function Admin() {
   }, [isAdmin, adminLoading, user, navigate]);
 
   useEffect(() => {
-    if (isAdmin) {
+    if (isAdmin && people) {
       fetchStats();
       fetchUsersWithRoles();
     }
-  }, [isAdmin]);
+  }, [isAdmin,people]);
 
   const filteredUsers = useMemo(
     () => users.filter(profile => {
@@ -180,7 +183,7 @@ export default function Admin() {
   };
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isAdmin || !people) return;
     const channel = supabase.channel(`admin-presence-${crypto.randomUUID()}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, (payload) => {
         const profile = payload.new as UserProfile;
@@ -188,7 +191,7 @@ export default function Admin() {
           ? { ...existing, is_online: profile.is_online, last_seen: profile.last_seen } : existing));
       }).subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [isAdmin]);
+  }, [isAdmin,people]);
 
   const fetchUsersWithRoles = async () => {
     const request = ++usersRequest.current;
@@ -361,14 +364,22 @@ export default function Admin() {
             </Button>
             <div className="flex items-center gap-2">
               <Shield className="w-5 h-5 text-primary" />
-              <h1 className="text-lg font-bold">{uiText("Painel de Admin")}</h1>
+              <h1 className="text-lg font-bold">{"Administração"}</h1>
             </div>
           </div>
           <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">{uiText("Admin")}</Badge>
         </div>
       </div>
 
-      <div className="p-4 space-y-6">
+      <div className="mx-auto max-w-5xl p-4 space-y-4 pb-28">
+        <nav className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1">{[['overview','Visão executiva'],['menu','Gestão']].map(([id,label])=><button key={id} className="min-h-11 rounded-lg font-medium text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={section===id} onClick={()=>navigate('#'+id)}>{label}</button>)}</nav>
+        {section==='overview'&&<Executive/>}
+        {section==='menu'&&<OperationsMenu/>}
+        {section==='audit'&&<Executive audit/>}
+        {section==='content'&&<>{socialInitiativesEnabled&&<InitiativeAdmin/>}<TopicSuggestionsManager/><TopicPostManager/></>}
+        {section==='candidates'&&<MvpCandidatesManager/>}
+        {section==='live'&&<LiveSessionsManager/>}
+        {people&&<>
         {/* Stats Grid */}
         <motion.div 
           className="grid grid-cols-2 md:grid-cols-3 gap-3"
@@ -392,25 +403,7 @@ export default function Admin() {
           ))}
         </motion.div>
 
-        {/* Sub-painéis de gestão */}
-        <Card><CardHeader><CardTitle>{integrationCopy.title}</CardTitle><CardDescription>{integrationCopy.dashboardHint}</CardDescription></CardHeader><CardContent><AccessDashboardLink /></CardContent></Card>
-        <AdminAreaLinks />
-        {socialInitiativesEnabled && <InitiativeAdmin />}
-
-        {/* MVP Candidates Manager */}
-        <MvpCandidatesManager />
-
-        {/* Live Sessions Manager */}
-        <LiveSessionsManager />
-
-        {/* Topic Suggestions Manager */}
-        <TopicSuggestionsManager />
-
-        {/* Topic Post Manager */}
-        <TopicPostManager />
-
-        {/* Users Tab */}
-        <Tabs defaultValue={window.location.hash === '#integrations' ? 'integrations' : 'users'}>
+        <Tabs key={section} defaultValue={section}>
           <TabsList className="grid h-auto w-full grid-cols-3">
             <TabsTrigger value="users" className="min-w-0 flex-col gap-1 whitespace-normal px-1 py-2 sm:flex-row">
               <Users className="w-4 h-4" />{uiText("Utilizadores")}</TabsTrigger>
@@ -588,7 +581,7 @@ export default function Admin() {
               </CardContent>
             </Card>
           </TabsContent>
-        </Tabs>
+        </Tabs></>}
       </div>
 
       {/* Confirmation Dialog */}
