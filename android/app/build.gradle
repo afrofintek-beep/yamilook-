@@ -48,7 +48,9 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.release
+            if (uploadKeystore || uploadPropertiesFile.isFile()) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
