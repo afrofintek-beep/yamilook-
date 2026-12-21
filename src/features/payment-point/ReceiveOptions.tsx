@@ -1,3 +1,4 @@
+import { voiceHelp } from './voice-languages';
 import { splitText } from './split-copy';
 import { uiText, uiLocale } from '@/i18n/ui-copy';
 import { SplitBill } from './SplitBill';
@@ -64,7 +65,7 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
     try {
       const engine = new Voice();
       speech.current = engine;
-      engine.lang = 'pt-PT';
+      engine.lang = voiceHelp(uiLocale()).tag;
       engine.onresult = event => {
         if (speech.current === engine) change(event.results[0][0].transcript.trim());
       };
