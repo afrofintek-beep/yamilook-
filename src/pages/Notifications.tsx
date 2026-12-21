@@ -1,3 +1,4 @@
+import {ReleaseInbox} from '@/features/ReleaseCenter';
 import {respondFriendRequest} from '@/features/friend-requests/api';
 import {useFriendRequestAlerts} from '@/features/friend-requests/alerts';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
@@ -446,6 +447,7 @@ export default function Notifications() {
 
       {/* Content */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <ReleaseInbox />
         {loading ? (
           <div className="p-4 space-y-3">
             {[...Array(6)].map((_, i) => (
