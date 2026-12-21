@@ -8,6 +8,7 @@ on:
       - 'package*.json'
       - 'src/lib/paid-promotions*'
       - 'src/lib/vibration*'
+      - 'src/pages/Settings.tsx'
       - '.github/workflows/android-distribution.yml'
   workflow_dispatch:
     inputs:
@@ -50,7 +51,9 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
       - name: Install Android SDK
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0 build-tools;36.0.0'
       - run: npm ci
       - name: Build and sync web assets
         env:
