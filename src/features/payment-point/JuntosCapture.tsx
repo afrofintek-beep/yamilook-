@@ -1,3 +1,4 @@
+import { asDraftCommand, voiceHelp } from './voice-languages';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useDialogue } from './JuntosDialogue';
 import type { Guide } from './juntos-dialogue';
@@ -65,7 +66,8 @@ export function JuntosCapture({
   onReceipt: (items: Item[], total?: string) => void;
   onCommand: (c: VoiceCommand) => void;
 }) {
-  useUiLocale();
+  const locale = useUiLocale();
+  const help = voiceHelp(locale);
   const [mode, setMode] = useState<'menu' | 'voice' | 'manual' | 'photo'>(
     'menu',
   );
@@ -236,13 +238,13 @@ export function JuntosCapture({
         uiText("Não detectei fala. Tente novamente quando o microfone estiver activo."),
       network: uiText("Falhou a ligação ao serviço de voz."),
       'language-not-supported':
-        uiText("O serviço não reconhece português neste dispositivo."),
+        help.hint,
       aborted: uiText("O ditado foi interrompido."),
     };
     try {
       const s = new Constructor();
       speech.current = s;
-      s.lang = 'pt-PT';
+      s.lang = help.tag;
       s.continuous = false;
       s.interimResults = true;
       const current = () => alive.current && speech.current === s;
@@ -355,7 +357,7 @@ export function JuntosCapture({
       );
     }
   }
-  const command = listening || partial ? null : voiceCommand(voice);
+  const command = listening || partial ? null : voiceCommand(asDraftCommand(voice, locale));
   const sum = rows.reduce((a, row) => a + cents(row.value), 0);
   const mismatch = !!total && cents(total) !== sum;
   const choices = [
@@ -495,6 +497,7 @@ export function JuntosCapture({
           </p>
           <Textarea
             ref={instruction}
+            lang={help.tag}
             readOnly={listening}
             aria-label={uiText("Instrução por voz ou texto")}
             value={voice}
@@ -507,7 +510,7 @@ export function JuntosCapture({
             placeholder={
               dialogue.turn
                 ? uiText("Escreva ou dite a sua resposta")
-                : "Adicionar três águas a 2500 kwanzas"
+                : locale === "pt" ? "Adicionar três águas a 2500 kwanzas" : help.item
             }
           />
           <div
@@ -535,7 +538,7 @@ export function JuntosCapture({
             </Button>
           )}
           <p className="text-xs text-muted-foreground">
-            {uiText("O ditado reconhece comandos em português.")} {uiText("Ao ditar, o navegador pode enviar áudio ao fornecedor.")}
+            {help.hint} {uiText("Ao ditar, o navegador pode enviar áudio ao fornecedor.")}
           </p>
           <Button
             type="button"
@@ -566,7 +569,7 @@ export function JuntosCapture({
           ) : (
             <>
               <p className="text-xs">
-                {uiText("Comandos em português: {{examples}}", { examples: "«Total cinquenta mil» · «Título Jantar» · «Dividir igualmente» · «Adicionar três águas a 2500 kwanzas»" })}
+                {help.quick}
               </p>
               {command && (
                 <p className="text-sm">
@@ -598,7 +601,7 @@ export function JuntosCapture({
               </Button>
               {!listening && !partial && !command && voice && (
                 <p>
-                  {uiText("Instrução desconhecida. Para indicar o valor, diga em português {{example}}.", { example: "«A conta foi de trinta mil kwanzas»" })}
+                  {locale === "pt" ? uiText("Instrução desconhecida. Para indicar o valor, diga em português {{example}}.", { example: "«A conta foi de trinta mil kwanzas»" }) : "⚠ " + help.total}
                 </p>
               )}
             </>
