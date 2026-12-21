@@ -1,0 +1,106 @@
+name: YAMILOOK Android distribution
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'package*.json'
+      - 'src/lib/paid-promotions*'
+      - 'src/lib/vibration*'
+      - '.github/workflows/android-distribution.yml'
+  workflow_dispatch:
+    inputs:
+      artifact:
+        description: Android package to build
+        type: choice
+        options:
+          - preview-apk
+          - signed-aab
+        default: preview-apk
+      version:
+        description: Release version name
+        type: string
+        default: '1.0'
+      build:
+        description: Release version code (must increase for every Google Play upload)
+        type: string
+        default: '1'
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    if: github.event_name == 'pull_request' || inputs.artifact == 'preview-apk' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.artifact == 'signed-aab' && 'android-play' || null }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - run: npm ci
+      - name: Build and sync web assets
+        env:
+          RELEASE: ${{ inputs.artifact == 'signed-aab' }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_PROJECT_ID: ${{ vars.VITE_SUPABASE_PROJECT_ID }}
+        run: |
+          if [[ "$RELEASE" == true ]]; then
+            : "${VITE_SUPABASE_URL:?Set VITE_SUPABASE_URL in android-play}"
+            : "${VITE_SUPABASE_PUBLISHABLE_KEY:?Set the public Supabase key in android-play}"
+          else
+            export VITE_SUPABASE_URL=https://example.supabase.co
+            export VITE_SUPABASE_PUBLISHABLE_KEY=build-validation-only
+          fi
+          npm run build
+          npx --no-install cap sync android
+      - name: Build and verify the preview APK
+        if: inputs.artifact != 'signed-aab'
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon :app:assembleDebug :app:bundleRelease
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
+      - name: Build and verify the signed Android App Bundle
+        if: inputs.artifact == 'signed-aab'
+        working-directory: android
+        env:
+          VERSION_NAME: ${{ inputs.version }}
+          VERSION_CODE: ${{ inputs.build }}
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          [[ "$VERSION_NAME" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]] && (( VERSION_CODE <= 2100000000 ))
+          : "${ANDROID_UPLOAD_KEYSTORE_BASE64:?Missing Android upload keystore}"
+          : "${ANDROID_UPLOAD_STORE_PASSWORD:?Missing Android upload store password}"
+          : "${ANDROID_UPLOAD_KEY_ALIAS:?Missing Android upload key alias}"
+          : "${ANDROID_UPLOAD_KEY_PASSWORD:?Missing Android upload key password}"
+          umask 077
+          export ANDROID_UPLOAD_KEYSTORE="$(mktemp --suffix=.keystore)"
+          trap 'rm -f "$ANDROID_UPLOAD_KEYSTORE"' EXIT
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_UPLOAD_KEYSTORE"
+          unset ANDROID_UPLOAD_KEYSTORE_BASE64
+          ./gradlew --no-daemon :app:bundleRelease -PyamilookVersionName="$VERSION_NAME" -PyamilookVersionCode="$VERSION_CODE"
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep -Fx 'jar verified.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yamilook-android-${{ inputs.artifact || 'preview-apk' }}
+          path: ${{ inputs.artifact == 'signed-aab' && 'android/app/build/outputs/bundle/release/app-release.aab' || 'android/app/build/outputs/apk/debug/app-debug.apk' }}
+          if-no-files-found: error
+          retention-days: 7
