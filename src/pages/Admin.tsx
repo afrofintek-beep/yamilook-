@@ -463,7 +463,15 @@ export default function Admin() {
                 ) : (
                   <div className="divide-y divide-border max-h-[400px] overflow-y-auto">
                     {filteredUsers.map((profile) => (
-                      <div key={profile.id} className="flex items-center gap-3 p-4 hover:bg-muted/50 transition-colors">
+                      <UserDetailsButton
+                        key={profile.id}
+                        profile={profile}
+                        self={profile.id === user?.id}
+                        busy={actionLoading === profile.id}
+                        onProfile={() => navigate(`/profile/${profile.id}`)}
+                        onAdmin={() => handleToggleAdmin(profile)}
+                        onModerator={() => handleToggleModerator(profile)}
+                      >
                         <div className="relative">
                           <Avatar className="h-10 w-10">
                             <AvatarImage src={profile.avatar_url || undefined} />
@@ -491,7 +499,7 @@ export default function Admin() {
                             @{profile.username}
                           </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="hidden sm:flex items-center gap-2">
                           <div className="text-right mr-2">
                             <p className="text-xs text-muted-foreground">
                               {new Date(profile.created_at).toLocaleDateString(uiLocale())}
@@ -500,16 +508,8 @@ export default function Admin() {
                               <Badge variant="secondary" className="text-xs mt-1">{uiText("Teste")}</Badge>
                             )}
                           </div>
-                          <UserDetailsButton
-                            profile={profile}
-                            self={profile.id === user?.id}
-                            busy={actionLoading === profile.id}
-                            onProfile={() => navigate(`/profile/${profile.id}`)}
-                            onAdmin={() => handleToggleAdmin(profile)}
-                            onModerator={() => handleToggleModerator(profile)}
-                          />
                         </div>
-                      </div>
+                      </UserDetailsButton>
                     ))}
                   </div>
                 )}
