@@ -1,3 +1,4 @@
+import {ReleaseInbox} from '@/features/ReleaseCenter';
 import { NativePushRuntime } from '@/features/native-push/NativePush';
 import { profileHandoff } from "@/lib/profile-handoff";
 import MaguelaLogin from "./pages/MaguelaLogin";
@@ -359,7 +360,7 @@ function AnimatedRoutes() {
     <Suspense fallback={<PageLoader />}>
       <AnimatePresence mode="wait">
         <Routes location={location}>
-          <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+          <Route path="/" element={<ProtectedRoute><ReleaseInbox home/><Home /></ProtectedRoute>} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/kosolola-muxi" element={<ProtectedRoute><Feed /></ProtectedRoute>} />
