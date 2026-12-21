@@ -89,7 +89,7 @@ export function StatusList() {
   return (
     <>
       <ScrollArea className="w-full">
-        <div className="flex gap-4 py-4 px-4">
+        <div className={`flex gap-4 py-4 px-4 ${contactStatuses.length ? "" : "justify-center"}`}>
           {/* My Status */}
           <motion.div
             data-testid="my-status"
@@ -153,16 +153,17 @@ export function StatusList() {
                 </span>
               </motion.div>
             ))
-          ) : (
-            <div data-testid="empty-contact-statuses" className="flex items-center py-2 px-3 ml-2 border-l border-border">
-              <p className="text-xs text-muted-foreground leading-tight max-w-[180px]">
-                {t('status.noUpdatesDesc')}
-              </p>
-            </div>
-          )}
+          ) : null}
         </div>
         <ScrollBar orientation="horizontal" />
       </ScrollArea>
+      {contactStatuses.length === 0 && (
+        <div data-testid="empty-contact-statuses" className="mx-4 border-t border-border py-8 text-center">
+          <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
+            {t('status.noUpdatesDesc')}
+          </p>
+        </div>
+      )}
 
       {/* Keep the viewer available after its first launch for scroll-back continuity. */}
       {viewerEverOpened && (
