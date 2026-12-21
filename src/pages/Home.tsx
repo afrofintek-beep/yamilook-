@@ -32,10 +32,27 @@ import { CallsTabContent } from '@/components/calls/CallsTabContent';
 import { StatusList } from '@/components/status/StatusList';
 import { useActiveCall } from '@/components/calls/ActiveCallProvider';
 
+const filters = ['all', 'unread', 'pinned', 'groups'] as const;
+type ChatFilter = typeof filters[number];
+const filterLabels: Record<string, readonly [string, string, string, string, string]> = {
+  pt: ['Todas', 'Não lidas', 'Fixadas', 'Grupos', 'Sem conversas neste filtro'],
+  en: ['All', 'Unread', 'Pinned', 'Groups', 'No chats match this filter'],
+  fr: ['Toutes', 'Non lues', 'Épinglées', 'Groupes', 'Aucune discussion pour ce filtre'],
+  ar: ['الكل', 'غير مقروءة', 'المثبّتة', 'المجموعات', 'لا توجد محادثات مطابقة'],
+  sw: ['Zote', 'Hazijasomwa', 'Zilizobandikwa', 'Vikundi', 'Hakuna mazungumzo yanayolingana'],
+  ln: ['Nyonso', 'Etángami te', 'Ekangamá', 'Bituluku', 'Lisolo moko te awa'],
+  am: ['ሁሉም', 'ያልተነበቡ', 'የተሰኩ', 'ቡድኖች', 'የሚዛመድ ውይይት የለም'],
+  yo: ['Gbogbo', 'Àìkà', 'Tí a so mọ́', 'Àwọn ẹgbẹ́', 'Kò sí ìjíròrò tó bá àlẹ̀mọ́ yìí mu'],
+  sn: ['Dzose', 'Dzisina kuverengwa', 'Dzakanamirwa', 'Mapoka', 'Hapana hurukuro dzinoenderana'],
+  zu: ['Zonke', 'Ezingafundiwe', 'Eziphiniwe', 'Amaqembu', 'Azikho izingxoxo ezifanayo'],
+};
+
 export default function Home() {
   useUiLocale();
   const {count:friendRequestCount}=useFriendRequestAlerts();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [filter, setFilter] = useState<ChatFilter>('all');
+  const labels = filterLabels[i18n.language?.split(/[-_]/)[0]] ?? filterLabels.en;
   const surface = useAppSurface();
   const { user, profile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -58,6 +75,9 @@ export default function Home() {
     }
   }, [authLoading, profile, navigate]);
 
+  const visibleChats = surface !== 'papos' || filter === 'all' ? conversations :
+    conversations.filter(c => filter === 'unread' ? (c.unread_count ?? 0) > 0 :
+      filter === 'pinned' ? c.is_pinned : c.type === 'group');
   const totalUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
 
   const handleStartCallFromTab = useCallback(async (userId: string, type: 'voice' | 'video') => {
@@ -302,6 +322,16 @@ export default function Home() {
             transition={{ duration: 0.2 }}
             className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y"
           >
+            {surface === 'papos' && conversations.length > 0 && (
+              <div className="kosolola-filters" role="group" aria-label={t('nav.chat')}>
+                {filters.map((key, index) => (
+                  <button type="button" key={key} aria-pressed={filter === key}
+                    disabled={selectionMode} onClick={() => setFilter(key)}>
+                    {labels[index]}
+                  </button>
+                ))}
+              </div>
+            )}
             {loading ? (
               <ConversationsSkeleton count={6} />
             ) : conversations.length === 0 ? (
@@ -317,7 +347,8 @@ export default function Home() {
               </div>
             ) : (
               <div className={`divide-y divide-border/30 min-w-0 ${selectionMode && selectedIds.size > 0 ? 'pb-20' : ''}`}>
-                {conversations.map((conversation) => (
+                {!visibleChats.length && <p role="status" className="p-6 text-center text-sm text-muted-foreground">{labels[4]}</p>}
+                {visibleChats.map((conversation) => (
                   <SwipeableConversationItem
                     key={conversation.id}
                     conversation={conversation}
