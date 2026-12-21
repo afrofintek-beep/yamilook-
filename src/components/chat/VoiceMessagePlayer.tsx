@@ -183,10 +183,11 @@ export function VoiceMessagePlayer({ url, duration, isOwn }: VoiceMessagePlayerP
 
   // Ready / Playing state
   return (
-    <div className="flex items-center gap-3 min-w-[200px]">
+    <div className="voice-playback flex items-center gap-3 min-w-[200px]">
       <audio ref={audioRef} src={resolvedUrl || undefined} preload="metadata" />
 
       <button
+        aria-label={isPlaying ? uiText("Pausar") : uiText("Reproduzir")}
         onClick={togglePlay}
         disabled={isLoading}
         className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-opacity ${
