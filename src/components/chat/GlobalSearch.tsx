@@ -66,16 +66,18 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
 
   // Load recent searches
   useEffect(() => {
-    const stored = localStorage.getItem('recentSearches');
+    const stored = localStorage.getItem('recentSearches:v2');
     if (stored) {
       setRecentSearches(JSON.parse(stored));
     }
   }, []);
 
   const saveRecentSearch = (search: string) => {
-    const updated = [search, ...recentSearches.filter((s) => s !== search)].slice(0, 10);
+    const term = search.trim();
+    if (term.length < 2) return;
+    const updated = [term, ...recentSearches.filter((s) => s.toLowerCase() !== term.toLowerCase())].slice(0, 10);
     setRecentSearches(updated);
-    localStorage.setItem('recentSearches', JSON.stringify(updated));
+    localStorage.setItem('recentSearches:v2', JSON.stringify(updated));
   };
 
   const performSearch = useCallback(async () => {
@@ -85,7 +87,6 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     }
 
     setLoading(true);
-    saveRecentSearch(query);
 
     try {
       // Get user's conversations
@@ -217,6 +218,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
   }, [query, performSearch]);
 
   const handleResultClick = (result: SearchResult) => {
+    saveRecentSearch(query);
     onOpenChange(false);
     navigate(`/chat/${result.conversation_id}?highlight=${result.id}`);
   };
@@ -250,7 +252,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="top" className="h-[90vh] rounded-b-3xl">
+      <SheetContent side="top" className="h-[90dvh] w-full max-w-full overflow-y-auto px-4 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] rounded-b-3xl">
         <SheetHeader className="pb-4">
           <SheetTitle>{uiText("Search Messages")}</SheetTitle>
         </SheetHeader>
@@ -258,13 +260,20 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
         <div className="space-y-4">
           {/* Search input */}
           <div className="relative flex items-center gap-2">
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={uiText("Search messages...")}
-                className="pl-10 pr-10"
+                className="pl-10 pr-10 text-[16px]"
+                enterKeyHint="search"
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                    saveRecentSearch(query);
+                    event.currentTarget.blur();
+                  }
+                }}
                 autoFocus
               />
               {query && (
@@ -280,7 +289,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
             </div>
             <Popover open={showFilters} onOpenChange={setShowFilters}>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="icon" className={Object.keys(filters).length > 0 ? 'border-primary' : ''}>
+                <Button variant="outline" size="icon" aria-label={uiText("Filtros")} className={Object.keys(filters).length > 0 ? 'border-primary' : ''}>
                   <Filter className="w-4 h-4" />
                 </Button>
               </PopoverTrigger>
@@ -397,6 +406,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
                         className="h-6 text-xs"
                         onClick={() => {
                           setRecentSearches([]);
+                          localStorage.removeItem('recentSearches:v2');
                           localStorage.removeItem('recentSearches');
                         }}
                       >{uiText("Clear")}</Button>

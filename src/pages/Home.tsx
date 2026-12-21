@@ -219,8 +219,8 @@ export default function Home() {
   return (
     <div className="h-screen-safe w-full min-w-0 overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom,0px))] bg-background flex flex-col">
       <header className="shrink-0 relative z-50 glass-nav safe-top safe-inline">
-        <div className="flex items-center justify-between px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex items-center justify-between px-2 sm:px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3">
             <button onClick={() => navigate('/profile')} className="focus:outline-none">
               <Avatar className="w-9 h-9 ring-2 ring-primary/15">
                 <AvatarImage src={profile?.avatar_url || ''} />
@@ -274,7 +274,7 @@ export default function Home() {
             <button
               key={tabKey}
               className={`flex-1 py-2.5 text-[13px] font-medium transition-colors relative ${
-                activeTab === tabKey ? 'text-primary font-semibold' : 'text-muted-foreground/60 hover:text-muted-foreground'
+                activeTab === tabKey ? 'text-primary font-semibold' : 'text-muted-foreground hover:text-foreground'
               }`}
               onClick={() => { setActiveTab(tabKey); setSelectionMode(false); setSelectedIds(new Set()); }}
             >
@@ -282,7 +282,7 @@ export default function Home() {
               {activeTab === tabKey && (
                 <motion.span
                   layoutId="activeTabIndicator"
-                  className="absolute bottom-0 left-1/2 -translate-x-1/2 w-10 h-[2px] bg-primary rounded-full"
+                  className="absolute bottom-0 inset-x-0 mx-auto w-10 h-[2px] bg-primary rounded-full"
                 />
               )}
             </button>
