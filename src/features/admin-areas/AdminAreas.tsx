@@ -47,16 +47,23 @@ export function AdminAreasLink({ external = false, sourceId }: { external?: bool
 
 export function AdminAreaPage({ area, children }: { area: AdminArea; children: ReactNode }) {
   const copy = accessDashboardCopy(useUiLocale());
-  return <AdminAreaGuard area={area}><main className="mx-auto min-h-screen max-w-5xl space-y-6 p-4 py-6 safe-top">
+  return <AdminAreaGuard area={area}><main className="mx-auto min-h-screen max-w-5xl space-y-3 p-4 py-4 pb-28 safe-top">
     <Button asChild variant="outline"><Link to="/admin/areas">{copy.adminAreas.title}</Link></Button>
+    <AdminShortcuts />
     {children}
   </main></AdminAreaGuard>;
 }
 
+function AdminShortcuts(){
+ const {admin:isAdmin,loading,allowed}=useAdminAreas();
+ if(loading||!isAdmin)return null;
+ return <nav className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/admin">Visão executiva</Link></Button><Button asChild variant="outline"><Link to="/admin#menu">Gestão</Link></Button>{allowed.admin_campaigns&&<Button asChild><Link to="/admin/actualizacoes">Actualizações</Link></Button>}</nav>
+}
 export default function AdminAreas() {
   const copy = accessDashboardCopy(useUiLocale());
-  return <main className="mx-auto min-h-screen max-w-5xl space-y-6 p-4 py-6 safe-top">
-    <Button asChild variant="outline"><Link to="/feed">{copy.backYamilook}</Link></Button>
+  return <main className="mx-auto min-h-screen max-w-5xl space-y-3 p-4 py-4 pb-28 safe-top">
+    <Button asChild variant="outline"><Link to="/">{copy.backYamilook}</Link></Button>
+    <AdminShortcuts />
     <AccessDashboardLink />
     <AdminAreaLinks />
   </main>;

@@ -26,3 +26,16 @@ it('records opening separately and keeps deferred notices in the inbox',async()=
  expect(screen.getByText('Experimentar agora')).toHaveAttribute('href','https://www.yamilook.com/');
  expect(rpc).toHaveBeenCalledWith('yl_news',{op:'open',payload:{id:'a'}});
 });
+it('limits a pilot to explicitly selected profiles',async()=>{
+ rpc.mockImplementation(async(_,p)=>p.op==='lookup'?[{username:'teste',display_name:'Teste',id:'only'}]:p.op==='preview'?{total:1,mail:0,push:0}:[]);
+ draw(<ReleaseAdmin/>);
+ fireEvent.change(await screen.findByLabelText('Título'),{target:{value:'Piloto'}});
+ fireEvent.change(screen.getByLabelText('Mensagem'),{target:{value:'Texto'}});
+ fireEvent.change(screen.getByRole('combobox'),{target:{value:'pilot'}});
+ expect(screen.getByText('Pré-visualizar')).toBeDisabled();
+ fireEvent.change(screen.getByLabelText('Procurar utilizador'),{target:{value:'@te'}});
+ fireEvent.click(await screen.findByText(/Adicionar @teste/));
+ fireEvent.click(screen.getByText('Pré-visualizar'));
+ fireEvent.click(await screen.findByText('Publicar para 1 conta'));
+ await waitFor(()=>expect(rpc).toHaveBeenCalledWith('yl_admin',{op:'publish',payload:expect.objectContaining({audience:'pilot',ids:['only'],total:1})}));
+});
