@@ -169,7 +169,7 @@ export function ConversationItem({
           {/* Top row: Name + Time */}
           <div className="flex items-center justify-between gap-2 mb-0.5">
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <span className={`text-[13px] truncate ${hasUnread ? 'font-bold text-foreground' : 'font-medium text-foreground/90'}`}>
+              <span className={`conversation-name text-[13px] truncate ${hasUnread ? 'font-bold text-foreground' : 'font-medium text-foreground/90'}`}>
                 {displayName}
               </span>
               {isOnline && (
@@ -198,7 +198,7 @@ export function ConversationItem({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center flex-1 min-w-0">
               {messagePreview.icon}
-              <p className={`text-[12px] truncate leading-relaxed ${
+              <p className={`conversation-preview text-[12px] truncate leading-relaxed ${
                 messagePreview.isEmpty
                   ? 'empty-preview italic text-muted-foreground/40'
                   : hasUnread
