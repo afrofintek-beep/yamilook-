@@ -1,3 +1,4 @@
+import { asDraftCommand, voiceHelp } from './voice-languages';
 import { walletCopy } from './wallet-copy';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useEffect, useRef, useState } from 'react';
@@ -18,7 +19,7 @@ export function useDialogue(
   listening: boolean,
   pending: boolean,
 ) {
-  useUiLocale();
+  const locale = useUiLocale();
   const [turn, set] = useState<Turn>();
   const [last, heard] = useState('');
   const [sound, enable] = useState(false),
@@ -31,7 +32,7 @@ export function useDialogue(
   useEffect(() => () => silence(), []);
   function speak(text: string) {
     warn(false);
-    void speaker.current?.speak(text.replace(/(\d[\d.\s]*,\d{2})\s+Kz/g,
+    void speaker.current?.speak(locale !== "pt" ? text : text.replace(/(\d[\d.\s]*,\d{2})\s+Kz/g,
       (_, value: string) => amountWords(value.replace(/[.\s]/g, ''))));
   }
   function reset() {
@@ -45,10 +46,10 @@ export function useDialogue(
     if (!guide) return;
     set(next);
     heard(said);
-    if (audio) speak(next.message || summary(next, guide.contacts));
+    if (audio) speak(localResponse(next, guide.contacts));
   }
   function reply(text: string) {
-    if (guide && turn) update(respond(turn, text, guide.contacts), text);
+    if (guide && turn) update(respond(turn, asDraftCommand(text, locale, !!turn.total && !turn.title), guide.contacts), text);
   }
   if (!guide || !turn)
     return {
@@ -62,11 +63,16 @@ export function useDialogue(
       },
     };
   const { contacts, review } = guide;
-  const spokenResponse = turn.message || summary(turn, contacts);
-  const response = !turn.message ? summary(turn, contacts, walletCopy)
-    : turn.message.startsWith(equalDivisionNotice)
-      ? uiText('Esta conversa divide a conta em partes iguais.') + ' ' + summary(turn, contacts, walletCopy)
-      : walletCopy(turn.message);
+  function localResponse(state: Turn, people: Guide['contacts']) {
+    if (!state.message) return summary(state, people, walletCopy);
+    if (state.message.startsWith(equalDivisionNotice))
+      return uiText('Esta conversa divide a conta em partes iguais.') + ' ' + summary(state, people, walletCopy);
+    if (locale !== 'pt' && state.message.startsWith('Não percebi o valor.'))
+      return uiText('Indique um total válido em kwanzas.') + ' · ' + voiceHelp(locale).total;
+    return walletCopy(state.message);
+  }
+  const response = localResponse(turn, contacts);
+  const spokenResponse = response;
   const ready =
     !turn.message &&
     !turn.options &&
@@ -196,7 +202,7 @@ export function useDialogue(
         </Button>
       )}
       <p className="text-xs">
-        {uiText("Comandos em português: {{examples}}", { examples: "«Total 30000» · «Título jantar» · «Somos quatro» · «Adicionar Ana» · «Retirar Ana» · «Resumo» · «Recomeçar»" })} {uiText("A revisão substitui a selecção e o método do rascunho. Nenhum pedido é enviado aqui.")}
+        {voiceHelp(locale).guide} {uiText("A revisão substitui a selecção e o método do rascunho. Nenhum pedido é enviado aqui.")}
       </p>
     </div>
   );
