@@ -174,7 +174,7 @@ export default function Calls() {
   }, {} as Record<string, CallHistory[]>);
 
   return (
-    <div className="h-screen-safe overflow-hidden pb-[env(safe-area-inset-bottom,0px)] bg-background flex flex-col">
+    <div className="calls-screen h-screen-safe overflow-hidden pb-[env(safe-area-inset-bottom,0px)] bg-background flex flex-col">
       {/* Header */}
       <header className="shrink-0 relative z-50 bg-background border-b border-border/50 safe-top">
         <div className="flex items-center justify-between px-4 py-3">
@@ -236,7 +236,7 @@ export default function Calls() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-h-0 flex-1 flex flex-col">
-        <TabsList className="mx-4 mt-4 bg-secondary/80 p-1">
+        <TabsList className="calls-filters mx-4 mt-4 bg-secondary/80 p-1">
           <TabsTrigger
             value="all"
             className="flex-1 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md transition-all"
@@ -511,7 +511,8 @@ export default function Calls() {
 
       {/* FAB */}
       <button
-        className="fixed bottom-6 right-6 w-14 h-14 rounded-2xl bg-gradient-primary text-white shadow-xl flex items-center justify-center hover:scale-105 transition-all hover:shadow-2xl active:scale-95"
+        aria-label={t('calls.scheduleCall')}
+        className="calls-schedule fixed bottom-6 right-6 w-14 h-14 rounded-2xl bg-gradient-primary text-white shadow-xl flex items-center justify-center hover:scale-105 transition-all hover:shadow-2xl active:scale-95"
         onClick={() => setScheduleOpen(true)}
         style={{ boxShadow: '0 8px 30px -4px hsl(var(--primary) / 0.5)' }}
       >
