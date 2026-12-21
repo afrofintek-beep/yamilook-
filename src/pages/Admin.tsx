@@ -26,8 +26,6 @@ import {
   Clock,
   Search,
   ShieldCheck,
-  ShieldOff,
-  MoreVertical,
   Ban,
   CheckCircle,
 } from 'lucide-react';
@@ -37,13 +35,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { UserDetailsButton } from '@/components/admin/UserDetailsButton';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -415,7 +407,7 @@ export default function Admin() {
 
           <TabsContent value="users" className="mt-4 space-y-4">
             {/* Quick filters — counts always describe the complete directory. */}
-            <div role="group" aria-label={uiText("Filtrar utilizadores")} className="grid grid-cols-4 gap-2">
+            <div role="group" aria-label={uiText("Filtrar utilizadores")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {([
                 { value: 'all', label: uiText("Total"), name: uiText("Todos os utilizadores"), count: users.length, color: '' },
                 { value: 'admins', label: uiText("Admins"), name: uiText("Administradores"), count: adminCount, color: 'text-primary' },
@@ -508,52 +500,14 @@ export default function Admin() {
                               <Badge variant="secondary" className="text-xs mt-1">{uiText("Teste")}</Badge>
                             )}
                           </div>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                className="h-8 w-8"
-                                disabled={actionLoading === profile.id}
-                              >
-                                {actionLoading === profile.id ? (
-                                  <Loader2 className="w-4 h-4 animate-spin" />
-                                ) : (
-                                  <MoreVertical className="w-4 h-4" />
-                                )}
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={() => handleToggleAdmin(profile)}
-                                disabled={profile.id === user?.id}
-                              >
-                                {profile.isAdmin ? (
-                                  <>
-                                    <ShieldOff className="w-4 h-4 mr-2" />{uiText("Remover Admin")}</>
-                                ) : (
-                                  <>
-                                    <ShieldCheck className="w-4 h-4 mr-2" />{uiText("Tornar Admin")}</>
-                                )}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => handleToggleModerator(profile)}
-                              >
-                                {profile.isModerator ? (
-                                  <>
-                                    <ShieldOff className="w-4 h-4 mr-2" />{uiText("Remover Moderador")}</>
-                                ) : (
-                                  <>
-                                    <Shield className="w-4 h-4 mr-2" />{uiText("Tornar Moderador")}</>
-                                )}
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                onClick={() => navigate(`/profile/${profile.id}`)}
-                              >
-                                <Users className="w-4 h-4 mr-2" />{uiText("Ver Perfil")}</DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          <UserDetailsButton
+                            profile={profile}
+                            self={profile.id === user?.id}
+                            busy={actionLoading === profile.id}
+                            onProfile={() => navigate(`/profile/${profile.id}`)}
+                            onAdmin={() => handleToggleAdmin(profile)}
+                            onModerator={() => handleToggleModerator(profile)}
+                          />
                         </div>
                       </div>
                     ))}
