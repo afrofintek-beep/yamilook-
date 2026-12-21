@@ -1,3 +1,4 @@
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import {
   ParticipantPicker,
   ShareSummary,
@@ -25,6 +26,9 @@ type Part = {
 export function SplitBill({
   onShare,
 }: { onShare?: (id: string) => void } = {}) {
+  const locale = useUiLocale();
+  const splitTitle = locale === 'pt' ? 'Dividir a conta' : uiText('Dividir uma conta');
+  const testLabel = ({ pt: 'Teste', en: 'Test', fr: 'Test', ln: 'Momekano', sw: 'Jaribio', ar: 'اختبار', am: 'ሙከራ', sn: 'Muedzo', yo: 'Ìdánwò', zu: 'Ukuhlola' } as Record<string, string>)[locale] ?? 'Test';
   const { user } = useAuth();
   return <SplitBillSession key={user?.id || 'signed-out'} userId={user?.id} />;
 }
@@ -380,13 +384,13 @@ function SplitBillSession({ userId }: { userId?: string }) {
 
   return (
     <div className="max-h-[min(60dvh,calc(85dvh-9rem))] min-w-0 space-y-3 overflow-y-auto text-sm">
-      <h3 className="font-semibold">Dividir a conta · Teste</h3>
+      <h3 className="font-semibold">{splitTitle} · {testLabel}</h3>
       {!parts.length ? (
         <>
           <label className="block">
-            Total em Kz
+            {uiText('Total em Kz')}
             <AmountInput
-              aria-label="Total em Kz"
+              aria-label={uiText('Total em Kz')}
               value={total}
               onValueChange={setTotal}
             />
@@ -416,8 +420,12 @@ function SplitBillSession({ userId }: { userId?: string }) {
               onClick={preview}
             >
               {invite.group?.token
-                ? 'Fecha as entradas para conferir'
-                : 'Conferir divisão'}
+                ? ({
+                    pt: 'Fecha as entradas para conferir', en: 'Close entry to review', fr: 'Fermer les inscriptions pour vérifier',
+                    ln: 'Kangá bokɔti mpo na kotalela bokaboli', sw: 'Funga usajili ili ukague', ar: 'أغلق التسجيل للمراجعة',
+                    am: 'ለመገምገም ምዝገባውን ዝጋ', sn: 'Vhara kunyoresa kuti uongorore', yo: 'Pa ìforúkọsílẹ̀ dé láti ṣàyẹ̀wò', zu: 'Vala ukubhalisa ukuze uhlole',
+                  } as Record<string, string>)[locale] ?? 'Close entry to review'
+                : uiText('Conferir divisão')}
             </Button>
           </div>
         </>
@@ -525,7 +533,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
               disabled={busy}
               onClick={() => setParts([])}
             >
-              Editar divisão
+              {uiText('Editar divisão')}
             </Button>
           )}
         </>

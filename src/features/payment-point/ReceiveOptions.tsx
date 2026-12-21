@@ -1,3 +1,4 @@
+import { uiText, uiLocale } from '@/i18n/ui-copy';
 import { SplitBill } from './SplitBill';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -214,5 +215,5 @@ export function ReceiveOptions({ onCreated, initialSplit = false }: { initialSpl
   if (mode === 'qr') return <RequestPayment onCreated={onCreated} />;
   return <div className="grid gap-3"><Button onClick={() => setMode('contact')}>{copy.contact}</Button>
     <Button variant="outline" onClick={() => setMode('qr')}>{copy.qr}</Button>
-    <Button variant="outline" onClick={() => setMode('split')}>Dividir a conta</Button></div>;
+    <Button variant="outline" onClick={() => setMode('split')}>{uiLocale() === 'pt' ? 'Dividir a conta' : uiText('Dividir uma conta')}</Button></div>;
 }
