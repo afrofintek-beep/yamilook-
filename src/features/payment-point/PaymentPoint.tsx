@@ -1,3 +1,4 @@
+import { walletServiceText } from './wallet-copy';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { AmountInput } from './AmountInput';
 import { useReceiveLabels } from '@/features/payment-point/receive-labels';
@@ -171,7 +172,7 @@ export default function PaymentPoint() {
           } else setUncertain(false);
           setOutgoingBlocked(security.blocked);
           setOverview(summary); setOrder(selected); setError(''); }
-      } catch (e) { if (active) setError((e as Error).message); }
+      } catch (e) { if (active) setError(walletServiceText(e)); }
     };
     void load(); const timer = setInterval(load, 10000);
     return () => { active = false; clearInterval(timer); };
@@ -228,8 +229,8 @@ export default function PaymentPoint() {
         if (submitted) {sessionStorage.removeItem(pendingKey); setUncertain(false);}
         const message = (e as Error).message;
         setError(action === 'withdraw' && message?.includes('payment_point_withdrawals_destination_check')
-          ? 'Destino inválido. Escreva «Eu» ou indique um destino com 3 a 120 caracteres.'
-          : message);
+          ? uiText('Escreva «Eu» ou indique um destino com 3 a 120 caracteres.')
+          : walletServiceText(e));
       }
     }
     finally { actionLock.current = false; setBusy(false); }
@@ -247,11 +248,11 @@ export default function PaymentPoint() {
           return;
         }
         setDestination(target);
-        if (!window.confirm('Levantar '+money(cents)+' para '+target+'? Comissão de teste '+money(0)+'.')) return;
+        if (!window.confirm(uiText('Levantar {{amount}} para {{destination}}? Comissão de teste: {{fee}}.', { amount: money(cents), destination: target, fee: money(0) }))) return;
       }
       void run(action, requestId.current, cents, target);
     }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { setError(walletServiceText(e)); }
   }
   const surface = useAppSurface();
   const [sharing, setSharing] = useState(searchParams.get('share') === '1' ? id || '' : '');
@@ -324,7 +325,9 @@ export default function PaymentPoint() {
           if (pending.action !== 'withdraw' && order?.id !== pending.reference) {
             navigate('/payment-point/'+pending.reference); return;
           }
-          if (window.confirm(pending.action === 'withdraw' ? 'Confirmar levantamento de '+money(pending.cents)+' para '+pending.text+'?' : 'Confirmar novamente a operação de '+money(order!.amount)+' com a referência original?')) {
+          if (window.confirm(pending.action === 'withdraw'
+            ? uiText('Confirmar levantamento de {{amount}} para {{destination}}?', { amount: money(pending.cents), destination: pending.text })
+            : uiText('Confirmar novamente a operação de {{amount}} com a referência original?', { amount: money(order!.amount) }))) {
             void run(pending.action,pending.reference,pending.cents,pending.text);
           }
         }}>{uiText("Rever operação pendente")}</Button>
@@ -422,7 +425,7 @@ export default function PaymentPoint() {
             </>}
           </div>}
         {order.own && order.status === 'paid' && !['appypay', 'unitel'].includes(order.payment_provider || '') && !externalOrderConfirmed && <Button variant="outline" disabled={busy || debitUnavailable} onClick={() => {
-          if (window.confirm(`Reembolsar ${money(order.amount)} ao comprador?`)) void run('refund', order.id);
+          if (window.confirm(uiText('Reembolsar {{amount}} ao comprador?', { amount: money(order.amount) }))) void run('refund', order.id);
         }}>{uiText("Reembolsar compra")}</Button>}
       </section>}
       {overview && !id && <>

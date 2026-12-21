@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,6 +11,8 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { Juntos } from './JuntosWallet';
+import { changeAppLanguage } from '@/i18n';
+import { uiText } from '@/i18n/ui-copy';
 
 const rpc = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ data: { groups: [], bills: [] }, error: null }),
@@ -94,5 +97,27 @@ it('hands a guided expense to the normal review without creating a request', asy
   } finally {
     cleanup();
     client.clear();
+  }
+});
+
+it('translates the JUNTOS forms without clearing a draft or changing its saved category', async () => {
+  const client = new QueryClient();
+  await changeAppLanguage('pt');
+  try {
+    render(<MemoryRouter><QueryClientProvider client={client}><Juntos actor="translation-test" /></QueryClientProvider></MemoryRouter>);
+    const title = await screen.findByLabelText('Nome da despesa');
+    fireEvent.change(title, { target: { value: 'Almoço com a Ana' } });
+    fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'À mesa' } });
+    for (const code of ['en', 'ar', 'ln', 'zu']) {
+      await act(async () => { await changeAppLanguage(code); });
+      expect(uiText('Nome da despesa')).not.toBe('Nome da despesa');
+      expect(screen.getByLabelText(uiText('Nome da despesa'))).toHaveValue('Almoço com a Ana');
+      expect(screen.getByLabelText(uiText('Categoria'))).toHaveValue('À mesa');
+      expect(screen.getByRole('button', { name: uiText('Fotografar factura') })).toBeInTheDocument();
+    }
+  } finally {
+    cleanup();
+    client.clear();
+    await changeAppLanguage('pt');
   }
 });

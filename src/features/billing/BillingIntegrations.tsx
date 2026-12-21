@@ -1,3 +1,4 @@
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,6 +10,7 @@ type Fiscal = {sale_id:string; state:string; provider_document:string|null};
 type Tax = {id:string; nif:string; tax:string; due_date:string; amount:number; reference:string; requested_at:string|null; confirmed_reference:string|null};
 type Sale = {id:string; nif:string; description:string; business:string};
 export function BillingIntegrations({sales}:{sales:Sale[]}) {
+  useUiLocale();
   const {user}=useAuth();
   const cache=useQueryClient();
   const key=['billing-integrations',user?.id];
@@ -26,8 +28,8 @@ export function BillingIntegrations({sales}:{sales:Sale[]}) {
     try {
       await action();
       await Promise.all([cache.invalidateQueries({queryKey:key}),cache.invalidateQueries({queryKey:['billing-pilot',user?.id]})]);
-      setMessage('Operação de teste concluída.');
-    } catch {setMessage('Operação por confirmar. Consulte o estado e verifique os dados.');}
+      setMessage(uiText("Operação de teste concluída."));
+    } catch {setMessage(uiText("Operação por confirmar. Consulte o estado e verifique os dados."));}
     finally {setBusy(false);}
   }
   async function ledger() {
@@ -45,30 +47,30 @@ export function BillingIntegrations({sales}:{sales:Sale[]}) {
   }
   const fiscal=info.data?.fiscal.find(f=>f.sale_id===saleId);
   return <section className="space-y-4 rounded-xl border p-4">
-    <h2 className="text-xl font-semibold">Integrações de teste</h2>
-    {info.isError && <p role="alert">Não foi possível carregar os estados das integrações.</p>}
-    <label className="block">Venda <select className="block w-full" value={saleId} onChange={e=>choose(e.target.value)}>
-      <option value="">Escolher venda</option>{sales.map(s=><option key={s.id} value={s.id}>{s.business} · {s.description} · {s.id.slice(0,8)}</option>)}</select></label>
+    <h2 className="text-xl font-semibold">{uiText("Integrações de teste")}</h2>
+    {info.isError && <p role="alert">{uiText("Não foi possível carregar os estados das integrações.")}</p>}
+    <label className="block">{uiText("Venda")} <select className="block w-full" value={saleId} onChange={e=>choose(e.target.value)}>
+      <option value="">{uiText("Escolher venda")}</option>{sales.map(s=><option key={s.id} value={s.id}>{s.business} · {s.description} · {s.id.slice(0,8)}</option>)}</select></label>
     {current && <fieldset disabled={busy} className="space-y-3">
       <Button disabled={!info.isSuccess||!!fiscal} onClick={()=>run(async()=>{
         const {error}=await supabase.from('billing_fiscal_requests' as never).insert({sale_id:saleId} as never); if(error) throw error;
-      })}>Preparar emissão de teste</Button>
-      {fiscal && <p>Pedido fiscal · {({pending:'A aguardar o motor',accepted:'Aceite em teste',rejected:'Rejeitado'} as Record<string,string>)[fiscal.state]} {fiscal.provider_document}</p>}
-      <Button variant="outline" onClick={()=>run(ledger)}>Exportar lançamentos da venda</Button>
+      })}>{uiText("Preparar emissão de teste")}</Button>
+      {fiscal && <p>{uiText("Pedido fiscal")} · {fiscal.state === 'pending' ? uiText("A aguardar processamento") : fiscal.state === 'accepted' ? uiText("Aceite em teste") : fiscal.state === 'rejected' ? uiText("Rejeitado") : uiText("Indisponível")} {fiscal.provider_document}</p>}
+      <Button variant="outline" onClick={()=>run(ledger)}>{uiText("Exportar lançamentos da venda")}</Button>
       <form className="space-y-2" onSubmit={e=>{e.preventDefault();const form=e.currentTarget;const values=Object.fromEntries(new FormData(form));
         void run(async()=>{const {error}=await supabase.from('billing_tax_pilot' as never).insert({...values,nif:current.nif} as never);
           if(error) throw error;form.reset();});
       }}>
-        <h3>Obrigação fiscal de teste · {current.nif}</h3>
-        <label>Imposto e período<Input required name="tax"/></label><label>Data limite<Input required type="date" name="due_date"/></label>
-        <label>Valor (Kz)<Input required name="amount" type="number" min=".01" step=".01"/></label>
-        <label>Referência de teste<Input name="reference" required/></label><Button>Guardar obrigação</Button>
+        <h3>{uiText("Obrigação fiscal de teste")} · {current.nif}</h3>
+        <label>{uiText("Imposto e período")}<Input required name="tax"/></label><label>{uiText("Data limite")}<Input required type="date" name="due_date"/></label>
+        <label>{uiText("Valor (Kz)")}<Input required name="amount" type="number" min=".01" step=".01"/></label>
+        <label>{uiText("Referência de teste")}<Input name="reference" required/></label><Button>{uiText("Guardar obrigação")}</Button>
       </form>
     </fieldset>}
     {info.data?.taxes.map(t=><article className="border-t py-2" key={t.id}>
       <strong>{t.tax}</strong><p>{t.nif} · {t.amount} Kz · {t.due_date}</p>
-      {t.confirmed_reference?<p>Pagamento de teste confirmado · {t.confirmed_reference}</p>:t.requested_at?<p>Pedido de teste a aguardar confirmação</p>:
-      <Button disabled={busy} onClick={()=>run(async()=>{const {error}=await supabase.rpc('billing_tax_request' as never,{p_id:t.id} as never);if(error)throw error;})}>Preparar pagamento de teste</Button>}
+      {t.confirmed_reference?<p>{uiText("Pagamento de teste confirmado")} · {t.confirmed_reference}</p>:t.requested_at?<p>{uiText("Pedido de teste a aguardar confirmação")}</p>:
+      <Button disabled={busy} onClick={()=>run(async()=>{const {error}=await supabase.rpc('billing_tax_request' as never,{p_id:t.id} as never);if(error)throw error;})}>{uiText("Preparar pagamento de teste")}</Button>}
     </article>)}
     <p role="status">{message}</p>
   </section>;

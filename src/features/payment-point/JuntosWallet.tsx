@@ -1,3 +1,4 @@
+import { walletCopy, walletServiceText } from './wallet-copy';
 import {ParticipantPicker,ShareSummary,rememberParticipants} from './ParticipantPicker';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { JuntosCapture } from './JuntosCapture';
@@ -26,15 +27,21 @@ const categories = [
   'Contribuições',
   'Outras',
 ];
-const states: Record<string, string> = {
-  pending: 'Pendente',
-  paid: 'Pago',
-  other: 'Pago por terceiro',
-  cancelled: 'Cancelado',
-  expired: 'Expirado',
-  refunded: 'Reembolsado',
-  self: 'Parte do organizador',
-};
+function contributionState(status: string) {
+  switch (status) {
+    case 'pending': return uiText('Pendente');
+    case 'paid': return uiText('Pago');
+    case 'other': return uiText('Pago por terceiro');
+    case 'cancelled': return uiText('Cancelado');
+    case 'expired': return uiText('Expirado');
+    case 'refunded': return uiText('Reembolsado');
+    case 'self': return uiText('Parte do organizador');
+    default: return uiText('Indisponível');
+  }
+}
+function categoryLabel(category: string) {
+  return categories.includes(category) ? walletCopy(category) : category;
+}
 const field = 'w-full min-h-11 rounded-xl border bg-background px-3';
 const panel = 'rounded-2xl border p-4 space-y-3';
 const blank = (): Item => ({ label: '', value: '', ids: [] });
@@ -53,17 +60,20 @@ async function rpc<T>(actor: string, action: string, data: object = {}) {
 }
 
 function Progress({ bill }: { bill: Bill }) {
+  useUiLocale();
   if (!bill.own) return null;
   const expected = bill.total - (bill.parts.find(p => p.status === 'self')?.amount ?? 0);
   const received = bill.parts.reduce((sum, p) =>
     sum + (p.status === 'paid' || p.status === 'other' ? p.amount : 0), 0);
   if (expected <= 0) return null;
   return <div className="space-y-1 text-sm">
-    <p>{bill.parts.length} participantes · {Math.floor(received * 100 / expected)}% das contribuições recebidas</p>
-    <progress aria-label="Contribuições recebidas" className="w-full" value={received} max={expected} />
-    <p>Recebido em teste · {money(received)} de {money(expected)}</p>
-    <p>Por reunir · {money(expected - received)}</p>
-    <p className="text-xs">Estes valores excluem a parte do organizador.</p>
+    <p>{uiText("Participantes: {{total}} · {{percent}}% das contribuições recebidas", {
+      total: bill.parts.length, percent: Math.floor(received * 100 / expected),
+    })}</p>
+    <progress aria-label={uiText("Contribuições recebidas")} className="w-full" value={received} max={expected} />
+    <p>{uiText("Recebido em teste: {{received}} de {{expected}}", { received: money(received), expected: money(expected) })}</p>
+    <p>{uiText("Por reunir: {{amount}}", { amount: money(expected - received) })}</p>
+    <p className="text-xs">{uiText("Estes valores excluem a parte do organizador.")}</p>
   </div>;
 }
 
@@ -82,12 +92,12 @@ export function JuntosOrder({ actor, request, amount, own, description }: {
   const part = bill?.parts.find(p => p.request === request);
   if (!bill || !part) return <p className="break-words">{uiText('Motivo:')} {description}</p>;
   return <div className="space-y-2 rounded-xl bg-primary/5 p-3 break-words">
-    <p className="text-sm font-semibold">JUNTOS · {bill.category}</p>
+    <p className="text-sm font-semibold">JUNTOS · {categoryLabel(bill.category)}</p>
     <h3 className="text-lg font-bold">{bill.title}</h3>
-    <p>{own ? 'Contribuição de @' + part.name : 'A sua contribuição · Organizador @' + bill.owner}</p>
-    <p>{bill.phase === 'before' ? 'Objectivo colectivo' : 'Total do grupo'} · {money(bill.total)}</p>
+    <p>{own ? uiText("Contribuição de {{name}}", { name: "@" + part.name }) : uiText("A sua contribuição · Organizador {{name}}", { name: "@" + bill.owner })}</p>
+    <p>{bill.phase === 'before' ? uiText("Objectivo colectivo") : uiText("Total do grupo")} · {money(bill.total)}</p>
     <Progress bill={bill} />
-    <Link className="inline-block underline py-2" to="/payment-point?tab=juntos#historico">Ver histórico do JUNTOS</Link>
+    <Link className="inline-block underline py-2" to="/payment-point?tab=juntos#historico">{uiText("Ver histórico do JUNTOS")}</Link>
   </div>;
 }
 
@@ -95,7 +105,7 @@ export function Juntos({ actor }: { actor: string }) {
   return <JuntosSession key={actor} actor={actor} />;
 }
 function JuntosSession({ actor }: { actor: string }) {
-  useUiLocale();
+  const locale = useUiLocale();
   const tabs = [
     { id: 'new', label: uiText('Nova despesa') },
     { id: 'groups', label: uiText('Grupos') },
@@ -160,13 +170,13 @@ function JuntosSession({ actor }: { actor: string }) {
     else
       people.set(id, {
         id,
-        name: c.nickname || c.profile?.display_name || c.profile?.username || 'Contacto',
+        name: c.nickname || c.profile?.display_name || c.profile?.username || uiText("Contacto"),
       });
   }
   people.delete(actor);
   const participants = [
     { id: actor, name: 'Eu' },
-    ...chosen.map((id) => people.get(id) || { id, name: 'Indisponível' }),
+    ...chosen.map((id) => people.get(id) || { id, name: uiText('Indisponível') }),
   ];
   const bills = (query.data?.bills || []).filter(
     (b) => tab === 3 || b.parts.some((p) => p.status === 'pending'),
@@ -178,18 +188,18 @@ function JuntosSession({ actor }: { actor: string }) {
   const mismatch = !!allocation && (allocation.difference !== 0 || allocation.invalid.length > 0 || allocation.missing.length > 0);
   const invalidField = (id: string) => !!allocation && (allocation.invalid.includes(id) || (checked && allocation.missing.includes(id)));
   const displayAllocation = (value: number) => method === 'percent'
-    ? new Intl.NumberFormat('pt-PT', {minimumFractionDigits:2, maximumFractionDigits:2}).format(value / 100) + '%' : money(value);
+    ? new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value / 10000) : money(value);
   useEffect(() => {
     try { sessionStorage.setItem(storageKey, JSON.stringify({title,total,chosen,items,fields,method,phase,category,expires:Date.now()+86400000})); }
-    catch { setNotice('Rascunho indisponível neste dispositivo. Mantém o ecrã aberto.'); }
+    catch { setNotice(uiText("Rascunho indisponível neste dispositivo. Mantém o ecrã aberto.")); }
   }, [storageKey,title,total,chosen,items,fields,method,phase,category]);
   const productErrors: string[] = [];
   let productTotal = 0;
   items.forEach((item, i) => {
-    try { productTotal += itemAmount(item); } catch(e) { productErrors.push('Produto '+(i+1)+': '+(e as Error).message); }
-    if (!item.label.trim()) productErrors.push('Dá um nome ao produto '+(i+1)+'.');
-    if (!item.ids.length) productErrors.push('Escolhe quem consumiu o produto '+(i+1)+'.');
-    if (item.ids.some(id=>!participants.some(p=>p.id===id))) productErrors.push('Revê os participantes do produto '+(i+1)+'.');
+    try { productTotal += itemAmount(item); } catch(e) { productErrors.push(uiText("Produto {{number}}: {{reason}}", { number: i + 1, reason: walletServiceText(e) })); }
+    if (!item.label.trim()) productErrors.push(uiText('Dá um nome ao produto {{number}}.', { number: i + 1 }));
+    if (!item.ids.length) productErrors.push(uiText('Escolhe quem consumiu o produto {{number}}.', { number: i + 1 }));
+    if (item.ids.some(id=>!participants.some(p=>p.id===id))) productErrors.push(uiText('Revê os participantes do produto {{number}}.', { number: i + 1 }));
   });
   let invoiceDifference: number | null = null;
   try { if(total.trim()) invoiceDifference = parseAmount(total)-productTotal; } catch {}
@@ -201,7 +211,7 @@ function JuntosSession({ actor }: { actor: string }) {
       if (loading) throw Error('Aguarda o carregamento dos contactos.');
       if (!chosen.length) throw Error('Selecciona pelo menos mais uma pessoa.');
       if (chosen.some(id=>!people.has(id))) throw Error('Um participante deixou de estar disponível. Retira o participante assinalado como Indisponível e selecciona-o novamente.');
-      if (method === 'items' && productErrors.length) throw Error(productErrors[0]);
+      if (method === 'items' && productErrors.length) { setNotice(productErrors[0]); return; }
       if (method === 'items' && total.trim() && (invoiceDifference === null || invoiceDifference !== 0)) throw Error('Revê o total da factura e os produtos no resumo.');
       const cents = method === 'items' ? productTotal : parseAmount(total);
       const amounts = calculate(
@@ -218,7 +228,7 @@ function JuntosSession({ actor }: { actor: string }) {
       });
       setNotice('');
     } catch (e) {
-      setNotice((e as Error).message);
+      setNotice(walletServiceText(e));
     }
   }
   async function act(action: string, data: object, done?: () => void) {
@@ -237,8 +247,8 @@ function JuntosSession({ actor }: { actor: string }) {
     } catch {
       setNotice(
         action === 'inspect' || action === 'join'
-          ? 'Convite inválido, fechado ou expirado.'
-          : 'Não foi possível confirmar. Consulta o histórico antes de repetir. Verifica se todos têm acesso à carteira.',
+          ? uiText("Convite inválido, fechado ou expirado.")
+          : uiText("Não foi possível confirmar. Consulta o histórico antes de repetir. Verifica se todos têm acesso à carteira."),
       );
     } finally {
       lock.current = false;
@@ -271,9 +281,9 @@ function JuntosSession({ actor }: { actor: string }) {
         ))}
       </div>
       {query.isPending ? (
-        <p>A carregar…</p>
+        <p>{uiText("A carregar…")}</p>
       ) : query.isError ? (
-        <Button onClick={() => void query.refetch()}>Serviço indisponível · Tentar novamente</Button>
+        <Button onClick={() => void query.refetch()}>{uiText("Serviço indisponível · Tentar novamente")}</Button>
       ) : (
         <fieldset disabled={busy} className="min-w-0 space-y-4">
           {tab === 4 && <JuntosCollab key={actor} actor={actor} title={title} items={items} invoiceTotal={total}
@@ -282,18 +292,18 @@ function JuntosSession({ actor }: { actor: string }) {
             <>
               <div className="grid grid-cols-2 gap-2">
                 {([
-                  ['Dividir uma conta', 'after', 'À mesa'],
-                  ['Recolher contribuições', 'before', 'Contribuições'],
-                  ['Criar um objectivo', 'before', 'Outras'],
-                  ['Solidariedade', 'before', 'Solidariedade'],
+                  [uiText('Dividir uma conta'), 'after', 'À mesa'],
+                  [uiText('Recolher contribuições'), 'before', 'Contribuições'],
+                  [uiText('Criar um objectivo'), 'before', 'Outras'],
+                  [uiText('Solidariedade'), 'before', 'Solidariedade'],
                 ] as const).map(([label, timing, kind]) => (
-                  <Button key={label} variant="outline" className="h-auto min-h-12 whitespace-normal"
+                  <Button key={kind} variant="outline" className="h-auto min-h-12 whitespace-normal"
                     onClick={() => { setPhase(timing); setCategory(kind); }}>
                     {label}
                   </Button>
                 ))}
               </div>
-              <p className="text-sm">{phases[phase]} · {category}. O total inclui a sua parte. Pode ajustar os valores antes de enviar os pedidos.</p>
+              <p className="text-sm">{walletCopy(phases[phase])} · {categoryLabel(category)}. {uiText("O total inclui a sua parte. Pode ajustar os valores antes de enviar os pedidos.")}</p>
               <JuntosCapture guide={{
                 contacts:Array.from(people.values(),p=>({...p,alias:aliases.get(p.id)})),
                 initial:{title,total,chosen},
@@ -306,12 +316,12 @@ function JuntosSession({ actor }: { actor: string }) {
                     setTitle(plan.title);setTotal(plan.total);setChosen(plan.chosen);setMethod('equal');
                     setDraft({id:crypto.randomUUID(),total:cents,parts:ids.map((id,i)=>({id,name:i===0?'Eu':people.get(id)!.name,amount:amounts[i]}))});
                     setNotice('');
-                  }catch(e){setNotice((e as Error).message)}
+                  }catch(e){setNotice(walletServiceText(e))}
                 }
               }} onReceipt={(added, readTotal) => {
                 setItems(previous => [...previous.filter(i=>i.label.trim()||i.value.trim()), ...added]);
                 if(readTotal) setTotal(readTotal);
-                setMethod('items'); setNotice('Confere os produtos importados e escolhe os consumidores.');
+                setMethod('items'); setNotice(uiText("Confere os produtos importados e escolhe os consumidores."));
               }} onCommand={command => {
                 if(command.kind==='title') setTitle(command.title);
                 if(command.kind==='total') setTotal(command.total);
@@ -323,7 +333,7 @@ function JuntosSession({ actor }: { actor: string }) {
               }} />
               <div className={panel}>
                 <label className="block">
-                  Finalidade
+                  {uiText("Finalidade")}
                   <select
                     className={field}
                     value={phase}
@@ -331,32 +341,32 @@ function JuntosSession({ actor }: { actor: string }) {
                   >
                     {Object.entries(phases).map(([k, v]) => (
                       <option key={k} value={k}>
-                        {v}
+                        {walletCopy(v)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <select
-                  aria-label="Categoria"
+                  aria-label={uiText("Categoria")}
                   className={field}
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                 >
                   {categories.map((c) => (
-                    <option key={c}>{c}</option>
+                    <option key={c} value={c}>{categoryLabel(c)}</option>
                   ))}
                 </select>
                 <Input
-                  placeholder="Nome da despesa ou objectivo"
-                  aria-label="Nome da despesa"
+                  placeholder={uiText("Nome da despesa ou objectivo")}
+                  aria-label={uiText("Nome da despesa")}
                   maxLength={70}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                 />
-                <AmountInput placeholder={method === 'items' ? 'Total da factura (opcional)' : 'Total em Kz'} aria-label="Total em Kz" value={total} onValueChange={setTotal} />
+                <AmountInput placeholder={method === 'items' ? uiText("Total da factura (opcional)") : uiText("Total em Kz")} aria-label={uiText("Total em Kz")} value={total} onValueChange={setTotal} />
               </div>
               <div className={panel}>
-                <h3 className="font-semibold">Quem participa? · {participants.length}/50</h3>
+                <h3 className="font-semibold">{uiText("Quem participa?")} · {participants.length}/50</h3>
                 {groups
                   .filter((g) => g.own && g.members.length > 0)
                   .map((g) => (
@@ -365,24 +375,24 @@ function JuntosSession({ actor }: { actor: string }) {
                       variant="outline"
                       onClick={() => {
                         const ids = Array.from(new Set([...chosen, ...g.members.map((m) => m.id)]));
-                        if (ids.length > 49) return setNotice('Máximo de 50 pessoas contigo.');
+                        if (ids.length > 49) return setNotice(uiText("Máximo de 50 pessoas contigo."));
                         setChosen(ids);
                       }}
                     >
                       + {g.title}
                     </Button>
                   ))}
-                {loading&&<p>A carregar…</p>}
-                {error&&<p>Contactos indisponíveis.</p>}
+                {loading&&<p>{uiText("A carregar…")}</p>}
+                {error&&<p>{uiText("Contactos indisponíveis.")}</p>}
                 <ParticipantPicker actor={actor} chosen={chosen} change={setChosen} people={Array.from(people.values(),p=>({...p,alias:aliases.get(p.id),favorite:favourites.has(p.id),photo:photos.get(p.id)}))}/>
                 {method==='equal'&&<ShareSummary total={total} count={participants.length}/>}
                 <Button variant="outline" onClick={() => setTab(1)}>
-                  Convidar por QR ou ligação
+                  {uiText("Convidar por QR ou ligação")}
                 </Button>
               </div>
               <div className={panel}>
                 <select
-                  aria-label="Divisão"
+                  aria-label={uiText("Divisão")}
                   className={field}
                   value={method}
                   onChange={(e) => {
@@ -397,12 +407,12 @@ function JuntosSession({ actor }: { actor: string }) {
                   ))}
                 </select>
                 {method === 'equal' && (
-                  <p>Inclui a tua parte. Os cêntimos restantes seguem a ordem de selecção.</p>
+                  <p>{uiText("Inclui a tua parte. Os cêntimos restantes seguem a ordem de selecção.")}</p>
                 )}
                 {(method === 'custom' || method === 'percent') &&
                   participants.map((p) => (
                     <label key={p.id} className="block">
-                      {p.name} · {method === 'percent' ? '%' : 'Kz'}
+                      {p.id === actor ? uiText('Eu') : p.name} · {method === 'percent' ? '%' : 'Kz'}
                       {method === 'custom' ? <AmountInput aria-invalid={invalidField(p.id)} aria-describedby={mismatch ? 'allocation-status' : undefined} className={invalidField(p.id) ? 'border-destructive ring-1 ring-destructive' : ''} value={fields[p.id] || ''} onValueChange={value => setFields({...fields,[p.id]:value})} /> :
                       <AmountInput suffix="%" aria-invalid={invalidField(p.id)} aria-describedby={mismatch ? 'allocation-status' : undefined} className={invalidField(p.id) ? 'border-destructive ring-1 ring-destructive' : ''} value={fields[p.id] || ''} onValueChange={value => setFields({...fields,[p.id]:value})} />}
                     </label>
@@ -412,13 +422,13 @@ function JuntosSession({ actor }: { actor: string }) {
                     {items.map((it, i) => (
                       <div className="space-y-2 border-t pt-3" key={i}>
                         <Input
-                          placeholder="Produto"
+                          placeholder={uiText("Produto")}
                           value={it.label}
                           onChange={(e) => update(i, { label: e.target.value })}
                         />
-                        <label className="block">Quantidade<Input inputMode="numeric" value={it.quantity ?? '1'} onChange={e=>update(i,{quantity:e.target.value})}/></label>
-                        <AmountInput placeholder="Preço unitário em Kz" value={it.value} onValueChange={value => update(i, { value })} />
-                        <div className="flex gap-2"><Button variant="outline" onClick={()=>update(i,{ids:[actor]})}>Só eu</Button><Button variant="outline" onClick={()=>update(i,{ids:participants.map(p=>p.id)})}>Todos</Button></div>
+                        <label className="block">{uiText("Quantidade")}<Input inputMode="numeric" value={it.quantity ?? '1'} onChange={e=>update(i,{quantity:e.target.value})}/></label>
+                        <AmountInput placeholder={uiText("Preço unitário em Kz")} value={it.value} onValueChange={value => update(i, { value })} />
+                        <div className="flex gap-2"><Button variant="outline" onClick={()=>update(i,{ids:[actor]})}>{uiText("Só eu")}</Button><Button variant="outline" onClick={()=>update(i,{ids:participants.map(p=>p.id)})}>{uiText("Todos")}</Button></div>
                         {participants.map((p) => (
                           <label className="block py-2" key={p.id}>
                             <input
@@ -426,42 +436,44 @@ function JuntosSession({ actor }: { actor: string }) {
                               checked={it.ids.includes(p.id)}
                               onChange={() => update(i, { ids: toggle(it.ids, p.id) })}
                             />{' '}
-                            {p.name}
+                            {p.id === actor ? uiText('Eu') : p.name}
                           </label>
                         ))}
                         <Button
                           variant="ghost"
                           onClick={() => setItems(items.filter((_, j) => j !== i))}
                         >
-                          Retirar produto
+                          {uiText("Retirar produto")}
                         </Button>
                       </div>
                     ))}
                     <Button variant="outline" onClick={() => setItems([...items, blank()])}>
-                      + Produto
+                      {uiText("+ Produto")}
                     </Button>
                   </>
                 )}
               </div>
               <div ref={allocationRef}>
                 {method === 'items' && <div role="status" className="sticky bottom-24 rounded-xl border bg-background p-3">
-                  <p>Produtos registados · <strong>{money(productTotal)}</strong></p>
-                  {invoiceDifference !== null && <p>{invoiceDifference>0?'Faltam produtos no valor de ':invoiceDifference<0?'Produtos excedem a factura em ':'Diferença · '}{money(Math.abs(invoiceDifference))}</p>}
-                  {!total.trim() && <p>O total será calculado pelos produtos.</p>}
+                  <p>{uiText("Produtos registados ·")} <strong>{money(productTotal)}</strong></p>
+                  {invoiceDifference !== null && <p>{invoiceDifference > 0 ? uiText("Faltam produtos no valor de {{amount}}", { amount: money(invoiceDifference) })
+                    : invoiceDifference < 0 ? uiText("Produtos excedem a factura em {{amount}}", { amount: money(-invoiceDifference) })
+                      : uiText("Diferença: {{amount}}", { amount: money(0) })}</p>}
+                  {!total.trim() && <p>{uiText("O total será calculado pelos produtos.")}</p>}
                   {productErrors[0] && <p className="text-destructive">{productErrors[0]}</p>}
                 </div>}
                 {allocation && <div id="allocation-status" role="status" aria-live="polite" className={`rounded-xl border p-3 space-y-1 ${mismatch ? 'border-amber-500 bg-amber-500/10' : 'border-primary'}`}>
-                  <p>Total esperado · <strong>{displayAllocation(allocation.expected)}</strong></p>
-                  <p>Soma introduzida · <strong>{displayAllocation(allocation.sum)}</strong></p>
-                  <p className="font-semibold">{allocation.difference > 0 ? 'Falta distribuir ' + displayAllocation(allocation.difference)
-                    : allocation.difference < 0 ? 'Excesso de ' + displayAllocation(-allocation.difference) : 'Total distribuído'}</p>
-                  {allocation.missing.length > 0 && <p>Preenche {allocation.missing.length} parcela(s) em falta.</p>}
-                  {allocation.invalid.length > 0 && <p>Corrige os campos assinalados. Usa valores válidos até ao total. As parcelas dos convidados devem ser superiores a zero.</p>}
-                  {mismatch && !allocation.invalid.length && !allocation.missing.length && <p>Ajusta uma ou mais parcelas. A diferença não permite identificar automaticamente qual delas está errada.</p>}
+                  <p>{uiText("Total esperado ·")} <strong>{displayAllocation(allocation.expected)}</strong></p>
+                  <p>{uiText("Soma introduzida ·")} <strong>{displayAllocation(allocation.sum)}</strong></p>
+                  <p className="font-semibold">{allocation.difference > 0 ? uiText("Falta distribuir {{amount}}", { amount: displayAllocation(allocation.difference) })
+                    : allocation.difference < 0 ? uiText("Excesso de {{amount}}", { amount: displayAllocation(-allocation.difference) }) : uiText("Total distribuído")}</p>
+                  {allocation.missing.length > 0 && <p>{uiText("Parcelas por preencher: {{total}}.", { total: allocation.missing.length })}</p>}
+                  {allocation.invalid.length > 0 && <p>{uiText("Corrige os campos assinalados. Usa valores válidos até ao total. As parcelas dos convidados devem ser superiores a zero.")}</p>}
+                  {mismatch && !allocation.invalid.length && !allocation.missing.length && <p>{uiText("Ajusta uma ou mais parcelas. A diferença não permite identificar automaticamente qual delas está errada.")}</p>}
                 </div>}
               </div>
               <Button className="w-full" onClick={preview}>
-                Conferir divisão
+                {uiText("Conferir divisão")}
               </Button>
             </>
           )}
@@ -472,13 +484,12 @@ function JuntosSession({ actor }: { actor: string }) {
               </h3>
               {draft.parts.map((p) => (
                 <div className="flex justify-between gap-2" key={p.id}>
-                  <span className="min-w-0 break-words">{p.name}{aliases.get(p.id) && <small className="block text-muted-foreground">@{aliases.get(p.id)}</small>}</span>
+                  <span className="min-w-0 break-words">{p.id === actor ? uiText("Eu") : p.name}{aliases.get(p.id) && <small className="block text-muted-foreground">@{aliases.get(p.id)}</small>}</span>
                   <strong>{money(p.amount)}</strong>
                 </div>
               ))}
               <p className="text-sm">
-                Os pedidos de teste ficam nos Pendentes de cada participante. A tua parcela não gera
-                pedido. Cada pessoa confirma o pagamento. O organizador recebe os valores simulados.
+                {uiText("Os pedidos de teste ficam nos Pendentes de cada participante. A tua parcela não gera pedido. Cada pessoa confirma o pagamento. O organizador recebe os valores simulados.")}
               </p>
               <Button
                 className="w-full"
@@ -501,15 +512,15 @@ function JuntosSession({ actor }: { actor: string }) {
                       setFields({});
                       setItems([blank()]);
                       setTotal('');
-                      setNotice('Pedidos criados. Sem débitos automáticos.');
+                      setNotice(uiText("Pedidos criados. Sem débitos automáticos."));
                     },
                   )
                 }
               >
-                Criar {draft.parts.length - 1} pedido(s) de teste
+                {uiText("Criar {{total}} pedido(s) de teste", { total: draft.parts.length - 1 })}
               </Button>
               <Button variant="outline" onClick={() => setDraft(undefined)}>
-                Editar divisão
+                {uiText("Editar divisão")}
               </Button>
             </div>
           )}
@@ -517,7 +528,7 @@ function JuntosSession({ actor }: { actor: string }) {
             <>
               <div className={panel}>
                 <Input
-                  placeholder="Nome do grupo permanente"
+                  placeholder={uiText("Nome do grupo permanente")}
                   maxLength={70}
                   value={group}
                   onChange={(e) => setGroup(e.target.value)}
@@ -528,10 +539,10 @@ function JuntosSession({ actor }: { actor: string }) {
                     void act('group', { id: crypto.randomUUID(), title: group }, () => setGroup(''))
                   }
                 >
-                  Criar grupo
+                  {uiText("Criar grupo")}
                 </Button>
                 <Input
-                  placeholder="Colar código ou ligação"
+                  placeholder={uiText("Colar código ou ligação")}
                   value={token}
                   onChange={(e) => {
                     setToken(e.target.value.trim().split('#juntos=').pop() || '');
@@ -544,18 +555,17 @@ function JuntosSession({ actor }: { actor: string }) {
                     disabled={!token}
                     onClick={() => void act('inspect', { token })}
                   >
-                    Ver convite
+                    {uiText("Ver convite")}
                   </Button>
                 ) : (
                   <>
                     <p>
-                      {invite.title} · @{invite.owner} poderá ver o teu perfil e incluir-te em despesas.
-                      Entrar não autoriza débitos.
+                      {invite.title} · {uiText("{{name}} poderá ver o teu perfil e incluir-te em despesas. Entrar não autoriza débitos.", { name: "@" + invite.owner })}
                     </p>
                     <Button
                       onClick={() =>
                         void act('join', { token }, () => {
-                          setNotice('Participação confirmada. Nenhum débito foi efectuado.');
+                          setNotice(uiText("Participação confirmada. Nenhum débito foi efectuado."));
                           setToken('');
                           setInvite(undefined);
                           window.history.replaceState(
@@ -566,7 +576,7 @@ function JuntosSession({ actor }: { actor: string }) {
                         })
                       }
                     >
-                      Quero participar
+                      {uiText("Quero participar")}
                     </Button>
                   </>
                 )}
@@ -585,8 +595,7 @@ function JuntosSession({ actor }: { actor: string }) {
                           <>
                             <QRCodeSVG value={url} size={184} includeMargin className="mx-auto" />
                             <p className="text-sm">
-                              Convite por 24 horas. Quem receber a ligação poderá aderir. Partilha em
-                              privado.
+                              {uiText("Convite por 24 horas. Quem receber a ligação poderá aderir. Partilha em privado.")}
                             </p>
                             <Input readOnly value={url} onFocus={(e) => e.target.select()} />
                             <Button
@@ -596,22 +605,22 @@ function JuntosSession({ actor }: { actor: string }) {
                                   if (navigator.share) await navigator.share({ title: g.title, url });
                                   else {
                                     await navigator.clipboard.writeText(url);
-                                    setNotice('Ligação copiada.');
+                                    setNotice(uiText("Ligação copiada."));
                                   }
                                 } catch {
-                                  setNotice('Podes copiar a ligação acima.');
+                                  setNotice(uiText("Podes copiar a ligação acima."));
                                 }
                               }}
                             >
-                              Partilhar convite
+                              {uiText("Partilhar convite")}
                             </Button>
                             <Button variant="ghost" onClick={() => void act('close', { id: g.id })}>
-                              Fechar convite
+                              {uiText("Fechar convite")}
                             </Button>
                           </>
                         )}
                         {!g.token && (
-                          <Button onClick={() => void act('rotate', { id: g.id })}>Novo convite</Button>
+                          <Button onClick={() => void act('rotate', { id: g.id })}>{uiText("Novo convite")}</Button>
                         )}
                         {g.members.map((m) => (
                           <div key={m.id} className="flex items-center justify-between gap-2">
@@ -620,7 +629,7 @@ function JuntosSession({ actor }: { actor: string }) {
                               variant="ghost"
                               onClick={() => void act('remove', { id: g.id, member: m.id })}
                             >
-                              Retirar
+                              {uiText("Retirar")}
                             </Button>
                           </div>
                         ))}
@@ -631,12 +640,12 @@ function JuntosSession({ actor }: { actor: string }) {
                             setTab(0);
                           }}
                         >
-                          Usar na divisão
+                          {uiText("Usar na divisão")}
                         </Button>
                       </>
                     ) : (
                       <Button variant="outline" onClick={() => void act('leave', { id: g.id })}>
-                        Sair do grupo
+                        {uiText("Sair do grupo")}
                       </Button>
                     )}
                   </div>
@@ -647,30 +656,30 @@ function JuntosSession({ actor }: { actor: string }) {
           {(tab === 2 || tab === 3) && (
             <>
               <Button variant="outline" onClick={() => void query.refetch()}>
-                Actualizar
+                {uiText("Actualizar")}
               </Button>
-              {!bills.length && <p>Sem despesas nesta lista.</p>}
+              {!bills.length && <p>{uiText("Sem despesas nesta lista.")}</p>}
               {bills.map((b) => {
                 return (
                   <article key={b.id} className={panel}>
                     <p className="text-sm">
-                      {b.category} · {phases[b.phase]} ·{' '}
-                      {new Date(b.created).toLocaleDateString('pt-AO')}
+                      {categoryLabel(b.category)} · {walletCopy(phases[b.phase])} ·{' '}
+                      {new Date(b.created).toLocaleDateString(locale)}
                     </p>
                     <h3 className="font-semibold break-words">
                       {b.title} · {money(b.total)}
                     </h3>
-                    <p>Organizador · @{b.owner}</p>
+                    <p>{uiText("Organizador {{name}}", { name: "@" + b.owner })}</p>
                     <Progress bill={b} />
                     {b.parts.map((p) => (
                       <div key={p.request || 'self'} className="border-t space-y-2 py-2">
                         <p>
-                          @{p.name} · {money(p.amount)} · {states[p.status] || p.status}
+                          @{p.name} · {money(p.amount)} · {contributionState(p.status)}
                         </p>
                         {p.request && (
                           <Button asChild variant="outline">
                             <Link to={'/payment-point/' + p.request}>
-                              {!b.own && p.status === 'pending' ? 'Rever e pagar' : 'Ver pedido'}
+                              {!b.own && p.status === 'pending' ? uiText("Rever e pagar") : uiText("Ver pedido")}
                             </Link>
                           </Button>
                         )}

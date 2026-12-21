@@ -1,3 +1,4 @@
+import { useUiLocale } from '@/i18n/ui-copy';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { amountWords, formatAmount, editAmount } from './amount-format';
@@ -5,10 +6,14 @@ import { amountWords, formatAmount, editAmount } from './amount-format';
 export function AmountInput({ value, onValueChange, suffix = 'Kz', ...props }: Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type'> & {
   suffix?: string; value: string; onValueChange: (value: string) => void;
 }) {
+  const locale = useUiLocale();
   const input = useRef<HTMLInputElement>(null);
   const caret = useRef<number | null>(null);
   const [editing, setEditing] = useState(false);
   const shown = formatAmount(value, !editing);
+  const amount = Number(value.replace(',', '.'));
+  const readback = locale.startsWith('pt') ? amountWords(value)
+    : Number.isFinite(amount) ? new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount) + ' Kz' : '';
   useLayoutEffect(() => {
     if (caret.current !== null) { input.current?.setSelectionRange(caret.current, caret.current); caret.current = null; }
   });
@@ -28,6 +33,6 @@ export function AmountInput({ value, onValueChange, suffix = 'Kz', ...props }: O
         }} />
       <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{suffix}</span>
     </span>
-    {suffix === 'Kz' && value && <span className="block text-xs font-normal text-muted-foreground">{amountWords(value)}</span>}
+    {suffix === 'Kz' && value && <span className="block text-xs font-normal text-muted-foreground">{readback}</span>}
   </span>;
 }

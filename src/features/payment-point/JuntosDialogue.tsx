@@ -1,9 +1,12 @@
+import { walletCopy } from './wallet-copy';
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { amountWords, formatAmount } from './amount-format';
 import { createJuntosSpeaker, type VoiceState } from './juntos-speech';
 import {
   identify,
+  equalDivisionNotice,
   respond,
   selectAccount,
   summary,
@@ -15,6 +18,7 @@ export function useDialogue(
   listening: boolean,
   pending: boolean,
 ) {
+  useUiLocale();
   const [turn, set] = useState<Turn>();
   const [last, heard] = useState('');
   const [sound, enable] = useState(false),
@@ -58,7 +62,11 @@ export function useDialogue(
       },
     };
   const { contacts, review } = guide;
-  const response = turn.message || summary(turn, contacts);
+  const spokenResponse = turn.message || summary(turn, contacts);
+  const response = !turn.message ? summary(turn, contacts, walletCopy)
+    : turn.message.startsWith(equalDivisionNotice)
+      ? uiText('Esta conversa divide a conta em partes iguais.') + ' ' + summary(turn, contacts, walletCopy)
+      : walletCopy(turn.message);
   const ready =
     !turn.message &&
     !turn.options &&
@@ -71,9 +79,9 @@ export function useDialogue(
       turn.chosen.length + 1;
   const panel = (
     <div className="space-y-3 text-sm">
-      <h3 className="font-semibold">Conversar com o JUNTOS · Partes iguais</h3>
+      <h3 className="font-semibold">{uiText("Conversar com o JUNTOS · Partes iguais")}</h3>
       {last && (
-        <p className="break-words text-muted-foreground">Disse «{last}»</p>
+        <p className="break-words text-muted-foreground">{uiText("Disse «{{text}}»", { text: last })}</p>
       )}
       <p
         aria-live="polite"
@@ -89,11 +97,11 @@ export function useDialogue(
           aria-pressed={sound}
           onClick={() => {
             enable(!sound);
-            if (!sound) speak(response);
+            if (!sound) speak(spokenResponse);
             else silence();
           }}
         >
-          {sound ? 'Desligar voz' : 'Ouvir respostas'}
+          {sound ? uiText("Desligar voz") : uiText("Ouvir respostas")}
         </Button>
         {sound && (
           <Button
@@ -102,23 +110,25 @@ export function useDialogue(
             variant="ghost"
             onClick={() => { warn(false); speaker.current?.replay(); }}
           >
-            Repetir
+            {uiText("Repetir")}
           </Button>
         )}
       </div>
-      <audio ref={audioElement} controls preload="auto" aria-label="Resposta do Emiliano"
+      <audio ref={audioElement} controls preload="auto" aria-label={uiText("Resposta do Emiliano")}
         className={sound && ['ready', 'playing', 'paused', 'blocked'].includes(voiceState) ? 'w-full' : 'hidden'} />
       <p role="status" aria-live="polite">
-        {voiceState === 'loading' ? 'A preparar a voz do Emiliano…' :
-          voiceState === 'blocked' ? 'Áudio pronto. Toque em reproduzir no leitor ou em «Repetir».' :
-          voiceState === 'playing' ? 'Emiliano está a falar.' :
-          voiceState === 'paused' ? 'Reprodução em pausa.' :
-          voiceState === 'ready' ? 'Áudio pronto para ouvir.' : ''}
+        {voiceState === 'loading' ? uiText("A preparar a voz do Emiliano…") :
+          voiceState === 'blocked' ? uiText("Áudio pronto. Toque em reproduzir no leitor ou em «{{repeat}}».", { repeat: uiText("Repetir") }) :
+          voiceState === 'playing' ? uiText("Emiliano está a falar.") :
+          voiceState === 'paused' ? uiText("Reprodução em pausa.") :
+          voiceState === 'ready' ? uiText("Áudio pronto para ouvir.") : ''}
       </p>
-      {failed && <div><p>Não foi possível reproduzir a resposta. Pode tentar novamente ou continuar por texto.</p>
-        <Button type="button" disabled={listening || voiceState === 'loading'} onClick={() => speak(response)}>Tentar novamente</Button></div>}
+      {failed && <div><p>{uiText("Não foi possível reproduzir a resposta. Pode tentar novamente ou continuar por texto.")}</p>
+        <Button type="button" disabled={listening || voiceState === 'loading'} onClick={() => speak(spokenResponse)}>{uiText("Tentar novamente")}</Button></div>}
       <p className="text-xs text-muted-foreground">
-        Toque em «Responder por voz» a cada resposta. Ao activar «Ouvir respostas», o texto das respostas é enviado à ElevenLabs para ser lido pela voz Emiliano (Angola).
+        {uiText("Toque em «{{reply}}» a cada resposta. Ao activar «{{listen}}», o texto das respostas é enviado à ElevenLabs para ser lido pela voz Emiliano (Angola).", {
+          reply: uiText("Responder por voz"), listen: uiText("Ouvir respostas"),
+        })}
       </p>
       {turn.options?.map((p) => (
         <Button
@@ -136,7 +146,7 @@ export function useDialogue(
       ))}
       {(turn.total || turn.title) && (
         <p className="break-words">
-          {turn.title || 'Despesa'} · {formatAmount(turn.total)} Kz
+          {turn.title || uiText("Despesa")} · {formatAmount(turn.total)} Kz
         </p>
       )}
       {!!turn.chosen.length && (
@@ -157,14 +167,14 @@ export function useDialogue(
                     remaining: undefined,
                     remove: false,
                   },
-                  'Retirar participante',
+                  uiText('Retirar participante'),
                 )
               }
             >
               {identify(
                 contacts.find((p) => p.id === id) || {
                   id,
-                  name: 'Indisponível',
+                  name: uiText('Indisponível'),
                 },
               )}{' '}
               ×
@@ -182,13 +192,11 @@ export function useDialogue(
             review(turn);
           }}
         >
-          Rever divisão
+          {uiText("Rever divisão")}
         </Button>
       )}
       <p className="text-xs">
-        «Total 30000», «Título jantar», «Somos quatro», «Adicionar Ana»,
-        «Retirar Ana», «Resumo» ou «Recomeçar». A revisão substitui a selecção e
-        o método do rascunho. Nenhum pedido é enviado aqui.
+        {uiText("Comandos em português: {{examples}}", { examples: "«Total 30000» · «Título jantar» · «Somos quatro» · «Adicionar Ana» · «Retirar Ana» · «Resumo» · «Recomeçar»" })} {uiText("A revisão substitui a selecção e o método do rascunho. Nenhum pedido é enviado aqui.")}
       </p>
     </div>
   );

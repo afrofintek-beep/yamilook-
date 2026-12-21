@@ -1,3 +1,4 @@
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useState } from 'react';
 import { Check, Search, X, Star } from 'lucide-react';
 import { money, parseAmount } from './api';
@@ -75,19 +76,20 @@ export function ShareSummary({
   total: string;
   count: number;
 }) {
+  useUiLocale();
   let amount = '';
   try {
     const values = splitBill(parseAmount(total), count);
     amount =
-      money(values[count - 1]) +
-      (values[0] !== values[count - 1] ? ' a ' + money(values[0]) : '') +
-      ' por pessoa';
+      values[0] === values[count - 1]
+        ? uiText('{{amount}} por pessoa', { amount: money(values[0]) })
+        : uiText('{{min}} a {{max}} por pessoa', { min: money(values[count - 1]), max: money(values[0]) });
   } catch {
     /* invalid input is handled on review */
   }
   return (
     <div aria-live="polite" className="text-sm tabular-nums">
-      {count === 1 ? 'Só eu' : count + ' participantes, incluindo-te'}
+      {count === 1 ? uiText("Só eu") : uiText("{{total}} participantes, incluindo-te", { total: count })}
       {amount && <strong className="block text-primary">{amount}</strong>}
     </div>
   );
@@ -103,6 +105,7 @@ export function ParticipantPicker({
   chosen: string[];
   change: (ids: string[]) => void;
 }) {
+  const locale = useUiLocale();
   const [term, search] = useState(''),
     [filter, set] = useState('Todos');
   const [counts] = useState(() => history(actor));
@@ -121,7 +124,7 @@ export function ParticipantPicker({
       (a, b) =>
         (counts[b.id] || 0) - (counts[a.id] || 0) ||
         Number(!!b.favorite) - Number(!!a.favorite) ||
-        a.name.localeCompare(b.name, 'pt'),
+        a.name.localeCompare(b.name, locale),
     );
   return (
     <div className="min-w-0 space-y-2">
@@ -130,13 +133,13 @@ export function ParticipantPicker({
           {chosen.map((id) => {
             const p = people.find((c) => c.id === id) || {
               id,
-              name: 'Indisponível',
+              name: uiText('Indisponível'),
             };
             return (
               <button
                 type="button"
                 key={id}
-                aria-label={'Retirar ' + p.name}
+                aria-label={uiText("Retirar {{name}}", { name: p.name })}
                 onClick={() => toggle(id)}
                 className="flex shrink-0 items-center gap-2 rounded-full bg-primary/10 pl-1 pr-3 py-1"
               >
@@ -152,15 +155,19 @@ export function ParticipantPicker({
         <Search size={18} />
         <input
           type="search"
-          aria-label="Pesquisar participantes"
-          placeholder="Nome ou @utilizador"
+          aria-label={uiText("Pesquisar participantes")}
+          placeholder={uiText("Nome ou @utilizador")}
           className="min-w-0 flex-1 bg-transparent py-3 text-base text-foreground"
           value={term}
           onChange={(e) => search(e.target.value)}
         />
       </label>
       <div className="flex flex-wrap gap-1">
-        {['Todos', 'Frequentes', 'Favoritos'].map((f) => (
+        {[
+          ['Todos', uiText('Todos')],
+          ['Frequentes', uiText('Frequentes')],
+          ['Favoritos', uiText('Favoritos')],
+        ].map(([f, label]) => (
           <button
             type="button"
             key={f}
@@ -168,7 +175,7 @@ export function ParticipantPicker({
             className="rounded-full px-3 py-2 text-xs aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             onClick={() => set(f)}
           >
-            {f}
+            {label}
           </button>
         ))}
       </div>
@@ -205,8 +212,8 @@ export function ParticipantPicker({
         {!matches.length && (
           <p className="py-2 text-sm text-muted-foreground">
             {filter === 'Frequentes' && !term
-              ? 'Os contactos aparecem aqui depois de criar pedidos neste dispositivo.'
-              : 'Sem resultados.'}
+              ? uiText("Os contactos aparecem aqui depois de criar pedidos neste dispositivo.")
+              : uiText("Sem resultados.")}
           </p>
         )}
       </div>
