@@ -73,6 +73,8 @@ export function BandaChangeSheet({ open, onOpenChange, current, onChanged }: Pro
 
   useEffect(() => {
     if (!open) return;
+    captureGeneration.current++;
+    setLocating(false);
     setCountry(current.country_code || 'AO');
     setCity(current.city || '');
     setNeighborhood(current.neighborhood || '');
@@ -81,7 +83,7 @@ export function BandaChangeSheet({ open, onOpenChange, current, onChanged }: Pro
     setGpsAccuracy(null);
     setStreak(null);
     loadResidency();
-  }, [open, current]);
+  }, [open, current.country_code, current.city, current.neighborhood]);
 
   const checkIn = async () => {
     setChecking(true);
@@ -123,7 +125,7 @@ export function BandaChangeSheet({ open, onOpenChange, current, onChanged }: Pro
   }, [open,country]);
   const countryCodes = useMemo(() => [...RESIDENCE_COUNTRY_CODES].sort((a,b)=>localizedCountryName(a,language).localeCompare(localizedCountryName(b,language),locale)), [language, locale]);
   const citySuggestions = useMemo(() => matchingResidenceCities(cityData.country===country?cityData.cities:[],city,language), [cityData, country, city, language]);
-  const clearLocation = () => {captureGeneration.current++;setLocating(false);setGps(null);setGpsAccuracy(null);setHomeConfirmed(false);};
+  const clearLocation = () => {captureGeneration.current++;setLocating(false);setGps(null);setGpsAccuracy(null);};
   const countryData = useMemo(() => AFRICAN_LOCATIONS.find((l) => l.countryCode === country), [country]);
   const cities = countryData?.cities ?? [];
   const neighborhoods = cities.find((c) => c.name === city)?.neighborhoods ?? [];
@@ -134,26 +136,37 @@ export function BandaChangeSheet({ open, onOpenChange, current, onChanged }: Pro
   const nextChange = residenceChangeDate(residency?.next_change_at,uiLocale());
 
   const useGps = async () => {
-    if (!homeConfirmed) return;
+    setGps(null);
+    setGpsAccuracy(null);
     const request = ++captureGeneration.current;
     setLocating(true);
     try {
       const pos = await new Promise<GeolocationPosition>((res, rej) =>
-        navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 10000 }),
+        navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 }),
       );
       if (request !== captureGeneration.current) return;
-      const _cell = snapToGrid(pos.coords.latitude, pos.coords.longitude);
+      const {accuracy, latitude, longitude} = pos.coords;
+      if (!Number.isFinite(accuracy) || accuracy <= 0 || accuracy > 1000 ||
+          !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        toast.error(t("onboardingFlow.weakSignal"));
+        return;
+      }
+      const _cell = snapToGrid(latitude, longitude);
       setGps({ lat: _cell.lat, lng: _cell.lng });
       setGpsAccuracy(pos.coords.accuracy);
       toast.success(uiText("Localização captada. A validação fica pendente."));
-    } catch {
-      if (request === captureGeneration.current) toast.error(uiText("Não foi possível gerar o teu endereço AFROLOC."));
+    } catch (error) {
+      if (request !== captureGeneration.current) return;
+      toast.error((error as GeolocationPositionError)?.code === 1
+        ? uiText("Permite o acesso à localização precisa nas definições e tenta novamente.")
+        : t("onboardingFlow.locationFailed"));
     } finally {
       if (request === captureGeneration.current) setLocating(false);
     }
   };
 
   const save = async () => {
+    if (saving || locating || (homeConfirmed && !gps)) return;
     if (!neighborhood.trim() || !city.trim()) {
       toast.info(uiText("Escolhe cidade e bairro."));
       return;
@@ -263,22 +276,26 @@ export function BandaChangeSheet({ open, onOpenChange, current, onChanged }: Pro
               <a href="https://www.geonames.org/" target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline">{uiText("GeoNames · CC BY 4.0")}</a>
             </div>
 
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={homeConfirmed} onChange={e=>{setHomeConfirmed(e.target.checked);if(!e.target.checked){captureGeneration.current++;setGps(null);setLocating(false);}}}/>{uiText("Estou agora no meu endereço de residência")}</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={homeConfirmed} disabled={saving} onChange={e=>{
+              setHomeConfirmed(e.target.checked);
+              if (e.target.checked) void useGps();
+              else clearLocation();
+            }}/>{uiText("Estou agora no meu endereço de residência")}</label>
             <Button
               type="button" variant="outline"
               className={cn('w-full h-11 rounded-xl', gps && 'border-green-500 text-green-600')}
-              onClick={useGps} disabled={locating || !homeConfirmed}
+              onClick={useGps} disabled={saving || locating || !homeConfirmed}
             >
               {locating ? <Loader2 className="w-4 h-4 animate-spin" /> : <MapPin className="w-4 h-4 mr-1" />}
               {gps ? uiText("Localização captada — validação pendente") : uiText("Captar localização do meu endereço")}
             </Button>
-            <p className="text-[11px] text-muted-foreground">{uiText("Isto gera a tua identidade digital territorial (endereço AFROLOC). Sem isso, usamos o centro do bairro escolhido.")}</p>
+            <p className="text-[11px] text-muted-foreground">{uiText("Se estás no endereço, aguarda a localização antes de guardar. Se alterares a cidade ou o bairro, volta a captar a localização.")}</p>
           </div>
 
           <Button
             className="w-full h-12 rounded-xl"
             onClick={save}
-            disabled={saving || blockedByCooldown || !neighborhood.trim() || !city.trim() || locating}
+            disabled={saving || (homeConfirmed && !gps) || blockedByCooldown || !neighborhood.trim() || !city.trim() || locating}
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : (changingBanda ? uiText("Confirmar mudança") : uiText("Guardar"))}
           </Button>
