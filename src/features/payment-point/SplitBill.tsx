@@ -1,3 +1,4 @@
+import { splitText } from './split-copy';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import {
   ParticipantPicker,
@@ -124,7 +125,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
     const next = chosen.filter((id) => !seen.includes(id) || ids.includes(id));
     const combined = Array.from(new Set([...next, ...additions]));
     if (combined.length > 49)
-      setNotice('Máximo de 50 pessoas contigo. Revê quem ficou de fora.');
+      setNotice(splitText("Máximo de 50 pessoas contigo. Revê quem ficou de fora."));
     if (combined.slice(0, 49).join() !== chosen.join())
       setChosen(combined.slice(0, 49));
     if (ids.join() !== seen.join()) setSeen(ids);
@@ -146,7 +147,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
       );
     } catch {
       setNotice(
-        'Não foi possível guardar a divisão neste dispositivo. Mantém esta janela aberta.',
+        splitText("Não foi possível guardar a divisão neste dispositivo. Mantém esta janela aberta."),
       );
     }
   }, [total, chosen, parts, key, userId, groupId, seen]);
@@ -158,7 +159,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
         c.nickname ||
         c.profile?.display_name ||
         c.profile?.username ||
-        'Contacto',
+        splitText("Contacto"),
       alias: c.profile?.username,
       photo: c.profile?.avatar_url,
       favorite: c.is_favorite,
@@ -226,18 +227,18 @@ function SplitBillSession({ userId }: { userId?: string }) {
     return available.find((c) => c.id === id);
   }
   function name(p: Part) {
-    return recipient(p)?.name || p.label;
+    return p === parts[0] ? splitText("A minha parte") : recipient(p)?.name || p.label;
   }
   function closed(p: Part) {
     const o = orders[p.id];
     if (!o) return '';
-    if (o.amount !== p.amount) return 'Verificar na carteira';
-    if (['paid', 'confirmed'].includes(o.status)) return 'Pago em teste';
-    if (o.status === 'cancelled') return 'Cancelado';
-    if (o.status === 'refunded') return 'Reembolsado';
+    if (o.amount !== p.amount) return splitText("Verificar na carteira");
+    if (['paid', 'confirmed'].includes(o.status)) return splitText("Pago em teste");
+    if (o.status === 'cancelled') return splitText("Cancelado");
+    if (o.status === 'refunded') return splitText("Reembolsado");
     if (o.status === 'expired' || Date.parse(o.expires_at) <= Date.now())
-      return 'Expirado';
-    return o.status === 'pending' ? '' : 'Indisponível';
+      return splitText("Expirado");
+    return o.status === 'pending' ? '' : splitText("Indisponível");
   }
   const pending = parts
     .slice(1)
@@ -253,7 +254,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
     if (
       batch &&
       !window.confirm(
-        'Enviar pedidos de teste em conversas privadas separadas?\n' +
+        splitText("Enviar pedidos de teste em conversas privadas separadas?") + '\n' +
           targets.map((p) => name(p) + ' · ' + money(p.amount)).join('\n'),
       )
     )
@@ -307,11 +308,11 @@ function SplitBillSession({ userId }: { userId?: string }) {
         setBusy(false);
         setNotice(
           sent === targets.length
-            ? 'Envio confirmado em conversa privada.'
+            ? splitText("Envio confirmado em conversa privada.")
             : sent +
-                ' de ' +
+                '/' +
                 targets.length +
-                ' enviados. Verifique os pedidos e as conversas antes de repetir.',
+                ' ' + splitText("enviados. Verifique os pedidos e as conversas antes de repetir."),
         );
       }
     }
@@ -319,7 +320,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
   function preview() {
     try {
       if (labels.some((name) => !name))
-        throw new Error('Actualize a selecção dos contactos.');
+        throw new Error(splitText("Actualize a selecção dos contactos."));
       const amounts = splitBill(parseAmount(total), labels.length + 1);
       setParts(
         amounts.map((amount, i) => ({
@@ -327,12 +328,12 @@ function SplitBillSession({ userId }: { userId?: string }) {
           amount,
           ready: false,
           recipient: i ? chosen[i - 1] : undefined,
-          label: i === 0 ? 'A minha parte' : labels[i - 1] || 'Contacto',
+          label: i === 0 ? splitText("A minha parte") : labels[i - 1] || splitText("Contacto"),
         })),
       );
       setNotice('');
     } catch (e) {
-      setNotice((e as Error).message);
+      setNotice(splitText((e as Error).message));
     }
   }
 
@@ -347,7 +348,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
         'create',
         part.id,
         part.amount,
-        'Divisão de conta · parte ' + (index + 1) + '/' + parts.length,
+        splitText("Divisão de conta") + ' · ' + splitText("parte") + ' ' + (index + 1) + '/' + parts.length,
       );
       if (userId && part.recipient)
         rememberParticipants(userId, [part.recipient]);
@@ -356,7 +357,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
       );
     } catch {
       setNotice(
-        'Pedido por confirmar. Tente novamente nesta janela com o mesmo identificador.',
+        splitText("Pedido por confirmar. Tente novamente nesta janela com o mesmo identificador."),
       );
     } finally {
       lock.current = false;
@@ -366,7 +367,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
 
   async function share(part: Part, copy: boolean) {
     const message =
-      'Divisão de conta · TESTE · ' +
+      splitText("Divisão de conta") + ' · ' + testLabel.toUpperCase() + ' · ' +
       money(part.amount) +
       '\n' +
       orderLink(part.id);
@@ -374,11 +375,11 @@ function SplitBillSession({ userId }: { userId?: string }) {
     try {
       if (copy) {
         await navigator.clipboard.writeText(message);
-        setNotice('Pedido copiado. Cole na conversa da pessoa indicada.');
+        setNotice(splitText("Pedido copiado. Cole na conversa da pessoa indicada."));
       } else await navigator.share({ text: message });
     } catch (e) {
       if ((e as Error).name !== 'AbortError')
-        setNotice('Não foi possível partilhar. Use «Copiar pedido».');
+        setNotice(splitText("Não foi possível partilhar. Use «Copiar pedido»."));
     }
   }
 
@@ -398,12 +399,11 @@ function SplitBillSession({ userId }: { userId?: string }) {
           {invite.panel}
           {members?.length ? (
             <p className="text-xs">
-              Os convidados por QR são incluídos automaticamente. Retira quem
-              não participa antes de conferir.
+              {splitText("Os convidados por QR são incluídos automaticamente. Retira quem não participa antes de conferir.")}
             </p>
           ) : null}
-          {loading && <p>A carregar contactos…</p>}
-          {error && <p role="alert">Contactos indisponíveis.</p>}
+          {loading && <p>{splitText("A carregar contactos…")}</p>}
+          {error && <p role="alert">{splitText("Contactos indisponíveis.")}</p>}
           <ParticipantPicker
             actor={userId || ''}
             people={available}
@@ -432,20 +432,18 @@ function SplitBillSession({ userId }: { userId?: string }) {
       ) : (
         <>
           <p>
-            Total · {money(parts.reduce((sum, p) => sum + p.amount, 0))} ·{' '}
-            {parts.length} pessoas
+            {splitText("Total")} · {money(parts.reduce((sum, p) => sum + p.amount, 0))} ·{' '}
+            {parts.length} {splitText("pessoas")}
           </p>
           <p>
-            Os cêntimos restantes são distribuídos por ordem, começando por si.
+            {splitText("Os cêntimos restantes são distribuídos por ordem, começando por si.")}
           </p>
           <p>
-            Crie um pedido por pessoa. A ligação pode ser paga por quem a
-            receber. Partilhe em privado. Podes continuar a criar os restantes
-            pedidos. Esta divisão fica guardada nesta sessão durante 24 horas.
+            {splitText("Crie um pedido por pessoa. A ligação pode ser paga por quem a receber. Partilhe em privado. Podes continuar a criar os restantes pedidos. Esta divisão fica guardada nesta sessão durante 24 horas.")}
           </p>
           <p role="status">
-            {parts.slice(1).filter((p) => p.ready).length} de {parts.length - 1}{' '}
-            pedidos criados
+            {parts.slice(1).filter((p) => p.ready).length}/{parts.length - 1}{' '}
+            {splitText("pedidos criados")}
           </p>
           {pending.length > 1 && (
             <Button
@@ -453,16 +451,15 @@ function SplitBillSession({ userId }: { userId?: string }) {
               disabled={busy || pending.some((p) => !recipient(p))}
               onClick={() => send(pending, true)}
             >
-              Enviar a todos ({pending.length})
+              {splitText("Enviar a todos")} ({pending.length})
             </Button>
           )}
           {pending.length > 1 && (
             <p className="text-xs">
-              Só os pedidos criados e por enviar. Cada pessoa recebe apenas o
-              seu pedido.
+              {splitText("Só os pedidos criados e por enviar. Cada pessoa recebe apenas o seu pedido.")}
             </p>
           )}
-          {busy && <p role="status">A processar…</p>}
+          {busy && <p role="status">{splitText("A processar…")}</p>}
           {notice && <p role="status">{notice}</p>}
           {parts.map((part, i) => (
             <div key={part.id} className="space-y-2 border-t py-3">
@@ -480,8 +477,8 @@ function SplitBillSession({ userId }: { userId?: string }) {
                     <p className="text-sm text-primary">
                       {closed(part) ||
                         (part.sent
-                          ? '✓ Enviado · Aguarda pagamento'
-                          : 'Por enviar')}
+                          ? splitText("✓ Enviado · Aguarda pagamento")
+                          : splitText("Por enviar"))}
                     </p>
                     {!closed(part) && (
                       <>
@@ -492,13 +489,13 @@ function SplitBillSession({ userId }: { userId?: string }) {
                               disabled={busy}
                               onClick={() => send([part])}
                             >
-                              Enviar a {name(part)}
+                              {splitText("Enviar a")} {name(part)}
                             </Button>
                           ) : (
                             <p>
                               {loading
-                                ? 'A verificar contacto…'
-                                : 'Não foi possível confirmar o destinatário. Envio directo indisponível.'}
+                                ? splitText("A verificar contacto…")
+                                : splitText("Não foi possível confirmar o destinatário. Envio directo indisponível.")}
                             </p>
                           ))}
                         <div className="flex flex-wrap gap-2">
@@ -507,14 +504,14 @@ function SplitBillSession({ userId }: { userId?: string }) {
                               variant="outline"
                               onClick={() => share(part, false)}
                             >
-                              Partilhar
+                              {splitText("Partilhar")}
                             </Button>
                           )}
                           <Button
                             variant="outline"
                             onClick={() => share(part, true)}
                           >
-                            Copiar pedido
+                            {splitText("Copiar pedido")}
                           </Button>
                         </div>
                       </>
@@ -522,7 +519,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
                   </>
                 ) : (
                   <Button disabled={busy} onClick={() => create(part, i)}>
-                    Criar pedido de teste
+                    {splitText("Criar pedido de teste")}
                   </Button>
                 ))}
             </div>
@@ -545,7 +542,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
           onClick={() => {
             if (
               !window.confirm(
-                'Iniciar outra divisão? Os pedidos já criados continuam na carteira.',
+                splitText("Iniciar outra divisão? Os pedidos já criados continuam na carteira."),
               )
             )
               return;
@@ -558,7 +555,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
             setNotice('');
           }}
         >
-          Nova divisão
+          {splitText("Nova divisão")}
         </Button>
       )}
       {!parts.length && notice && <p role="status">{notice}</p>}
