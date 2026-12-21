@@ -1,3 +1,5 @@
+import { splitText } from './split-copy';
+import { uiLocale, useUiLocale } from '@/i18n/ui-copy';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { QrCode } from 'lucide-react';
@@ -13,14 +15,14 @@ export async function splitGroup(actor: string, id: string, action = 'list') {
       p_data: {
         actor,
         id,
-        title: 'Divisão · ' + new Date().toLocaleString('pt-PT'),
+        title: (uiLocale() === 'pt' ? 'Divisão' : splitText("Divisão de conta")) + ' · ' + new Date().toLocaleString(uiLocale() === 'pt' ? 'pt-PT' : uiLocale()),
       },
     } as never,
   );
   const group = (result.data as Dashboard | null)?.groups?.find(
     (g) => g.own && g.id === id,
   );
-  if (result.error || !group) throw Error('Convite indisponível');
+  if (result.error || !group) throw Error(uiLocale() === 'pt' ? 'Convite indisponível' : splitText("Não foi possível verificar o convite. Tenta novamente."));
   return group;
 }
 export function useSplitInvite(
@@ -28,6 +30,7 @@ export function useSplitInvite(
   id: string,
   setId: (id: string) => void,
 ) {
+  useUiLocale();
   const [group, update] = useState<Group>();
   const [error, warn] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,7 +50,7 @@ export function useSplitInvite(
       warn('');
     } catch {
       if (key === seq.current)
-        warn('Não foi possível verificar o convite. Tenta novamente.');
+        warn(splitText("Não foi possível verificar o convite. Tenta novamente."));
     } finally {
       if (key === seq.current) {
         lock.current = false;
@@ -87,7 +90,7 @@ export function useSplitInvite(
           onClick={() => void run('group')}
         >
           <QrCode size={18} className="mr-2" />
-          Convidar por QR
+          {splitText("Convidar por QR")}
         </Button>
       )}
       {url && (
@@ -99,11 +102,10 @@ export function useSplitInvite(
             className="mx-auto max-w-full h-auto"
           />
           <p>
-            Grupo JUNTOS · Convite válido por 24 horas. Partilha só com os
-            participantes. A adesão não autoriza pagamentos.
+            {splitText("Grupo JUNTOS · Convite válido por 24 horas. Partilha só com os participantes. A adesão não autoriza pagamentos.")}
           </p>
           <p aria-live="polite">
-            {current?.members.length} adesões · Actualização a cada 4 segundos
+            {current?.members.length} {splitText("adesões · Actualização a cada 4 segundos")}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button
@@ -113,28 +115,27 @@ export function useSplitInvite(
                   if (navigator.share) await navigator.share({ url });
                   else {
                     await navigator.clipboard.writeText(url);
-                    msg('Convite copiado.');
+                    msg(splitText("Convite copiado."));
                   }
                 } catch (e) {
                   if ((e as Error).name !== 'AbortError')
-                    msg('Não foi possível partilhar. Usa o QR.');
+                    msg(splitText("Não foi possível partilhar. Usa o QR."));
                 }
               }}
             >
-              Partilhar convite
+              {splitText("Partilhar convite")}
             </Button>
             <Button disabled={busy} onClick={() => void run('close')}>
-              Fechar entradas
+              {splitText("Fechar entradas")}
             </Button>
           </div>
           {copy && <p>{copy}</p>}
         </div>
       )}
-      {id && !current && !error && <p>A verificar convite…</p>}
+      {id && !current && !error && <p>{splitText("A verificar convite…")}</p>}
       {closed && (
         <p>
-          Entradas fechadas. Confere quem vai participar. O grupo fica
-          disponível no JUNTOS.
+          {splitText("Entradas fechadas. Confere quem vai participar. O grupo fica disponível no JUNTOS.")}
         </p>
       )}
       {error && (
@@ -146,7 +147,7 @@ export function useSplitInvite(
               className="underline"
               onClick={() => void run('list')}
             >
-              Actualizar
+              {splitText("Actualizar")}
             </button>
           )}
         </p>
