@@ -1,3 +1,4 @@
+import { splitText } from './split-copy';
 import { uiText, uiLocale } from '@/i18n/ui-copy';
 import { SplitBill } from './SplitBill';
 import { useEffect, useRef, useState } from 'react';
@@ -57,7 +58,7 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
     const fallback = () => {
       stopVoice();
       input.current?.focus();
-      setNotice('Use o microfone do teclado ou escreva o nome.');
+      setNotice(splitText("Use o microfone do teclado ou escreva o nome."));
     };
     if (!Voice) return fallback();
     try {
@@ -94,7 +95,7 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
       const qr = jsQR(pixels.data, pixels.width, pixels.height);
       if (!qr) throw new Error();
       setMatch([profileId(qr.data)]);
-    } catch { setNotice('Não foi possível ler o QR de perfil. Escolha uma imagem nítida do QR YAMILOOK ou KOSOLOLA.'); }
+    } catch { setNotice(splitText("Não foi possível ler o QR de perfil. Escolha uma imagem nítida do QR YAMILOOK ou KOSOLOLA.")); }
     finally { URL.revokeObjectURL(url); setBusy(false); }
   }
   const people = new Map<string, Person>();
@@ -103,7 +104,7 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
     const id = c.contact_user_id;
     if (!user || c.user_id !== user.id || blocked.has(id) || id === user?.id) continue;
     const p = c.profile;
-    people.set(id, { id, name: c.nickname || p?.display_name || p?.username || 'Contacto',
+    people.set(id, { id, name: c.nickname || p?.display_name || p?.username || splitText("Contacto"),
       alias: p?.username, photo: p?.avatar_url, favorite: c.is_favorite,
       search: fold([c.nickname,p?.display_name,p?.username].join(' ')) });
   }
@@ -116,9 +117,9 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
     const other = chat.participants?.find(p => p.user_id !== user?.id);
     const id = group ? 'group:' + chat.id : other?.user_id;
     if (!id || blocked.has(id) || people.get(id)?.chat) continue;
-    const name = group ? chat.name || 'Grupo' : other?.profile?.display_name;
+    const name = group ? chat.name || splitText("Grupo") : other?.profile?.display_name;
     if (!name && !people.has(id)) continue;
-    const person = { ...(people.get(id) || { id, name: name || 'Contacto', alias: group ? undefined : other?.profile?.username, search: fold([name,group ? '' : other?.profile?.username].join(' ')), photo: group ? chat.avatar_url : other?.profile?.avatar_url }), group, chat: chat.id };
+    const person = { ...(people.get(id) || { id, name: name || splitText("Contacto"), alias: group ? undefined : other?.profile?.username, search: fold([name,group ? '' : other?.profile?.username].join(' ')), photo: group ? chat.avatar_url : other?.profile?.avatar_url }), group, chat: chat.id };
     people.set(id, person);
     recent.push(person);
   }
@@ -138,7 +139,7 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
     setQuery(value); setMatch(null); setLimit(6); setNotice(''); setFailed(false);
     if (/^https?:/i.test(value.trim())) {
       try { setMatch([profileId(value.trim())]); }
-      catch { setMatch([]); setNotice('Cole uma ligação de perfil YAMILOOK ou KOSOLOLA.'); }
+      catch { setMatch([]); setNotice(splitText("Cole uma ligação de perfil YAMILOOK ou KOSOLOLA.")); }
     }
   }
   async function lookup() {
@@ -148,13 +149,13 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
     try {
       const data = await phoneDirectory('search', { phone });
       setMatch((data.profiles || []).map((p: {id:string}) => p.id));
-    } catch { setNotice('Não foi possível pesquisar o número.'); }
+    } catch { setNotice(splitText("Não foi possível pesquisar o número.")); }
     finally { setBusy(false); }
   }
   async function select(person: Person) {
     if (busy || !user || blocked.has(person.id)) return;
     stopVoice(); setScan(false);
-    if (person.group && !window.confirm('Partilhar com todos os membros de «' + person.name + '»?')) return;
+    if (person.group && !window.confirm(splitText("Partilhar com todos os membros de") + ' «' + person.name + '»?')) return;
     setBusy(true); setFailed(false);
     try {
       let chat = person.chat;
@@ -171,20 +172,20 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
       className="h-auto min-w-0 justify-start gap-3 py-2" onClick={() => void select(p)}>
       {p.photo && <img alt="" className="size-9 rounded-full object-cover" src={p.photo} />}
       <span className="min-w-0 text-left"><span className="block truncate">{p.favorite && '★ '}{p.name}</span>
-      <small className="block truncate text-muted-foreground">{p.group ? 'Grupo · todos os membros' : p.alias ? '@' + p.alias : '…' + p.id.slice(-6)}</small></span>
+      <small className="block truncate text-muted-foreground">{p.group ? splitText("Grupo · todos os membros") : p.alias ? '@' + p.alias : '…' + p.id.slice(-6)}</small></span>
     </Button>;
   }
   if (loading) return <p>{copy.loading}</p>;
   if (error) return <p role="alert">{copy.error}</p>;
   return <div className="grid grid-cols-1 min-w-0 gap-2">
-    {suggestion && <><p className="text-sm font-medium">Participante do pagamento</p>{row(suggestion)}</>}
-    <Input ref={input} type="search" aria-label="Pesquisar destinatário" disabled={busy} value={query}
-      placeholder="Nome, @utilizador ou ligação" onChange={e => change(e.target.value)} />
-    <p className="text-xs text-muted-foreground">Cole a ligação aqui{shareId && ' ou procure um grupo'}{phoneAccessEnabled && '. Aceita números autorizados'}.</p>
+    {suggestion && <><p className="text-sm font-medium">{splitText("Participante do pagamento")}</p>{row(suggestion)}</>}
+    <Input ref={input} type="search" aria-label={splitText("Pesquisar destinatário")} disabled={busy} value={query}
+      placeholder={splitText("Nome, @utilizador ou ligação")} onChange={e => change(e.target.value)} />
+    <p className="text-xs text-muted-foreground">{splitText("Cole a ligação aqui")}{shareId && ' ' + splitText("ou procure um grupo")}{phoneAccessEnabled && '. ' + splitText("Aceita números autorizados")}.</p>
     <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" disabled={busy} onClick={() => { change(''); setScan(!scan); }}>{scan ? 'Fechar câmara' : 'Ler QR'}</Button>
-      <Button type="button" variant="outline" disabled={busy} onClick={() => { stopVoice(); setScan(false); gallery.current?.click(); }}>Importar QR</Button>
-      <Button type="button" variant="outline" disabled={busy} onClick={listening ? stopVoice : dictate}>{listening ? 'Parar ditado' : 'Ditar'}</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => { change(''); setScan(!scan); }}>{scan ? splitText("Fechar câmara") : splitText("Ler QR")}</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => { stopVoice(); setScan(false); gallery.current?.click(); }}>{splitText("Importar QR")}</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={listening ? stopVoice : dictate}>{listening ? splitText("Parar ditado") : splitText("Ditar")}</Button>
       <input hidden ref={gallery} type="file" accept="image/*" onChange={e => {
         const file = e.target.files?.[0];
         e.target.value = '';
@@ -193,16 +194,16 @@ export function ContactPicker({ shareId, suggested, history = [] }: { history?: 
     </div>
     {scan && <ScanPayment profile onScan={id => { change(''); setScan(false); setMatch([id]); }} />}
     {!scan && <>
-      {phoneAccessEnabled && normalizePhone(query) && <Button disabled={busy} onClick={() => void lookup()}>Pesquisar número autorizado</Button>}
-      {match && <Button variant="ghost" onClick={() => change('')}>Limpar filtro</Button>}
-      <p className="text-xs text-muted-foreground">{query || match ? 'Resultados' : 'Favoritos, frequentes e recentes'}</p>
+      {phoneAccessEnabled && normalizePhone(query) && <Button disabled={busy} onClick={() => void lookup()}>{splitText("Pesquisar número autorizado")}</Button>}
+      {match && <Button variant="ghost" onClick={() => change('')}>{splitText("Limpar filtro")}</Button>}
+      <p className="text-xs text-muted-foreground">{query || match ? splitText("Resultados") : splitText("Favoritos, frequentes e recentes")}</p>
       {(failed || notice) && <p role="alert">{notice || copy.error}</p>}
-      {!notice && !results.length && !suggestion && <p role="status">{query || match ? 'Nenhum destinatário disponível nas suas relações.' : copy.empty}</p>}
+      {!notice && !results.length && !suggestion && <p role="status">{query || match ? splitText("Nenhum destinatário disponível nas suas relações.") : copy.empty}</p>}
       <div className="grid grid-cols-1 max-h-[36dvh] min-w-0 gap-2 overflow-y-auto">
         {results.slice(0,limit).map(row)}
-        {results.length > limit && <Button variant="ghost" onClick={() => setLimit(limit + 20)}>Ver mais</Button>}
+        {results.length > limit && <Button variant="ghost" onClick={() => setLimit(limit + 20)}>{splitText("Ver mais")}</Button>}
       </div>
-      {shareId && <small>Confirme o envio na conversa.</small>}
+      {shareId && <small>{splitText("Confirme o envio na conversa.")}</small>}
     </>}
   </div>;
 }
