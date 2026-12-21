@@ -736,7 +736,7 @@ export default function Settings() {
             </AlertDialogContent>
           </AlertDialog>
 
-          {user && Capacitor.getPlatform() === 'ios' ? (
+          {user && Capacitor.isNativePlatform() ? (
             <AccountDeletionDialog
               key={user.id}
               userId={user.id}

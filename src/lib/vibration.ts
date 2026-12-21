@@ -3,7 +3,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 const native = registerPlugin<{ pulse(): Promise<void> }>('YamilookVibration');
 
 function hasNativeVibration() {
-  return Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('YamilookVibration');
+  return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('YamilookVibration');
 }
 
 export function supportsVibration() {
@@ -12,9 +12,9 @@ export function supportsVibration() {
 
 export function playVibration(pattern: number | number[]) {
   if (hasNativeVibration()) {
-    // iOS supplies one fixed pulse. The ringtone hook owns repetition and cancellation.
+    // The native bridge supplies one pulse. The ringtone hook owns repetition and cancellation.
     if (Array.isArray(pattern) ? pattern.length > 0 : pattern > 0) {
-      void native.pulse().catch(error => console.warn('iOS vibration failed', error));
+      void native.pulse().catch(error => console.warn('Native vibration failed', error));
     }
     return true;
   }

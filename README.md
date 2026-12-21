@@ -76,6 +76,7 @@ npx cap open android   # ou ios
 ```
 
 Para TestFlight e App Review, consulta o [guia de distribuição iOS](docs/ios-distribution.md).
+Para o APK de teste e o Android App Bundle, consulta o [guia de distribuição Android](docs/android-distribution.md).
 
 ## Licença
 

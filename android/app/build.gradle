@@ -1,5 +1,12 @@
 apply plugin: 'com.android.application'
 
+def uploadKeystore = providers.environmentVariable('ANDROID_UPLOAD_KEYSTORE').orNull
+def uploadProperties = new Properties()
+def uploadPropertiesFile = rootProject.file('keystore.properties')
+if (!uploadKeystore && uploadPropertiesFile.isFile()) {
+    uploadPropertiesFile.withInputStream { uploadProperties.load(it) }
+}
+
 android {
     namespace = "com.yamilook.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +14,9 @@ android {
         applicationId "com.yamilook.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode providers.gradleProperty('yamilookVersionCode').getOrElse('1').toInteger()
+        versionName providers.gradleProperty('yamilookVersionName').getOrElse('1.0')
+        manifestPlaceholders = [appLabel: 'Yamilook']
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -18,22 +26,31 @@ android {
     }
     signingConfigs {
         release {
-            def kProps = new Properties()
-            def kFile = rootProject.file("keystore.properties")
-            if (kFile.exists()) {
-                kProps.load(new FileInputStream(kFile))
-                storeFile file(kProps['storeFile'])
-                storePassword kProps['storePassword']
-                keyAlias kProps['keyAlias']
-                keyPassword kProps['keyPassword']
+            if (uploadKeystore) {
+                storeFile file(uploadKeystore)
+                storePassword providers.environmentVariable('ANDROID_UPLOAD_STORE_PASSWORD').orNull
+                keyAlias providers.environmentVariable('ANDROID_UPLOAD_KEY_ALIAS').orNull
+                keyPassword providers.environmentVariable('ANDROID_UPLOAD_KEY_PASSWORD').orNull
+            } else if (uploadPropertiesFile.isFile()) {
+                storeFile file(uploadProperties['storeFile'])
+                storePassword uploadProperties['storePassword']
+                keyAlias uploadProperties['keyAlias']
+                keyPassword uploadProperties['keyPassword']
             }
         }
     }
     buildTypes {
+        debug {
+            applicationIdSuffix '.preview'
+            versionNameSuffix '-preview'
+            manifestPlaceholders = [appLabel: 'Yamilook (Teste)']
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.release
+            if (uploadKeystore || uploadPropertiesFile.isFile()) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
@@ -58,11 +75,6 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+if (file('google-services.json').isFile()) {
+    apply plugin: 'com.google.gms.google-services'
 }
