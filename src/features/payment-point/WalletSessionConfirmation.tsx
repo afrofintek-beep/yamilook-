@@ -1,3 +1,4 @@
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -8,6 +9,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 export function WalletSessionConfirmation({ onClose, inline = false, onConfirmed }: {
   onClose: () => void; inline?: boolean; onConfirmed?: () => void;
 }) {
+  useUiLocale();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -19,10 +21,10 @@ export function WalletSessionConfirmation({ onClose, inline = false, onConfirmed
     let active = true;
     void supabase.auth.mfa.listFactors().then(({data,error}) => {
       if (!active) return;
-      if (error) setMessage('Não foi possível consultar a conta. Tenta novamente.');
+      if (error) setMessage(uiText("Não foi possível consultar a conta. Tenta novamente."));
       else setNeedsSetup(!data.totp.some(item => item.status === 'verified'));
     }).catch(() => {
-      if (active) setMessage('Não foi possível consultar a conta. Tenta novamente.');
+      if (active) setMessage(uiText("Não foi possível consultar a conta. Tenta novamente."));
     }).finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
   }, []);
@@ -41,37 +43,37 @@ export function WalletSessionConfirmation({ onClose, inline = false, onConfirmed
       }
       const result = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
       if (result.error) {
-        setMessage('Não foi possível confirmar. Verifica a ligação e tenta com o código actual.');
+        setMessage(uiText("Não foi possível confirmar. Verifica a ligação e tenta com o código actual."));
       } else {
         if (onConfirmed) onConfirmed();
         else setConfirmed(true);
       }
     } catch {
-      setMessage('Não foi possível consultar a conta. Tenta novamente.');
+      setMessage(uiText("Não foi possível consultar a conta. Tenta novamente."));
     } finally {
       setCode('');
       setBusy(false);
     }
   }
-  const title = confirmed ? 'Sessão confirmada' : 'Confirmar sessão';
-  const description = confirmed ? 'Volta à carteira para autorizar a operação.' :
-    'Abre a aplicação de autenticação associada à tua conta Yamilook e consulta o código actual.';
+  const title = confirmed ? uiText("Sessão confirmada") : uiText("Confirmar sessão");
+  const description = confirmed ? uiText("Volta à carteira para autorizar a operação.") :
+    uiText("Abre a aplicação de autenticação associada à tua conta Yamilook e consulta o código actual.");
   const content = <>
     {inline ? <><h3 className="font-semibold">{title}</h3><p className="text-sm">{description}</p></> :
       <><DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription></>}
-    {checking ? <p role="status">A verificar a autenticação da conta…</p> :
-      confirmed ? <Button onClick={onClose}>Voltar à carteira</Button> : needsSetup ?
-        <Link to="/settings">Activar autenticação de dois factores nas definições</Link> :
+    {checking ? <p role="status">{uiText("A verificar a autenticação da conta…")}</p> :
+      confirmed ? <Button onClick={onClose}>{uiText("Voltar à carteira")}</Button> : needsSetup ?
+        <Link to="/settings">{uiText("Activar autenticação de dois factores nas definições")}</Link> :
         <form className="space-y-3" onSubmit={event => { event.preventDefault(); void confirm(); }}>
-          <label>Código de 6 dígitos<Input autoFocus inputMode="numeric" autoComplete="one-time-code"
+          <label>{uiText("Código de 6 dígitos")}<Input autoFocus inputMode="numeric" autoComplete="one-time-code"
             maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} /></label>
-          <Button disabled={busy || code.length !== 6}>Confirmar sessão</Button>
+          <Button disabled={busy || code.length !== 6}>{uiText("Confirmar sessão")}</Button>
         </form>}
     {message && <p role="alert">{message}</p>}
   </>;
   if (inline) return <div className="space-y-3">
     {content}
-    <Button variant="outline" disabled={busy} onClick={onClose}>Voltar à segurança</Button>
+    <Button variant="outline" disabled={busy} onClick={onClose}>{uiText("Voltar à segurança")}</Button>
   </div>;
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
     <DialogContent>{content}</DialogContent>

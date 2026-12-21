@@ -1,3 +1,4 @@
+import { walletServiceText } from './wallet-copy';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
@@ -42,7 +43,7 @@ export function ScanPayment({ onScan, profile = false }: { profile?: boolean; on
         const qr = jsQR(data.data, data.width, data.height);
         if (qr) {
           try { const id = decode(qr.data); stream?.getTracks().forEach(t => t.stop()); onResult.current(id); return; }
-          catch (e) { setError((e as Error).message); }
+          catch (e) { setError(walletServiceText(e, uiText("QR de pagamento inválido."))); }
         }
       }
       frame = requestAnimationFrame(scan);
@@ -75,7 +76,7 @@ export function ScanPayment({ onScan, profile = false }: { profile?: boolean; on
     <p className="text-sm text-muted-foreground">{profile ? uiText("Leia o QR de perfil do destinatário.") : uiText("Apenas pedidos MASSA de teste. QR de TPA MULTICAIXA e UNITEL Money ainda não são aceites.")}</p>
     <video hidden={camera !== 'ready'} ref={video} playsInline muted className="w-full rounded-xl bg-black" />
     {!profile && <><label className="block text-sm">{uiText("Ligação do pedido")}<Input value={link} onChange={e => setLink(e.target.value)} /></label>
-    <Button disabled={!link.trim()} onClick={() => { try { onScan(decode(link)); } catch (e) { setError((e as Error).message); } }}>{uiText("Abrir pedido")}</Button></>}
+    <Button disabled={!link.trim()} onClick={() => { try { onScan(decode(link)); } catch (e) { setError(walletServiceText(e, uiText("QR de pagamento inválido."))); } }}>{uiText("Abrir pedido")}</Button></>}
     {(error || cameraError) && <p role="alert">{error || cameraError}</p>}
   </div>;
 }

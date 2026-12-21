@@ -1,3 +1,4 @@
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useDialogue } from './JuntosDialogue';
 import type { Guide } from './juntos-dialogue';
 import { MessagesSquare } from 'lucide-react';
@@ -64,6 +65,7 @@ export function JuntosCapture({
   onReceipt: (items: Item[], total?: string) => void;
   onCommand: (c: VoiceCommand) => void;
 }) {
+  useUiLocale();
   const [mode, setMode] = useState<'menu' | 'voice' | 'manual' | 'photo'>(
     'menu',
   );
@@ -123,8 +125,8 @@ export function JuntosCapture({
     const draft = receiptDraft(raw);
     setStatus(
       draft.items.length
-        ? 'Confere os produtos.'
-        : 'Não identifiquei produtos. Adiciona uma linha.',
+        ? uiText("Confere os produtos.")
+        : uiText("Não identifiquei produtos. Adiciona uma linha."),
     );
     setRows(draft.items);
     setTotal(draft.total || '');
@@ -136,13 +138,13 @@ export function JuntosCapture({
       !/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) ||
       file.size > 12 * 1024 * 1024
     ) {
-      setStatus('Escolhe uma imagem até 12 MB.');
+      setStatus(uiText("Escolhe uma imagem até 12 MB."));
       return;
     }
     setMode('photo');
     lock.current = true;
     setBusy(true);
-    setStatus('A preparar imagem…');
+    setStatus(uiText("A preparar imagem…"));
     const run = ++generation.current;
     let url = '';
     let w: Awaited<
@@ -165,7 +167,7 @@ export function JuntosCapture({
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       if (!alive.current) return;
       setPreview(canvas.toDataURL('image/jpeg', 0.8));
-      setStatus('A preparar o leitor…');
+      setStatus(uiText("A preparar o leitor…"));
       const { createWorker } = await import('tesseract.js');
       w = await createWorker('por+eng', 1, {
         logger: (m) => {
@@ -174,7 +176,7 @@ export function JuntosCapture({
             run === generation.current &&
             m.status === 'recognizing text'
           )
-            setStatus('A ler factura · ' + Math.round(m.progress * 100) + '%');
+            setStatus(uiText("A ler factura · {{percent}}%", { percent: Math.round(m.progress * 100) }));
         },
       });
       worker.current = w;
@@ -188,14 +190,14 @@ export function JuntosCapture({
         setUnread(draft.unread);
         setStatus(
           draft.items.length
-            ? 'Confere os produtos e o total.'
-            : 'Não identifiquei produtos. Adiciona uma linha ou tenta outra fotografia.',
+            ? uiText("Confere os produtos e o total.")
+            : uiText("Não identifiquei produtos. Adiciona uma linha ou tenta outra fotografia."),
         );
       }
     } catch {
       if (alive.current)
         setStatus(
-          'Não foi possível ler a imagem. Experimenta uma fotografia nítida em JPG ou introduz o texto.',
+          uiText("Não foi possível ler a imagem. Experimenta uma fotografia nítida em JPG ou introduz o texto."),
         );
     } finally {
       if (url) URL.revokeObjectURL(url);
@@ -210,7 +212,7 @@ export function JuntosCapture({
   function useKeyboard() {
     dialogue.silence();
     setStatus(
-      'Toque no microfone do teclado e dite a instrução. Também pode escrever.',
+      uiText("Toque no microfone do teclado e dite a instrução. Também pode escrever."),
     );
     instruction.current?.focus();
   }
@@ -226,16 +228,16 @@ export function JuntosCapture({
     }
     const failures: Record<string, string> = {
       'not-allowed':
-        'O navegador não autorizou o ditado. Verifique as permissões do microfone e do reconhecimento de voz.',
+        uiText("O navegador não autorizou o ditado. Verifique as permissões do microfone e do reconhecimento de voz."),
       'service-not-allowed':
-        'O serviço de ditado está bloqueado neste navegador.',
-      'audio-capture': 'Não foi possível aceder ao microfone.',
+        uiText("O serviço de ditado está bloqueado neste navegador."),
+      'audio-capture': uiText("Não foi possível aceder ao microfone."),
       'no-speech':
-        'Não detectei fala. Tente novamente quando aparecer «Pode falar».',
-      network: 'Falhou a ligação ao serviço de voz.',
+        uiText("Não detectei fala. Tente novamente quando o microfone estiver activo."),
+      network: uiText("Falhou a ligação ao serviço de voz."),
       'language-not-supported':
-        'O serviço não reconhece português neste dispositivo.',
-      aborted: 'O ditado foi interrompido.',
+        uiText("O serviço não reconhece português neste dispositivo."),
+      aborted: uiText("O ditado foi interrompido."),
     };
     try {
       const s = new Constructor();
@@ -260,8 +262,8 @@ export function JuntosCapture({
           setPartial(previousPartial);
           setStatus(
             (reason ||
-              'Não recebi texto. Tente novamente ou use o microfone do teclado.') +
-              (previous ? ' Mantive o texto anterior.' : ''),
+              uiText("Não recebi texto. Tente novamente ou use o microfone do teclado.")) +
+              (previous ? " " + uiText("Mantive o texto anterior.") : ''),
           );
         } else {
           if (final && dialogue.turn) {
@@ -274,8 +276,8 @@ export function JuntosCapture({
           setPartial(!final);
           setStatus(
             final
-              ? 'Texto recebido.'
-              : 'Texto parcial. Reveja a transcrição antes de continuar.',
+              ? uiText("Texto recebido.")
+              : uiText("Texto parcial. Reveja a transcrição antes de continuar."),
           );
         }
       }
@@ -283,7 +285,7 @@ export function JuntosCapture({
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => {
           if (!current()) return;
-          finish('O navegador não devolveu texto. Tente o ditado do teclado.');
+          finish(uiText("O navegador não devolveu texto. Tente o ditado do teclado."));
           try {
             s.abort();
           } catch {
@@ -295,11 +297,11 @@ export function JuntosCapture({
         if (!current() || stopping) return;
         stopping = true;
         timeout(2500);
-        setStatus('A concluir o ditado…');
+        setStatus(uiText("A concluir o ditado…"));
         try {
           s.stop();
         } catch {
-          finish('Ditado interrompido.');
+          finish(uiText("Ditado interrompido."));
           try {
             s.abort();
           } catch {}
@@ -309,9 +311,9 @@ export function JuntosCapture({
       const phase = (label: string) => {
         if (current() && !result && !stopping) setStatus(label);
       };
-      s.onstart = () => phase('Ditado iniciado. Pode falar.');
-      s.onaudiostart = () => phase('Microfone activo. Pode falar.');
-      s.onspeechstart = () => phase('Voz detectada. A transcrever…');
+      s.onstart = () => phase(uiText("Ditado iniciado. Pode falar."));
+      s.onaudiostart = () => phase(uiText("Microfone activo. Pode falar."));
+      s.onspeechstart = () => phase(uiText("Voz detectada. A transcrever…"));
       s.onresult = (e) => {
         if (!current()) return;
         const lines = Array.from(e.results);
@@ -325,20 +327,20 @@ export function JuntosCapture({
         setVoice(result);
         if (final) stop();
         else if (!stopping) {
-          setStatus('A transcrever…');
+          setStatus(uiText("A transcrever…"));
           timeout(12000);
         }
       };
       s.onerror = (e) =>
         finish(
           failures[e.error] ||
-            'O reconhecimento falhou. Use o microfone do teclado.',
+            uiText("O reconhecimento falhou. Use o microfone do teclado."),
         );
       s.onend = () => finish();
       setVoice('');
       setPartial(false);
       setListening(true);
-      setStatus('A iniciar o microfone…');
+      setStatus(uiText("A iniciar o microfone…"));
       timeout(15000);
       s.start();
     } catch {
@@ -349,7 +351,7 @@ export function JuntosCapture({
       setPartial(partial);
       setListening(false);
       setStatus(
-        'Não foi possível iniciar o ditado. Use o microfone do teclado.',
+        uiText("Não foi possível iniciar o ditado. Use o microfone do teclado."),
       );
     }
   }
@@ -360,7 +362,7 @@ export function JuntosCapture({
     ...(guide
       ? [
           {
-            title: 'Conversar com o JUNTOS',
+            id: "guide", title: uiText("Conversar com o JUNTOS"),
             Icon: MessagesSquare,
             open: () => {
               dialogue.start();
@@ -371,17 +373,17 @@ export function JuntosCapture({
         ]
       : []),
     {
-      title: 'Fotografar factura',
+      id: "camera", title: uiText("Fotografar factura"),
       Icon: Camera,
       open: () => camera.current?.click(),
     },
     {
-      title: 'Escolher da galeria',
+      id: "gallery", title: uiText("Escolher da galeria"),
       Icon: Images,
       open: () => gallery.current?.click(),
     },
     {
-      title: 'Ditar por voz',
+      id: "voice", title: uiText("Ditar por voz"),
       Icon: Mic,
       open: () => {
         setStatus('');
@@ -389,7 +391,7 @@ export function JuntosCapture({
       },
     },
     {
-      title: 'Introduzir manualmente',
+      id: "manual", title: uiText("Introduzir manualmente"),
       Icon: Keyboard,
       open: () => {
         setStatus('');
@@ -417,21 +419,21 @@ export function JuntosCapture({
       />
       {mode === 'menu' ? (
         <>
-          <h3 className="font-semibold">Como deseja introduzir a despesa?</h3>
+          <h3 className="font-semibold">{uiText("Como deseja introduzir a despesa?")}</h3>
           <div className="divide-y">
-            {choices.map(({ title, Icon, open }) => (
+            {choices.map(({ id, title, Icon, open }) => (
               <button
                 type="button"
-                key={title}
+                key={id}
                 onClick={open}
-                className="w-full flex items-center gap-3 py-3 text-left font-medium hover:text-primary"
+                className="w-full flex items-center gap-3 py-3 text-start font-medium hover:text-primary"
               >
                 <span className="grid place-items-center rounded-xl bg-primary/10 text-primary w-10 h-10 shrink-0">
                   <Icon size={21} />
                 </span>
                 {title}
                 <ChevronRight
-                  className="ml-auto text-muted-foreground shrink-0"
+                  className="ms-auto text-muted-foreground shrink-0 rtl:rotate-180"
                   size={18}
                 />
               </button>
@@ -439,10 +441,9 @@ export function JuntosCapture({
           </div>
           <details className="text-xs text-muted-foreground">
             <summary className="cursor-pointer py-2">
-              Como é lida a fotografia?
+              {uiText("Como é lida a fotografia?")}
             </summary>
-            A imagem é lida neste dispositivo. Na primeira utilização é
-            necessária internet para descarregar o leitor. Máximo de 12 MB.
+            {uiText("A imagem é lida neste dispositivo. Na primeira utilização é necessária internet para descarregar o leitor. Máximo de 12 MB.")}
           </details>
         </>
       ) : (
@@ -452,17 +453,17 @@ export function JuntosCapture({
           disabled={busy || listening}
           onClick={reset}
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={16} className="rtl:rotate-180" />
           {rows.length || voice || raw
-            ? 'Descartar e voltar'
-            : 'Voltar às opções'}
+            ? uiText("Descartar e voltar")
+            : uiText("Voltar às opções")}
         </button>
       )}
       {preview && (
         <img
           className="w-full h-44 rounded-xl object-contain bg-muted"
           src={preview}
-          alt="Pré-visualização da factura"
+          alt={uiText("Pré-visualização da factura")}
         />
       )}
       {mode !== 'voice' && (
@@ -487,16 +488,15 @@ export function JuntosCapture({
             onClick={useKeyboard}
           >
             <Keyboard className="mr-2 h-4 w-4" />
-            Abrir teclado para ditar
+            {uiText("Abrir teclado para ditar")}
           </Button>
           <p className="text-sm">
-            Toque no microfone do teclado e fale. Pode corrigir o texto antes de
-            aplicar.
+            {uiText("Toque no microfone do teclado e fale. Pode corrigir o texto antes de aplicar.")}
           </p>
           <Textarea
             ref={instruction}
             readOnly={listening}
-            aria-label="Instrução por voz ou texto"
+            aria-label={uiText("Instrução por voz ou texto")}
             value={voice}
             maxLength={500}
             onChange={(e) => {
@@ -506,8 +506,8 @@ export function JuntosCapture({
             }}
             placeholder={
               dialogue.turn
-                ? 'Escreva ou dite a sua resposta'
-                : 'Adicionar três águas a 2500 kwanzas'
+                ? uiText("Escreva ou dite a sua resposta")
+                : "Adicionar três águas a 2500 kwanzas"
             }
           />
           <div
@@ -528,14 +528,14 @@ export function JuntosCapture({
               variant="outline"
               onClick={() => {
                 setPartial(false);
-                setStatus('Texto revisto.');
+                setStatus(uiText("Texto revisto."));
               }}
             >
-              Usar texto revisto
+              {uiText("Usar texto revisto")}
             </Button>
           )}
           <p className="text-xs text-muted-foreground">
-            Ao ditar, o navegador pode enviar áudio ao fornecedor.
+            {uiText("O ditado reconhece comandos em português.")} {uiText("Ao ditar, o navegador pode enviar áudio ao fornecedor.")}
           </p>
           <Button
             type="button"
@@ -545,10 +545,10 @@ export function JuntosCapture({
           >
             <Mic className="mr-2 h-4 w-4" />
             {listening
-              ? 'Parar'
+              ? uiText("Parar")
               : dialogue.turn
-                ? 'Responder por voz'
-                : 'Ditar instrução'}
+                ? uiText("Responder por voz")
+                : uiText("Ditar instrução")}
           </Button>
           {dialogue.turn ? (
             <Button
@@ -561,29 +561,27 @@ export function JuntosCapture({
                 setStatus('');
               }}
             >
-              Responder por texto
+              {uiText("Responder por texto")}
             </Button>
           ) : (
             <>
               <p className="text-xs">
-                Exemplos — «Total cinquenta mil», «Título Jantar», «Dividir
-                igualmente» ou «Adicionar três águas a 2500 kwanzas».
+                {uiText("Comandos em português: {{examples}}", { examples: "«Total cinquenta mil» · «Título Jantar» · «Dividir igualmente» · «Adicionar três águas a 2500 kwanzas»" })}
               </p>
               {command && (
                 <p className="text-sm">
-                  Proposta ·{' '}
+                  {uiText("Proposta")} ·{' '}
                   {command.kind === 'item'
                     ? command.item.quantity +
                       ' × ' +
                       command.item.label +
                       ' · ' +
-                      command.item.value +
-                      ' Kz cada'
+                      uiText("{{amount}} Kz cada", { amount: command.item.value })
                     : command.kind === 'title'
                       ? command.title
                       : command.kind === 'total'
                         ? command.total + ' Kz'
-                        : 'Divisão igual'}
+                        : uiText("Divisão igual")}
                 </p>
               )}
               <Button
@@ -592,16 +590,15 @@ export function JuntosCapture({
                   if (command) {
                     onCommand(command);
                     setVoice('');
-                    setStatus('Instrução aplicada ao rascunho.');
+                    setStatus(uiText("Instrução aplicada ao rascunho."));
                   }
                 }}
               >
-                Aplicar instrução
+                {uiText("Aplicar instrução")}
               </Button>
               {!listening && !partial && !command && voice && (
                 <p>
-                  O texto não corresponde a uma instrução de despesa. Para
-                  indicar o valor, diga «A conta foi de trinta mil kwanzas».
+                  {uiText("Instrução desconhecida. Para indicar o valor, diga em português {{example}}.", { example: "«A conta foi de trinta mil kwanzas»" })}
                 </p>
               )}
             </>
@@ -613,12 +610,12 @@ export function JuntosCapture({
           <details className="text-sm">
             <summary className="cursor-pointer py-2 text-primary">
               {mode === 'manual'
-                ? 'Colar texto da factura'
-                : 'Rever texto da factura'}
+                ? uiText("Colar texto da factura")
+                : uiText("Rever texto da factura")}
             </summary>
             <Textarea
-              aria-label="Texto da factura"
-              placeholder={'Água 2.500,00\nTotal 2.500,00'}
+              aria-label={uiText("Texto da factura")}
+              placeholder={`${uiText("Água")} 2.500,00\nTotal 2.500,00`}
               maxLength={20000}
               value={raw}
               onChange={(e) => setRaw(e.target.value)}
@@ -629,12 +626,12 @@ export function JuntosCapture({
               onClick={analyse}
               className="w-full h-auto whitespace-normal"
             >
-              Recriar linhas a partir do texto
+              {uiText("Recriar linhas a partir do texto")}
             </Button>
           </details>
           {!!unread.length && (
             <details>
-              <summary>Linhas por rever ({unread.length})</summary>
+              <summary>{uiText("Linhas por rever ({{total}})", { total: unread.length })}</summary>
               <pre className="whitespace-pre-wrap break-words text-xs">
                 {unread.join('\n')}
               </pre>
@@ -645,9 +642,9 @@ export function JuntosCapture({
               <div className="flex gap-2 items-center">
                 <Input
                   className="min-w-0"
-                  placeholder="Produto ou serviço"
+                  placeholder={uiText("Produto ou serviço")}
                   maxLength={120}
-                  aria-label={'Produto lido ' + (i + 1)}
+                  aria-label={uiText("Produto lido {{number}}", { number: i + 1 })}
                   value={row.label}
                   onChange={(e) =>
                     setRows(
@@ -661,15 +658,15 @@ export function JuntosCapture({
                   variant="ghost"
                   size="icon"
                   className="shrink-0"
-                  aria-label={'Retirar linha ' + (i + 1)}
+                  aria-label={uiText("Retirar linha {{number}}", { number: i + 1 })}
                   onClick={() => setRows(rows.filter((_, j) => i !== j))}
                 >
                   <Trash2 size={17} />
                 </Button>
               </div>
               <AmountInput
-                placeholder="Valor da linha"
-                aria-label={'Valor lido ' + (i + 1)}
+                placeholder={uiText("Valor da linha")}
+                aria-label={uiText("Valor lido {{number}}", { number: i + 1 })}
                 value={row.value}
                 onValueChange={(value) =>
                   setRows(rows.map((r, j) => (i === j ? { ...r, value } : r)))
@@ -687,31 +684,27 @@ export function JuntosCapture({
               ])
             }
           >
-            + Adicionar linha
+            {uiText("+ Adicionar linha")}
           </Button>
           {rows.length > 0 && (
             <>
               <div className="rounded-xl bg-primary/10 p-3">
-                <p className="text-sm">Soma dos artigos</p>
+                <p className="text-sm">{uiText("Soma dos artigos")}</p>
                 <strong className="text-xl tabular-nums">{money(sum)}</strong>
               </div>
               {mode === 'photo' || total ? (
                 <label className="block text-sm">
-                  Total da factura (opcional)
+                  {uiText("Total da factura (opcional)")}
                   <AmountInput value={total} onValueChange={setTotal} />
                 </label>
               ) : null}
               {mismatch && (
                 <p role="alert">
-                  A soma difere do total em{' '}
-                  {money(Math.abs(cents(total) - sum))}. Confere os valores e
-                  descontos.
+                  {uiText("A soma difere do total em {{amount}}. Confere os valores e descontos.", { amount: money(Math.abs(cents(total) - sum)) })}
                 </p>
               )}
               <p className="text-xs text-muted-foreground">
-                Usa o valor completo de cada linha. Os artigos serão
-                acrescentados ao rascunho. A seguir, escolhe os participantes.
-                Nenhuma cobrança será feita agora.
+                {uiText("Usa o valor completo de cada linha. Os artigos serão acrescentados ao rascunho. A seguir, escolhe os participantes. Nenhuma cobrança será feita agora.")}
               </p>
               <Button
                 className="w-full"
@@ -722,10 +715,10 @@ export function JuntosCapture({
                 onClick={() => {
                   onReceipt(rows, total || undefined);
                   reset();
-                  setStatus('Produtos adicionados ao rascunho.');
+                  setStatus(uiText("Produtos adicionados ao rascunho."));
                 }}
               >
-                Confirmar e dividir
+                {uiText("Confirmar e dividir")}
               </Button>
             </>
           )}

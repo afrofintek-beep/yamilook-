@@ -1,3 +1,5 @@
+import { walletServiceText } from './wallet-copy';
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { WalletSessionConfirmation } from './WalletSessionConfirmation';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -29,6 +31,7 @@ export async function preferences(blocked?:boolean, transfer?:number, daily?:num
   return data as Preferences;
 }
 export function TransferSecurity({onChange}:{onChange?:(value:Preferences)=>void}) {
+  const locale = useUiLocale();
   const [confirmSession,setConfirmSession] = useState(false);
   const [pendingToggle,setPendingToggle] = useState(true);
   const [prefs,setPrefs] = useState<Preferences>();
@@ -39,7 +42,7 @@ export function TransferSecurity({onChange}:{onChange?:(value:Preferences)=>void
   function show(value:Preferences) {
     setPrefs(value); setTransfer(limitFormat.format(value.per_transfer/100)); setDaily(limitFormat.format(value.per_day/100));
   }
-  useEffect(()=>{void preferences().then(show).catch(e=>setMessage(e.message));},[]);
+  useEffect(()=>{void preferences().then(show).catch(e=>setMessage(walletServiceText(e)));},[]);
   async function save(toggle:boolean) {
     if (!prefs) return;
     setBusy(true);
@@ -47,10 +50,10 @@ export function TransferSecurity({onChange}:{onChange?:(value:Preferences)=>void
       const updated = toggle ? await preferences(!prefs.blocked) : await preferences(undefined,parseLimit(transfer),parseLimit(daily));
       show(updated);
       onChange?.(updated);
-      setMessage('Definições guardadas.');
+      setMessage(uiText("Definições guardadas."));
     } catch(e) {
       const error = (e as Error).message;
-      setMessage(error);
+      setMessage(walletServiceText(e));
       if (error.includes('segundo factor')) { setPendingToggle(toggle); setConfirmSession(true); }
     }
     finally {setBusy(false);}
@@ -60,13 +63,13 @@ export function TransferSecurity({onChange}:{onChange?:(value:Preferences)=>void
     onConfirmed={() => { setConfirmSession(false); void save(pendingToggle); }} />;
   return <section className="space-y-3">
     {prefs && <>
-      <p>Saídas de dinheiro {prefs.blocked ? 'bloqueadas' : 'activas'}.</p>
-      <Button disabled={busy} onClick={()=>{ if (prefs.blocked) { setPendingToggle(true); setConfirmSession(true); } else void save(true); }}>{prefs.blocked ? 'Desbloquear' : 'Bloquear'} saídas de dinheiro</Button>
-      <label className="block">Limite por operação (Kz)<Input inputMode="decimal" value={transfer} onBlur={()=>setTransfer(formatOnBlur(transfer))} onChange={e=>setTransfer(e.target.value)}/></label>
-      <label className="block">Limite diário (Kz)<Input inputMode="decimal" value={daily} onBlur={()=>setDaily(formatOnBlur(daily))} onChange={e=>setDaily(e.target.value)}/></label>
-      <Button disabled={busy} onClick={()=>save(false)}>Guardar limites</Button>
-      <p>Limite diário em vigor {money(prefs.per_day)}. O dia segue a hora de Luanda.</p>
-      <p>{prefs.keys.length ? 'Chave de acesso registada em '+new Date(prefs.keys[0]).toLocaleDateString('pt-AO') : 'A primeira chave é registada ao autorizar uma operação. Active primeiro a verificação em dois passos nas definições da conta.'}</p>
+      <p>{prefs.blocked ? uiText("As saídas de dinheiro estão bloqueadas.") : uiText("As saídas de dinheiro estão activas.")}</p>
+      <Button disabled={busy} onClick={()=>{ if (prefs.blocked) { setPendingToggle(true); setConfirmSession(true); } else void save(true); }}>{prefs.blocked ? uiText("Desbloquear saídas de dinheiro") : uiText("Bloquear saídas de dinheiro")}</Button>
+      <label className="block">{uiText("Limite por operação (Kz)")}<Input inputMode="decimal" value={transfer} onBlur={()=>setTransfer(formatOnBlur(transfer))} onChange={e=>setTransfer(e.target.value)}/></label>
+      <label className="block">{uiText("Limite diário (Kz)")}<Input inputMode="decimal" value={daily} onBlur={()=>setDaily(formatOnBlur(daily))} onChange={e=>setDaily(e.target.value)}/></label>
+      <Button disabled={busy} onClick={()=>save(false)}>{uiText("Guardar limites")}</Button>
+      <p>{uiText("Limite diário em vigor: {{amount}}. O dia segue a hora de Luanda.", { amount: money(prefs.per_day) })}</p>
+      <p>{prefs.keys.length ? uiText("Chave de acesso registada em {{date}}", { date: new Date(prefs.keys[0]).toLocaleDateString(locale) }) : uiText("A primeira chave é registada ao autorizar uma operação. Active primeiro a verificação em dois passos nas definições da conta.")}</p>
     </>}
     <p role="status">{message}</p>
   </section>;

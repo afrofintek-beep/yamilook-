@@ -19,48 +19,40 @@ export type Turn = Plan & {
 };
 export const identify = (p: Contact) =>
   p.name + (p.alias ? ' @' + p.alias : '');
-export function summary(s: Turn, people: Contact[]) {
+type SummaryCopy = (source: string, values?: Record<string, string | number>) => string;
+const portugueseCopy: SummaryCopy = (source, values) =>
+  source.replace(/{{(\w+)}}/g, (_, key: string) => String(values?.[key] ?? ''));
+
+export function summary(s: Turn, people: Contact[], copy: SummaryCopy = portugueseCopy) {
   const count = s.chosen.length + 1;
-  if (!s.total) return 'Qual foi o total da conta em kwanzas?';
+  if (!s.total) return copy('Qual foi o total da conta em kwanzas?');
   let total: number;
   try {
     total = parseAmount(s.total);
   } catch {
-    return 'Indique um total válido em kwanzas.';
+    return copy('Indique um total válido em kwanzas.');
   }
   if (!s.title)
-    return (
-      'Total de ' +
-      money(total) +
-      '. Que nome quer dar à despesa? Por exemplo, jantar.'
-    );
+    return copy('Total de {{amount}}. Que nome quer dar à despesa? Por exemplo, jantar.', { amount: money(total) });
   if (s.chosen.some((id) => !people.some((c) => c.id === id)))
-    return 'Um contacto está indisponível. Diga «limpar participantes» e escolha novamente.';
+    return copy('Um contacto está indisponível. Diga «limpar participantes» e escolha novamente.');
   if (!s.chosen.length && !s.expected)
-    return 'Quem participa consigo? Diga os nomes ou indique quantas pessoas são, incluindo a sua parte.';
+    return copy('Quem participa consigo? Diga os nomes ou indique quantas pessoas são, incluindo a sua parte.');
   if (s.expected && s.expected !== count)
     return count < s.expected
       ? (s.expected - count === 1
-          ? 'Falta uma pessoa. '
-          : 'Faltam ' + (s.expected - count) + ' pessoas. ') +
-          'Quem mais participa?'
-      : 'Há mais participantes do que indicou. Retire um nome ou corrija o número de pessoas.';
-  if (total < count) return 'O total é insuficiente. Corrija o valor.';
+          ? copy('Falta uma pessoa. Quem mais participa?')
+          : copy('Faltam {{total}} pessoas. Quem mais participa?', { total: s.expected - count }))
+      : copy('Há mais participantes do que indicou. Retire um nome ou corrija o número de pessoas.');
+  if (total < count) return copy('O total é insuficiente. Corrija o valor.');
   const values = splitBill(total, count);
-  return (
-    'São ' +
-    count +
-    ' pessoas, contando consigo. ' +
-    (values[0] === values[count - 1]
-      ? money(values[0]) + ' por pessoa.'
-      : 'As parcelas vão de ' +
-        money(values[count - 1]) +
-        ' a ' +
-        money(values[0]) +
-        '.') +
-    ' Pode adicionar ou retirar nomes, ou tocar em «Rever divisão».'
-  );
+  const shares = values[0] === values[count - 1]
+    ? copy('{{amount}} por pessoa.', { amount: money(values[0]) })
+    : copy('As parcelas vão de {{min}} a {{max}}.', { min: money(values[count - 1]), max: money(values[0]) });
+  return copy('São {{total}} pessoas, contando consigo. {{shares}} Pode adicionar ou retirar nomes, ou tocar em «{{review}}».',
+    { total: count, shares, review: copy('Rever divisão') });
 }
+export const equalDivisionNotice = 'Esta conversa divide a conta em partes iguais.';
 const clear = (s: Turn): Turn => ({
   ...s,
   message: undefined,
@@ -183,7 +175,7 @@ export function respond(s: Turn, input: string, people: Contact[]): Turn {
     return {
       ...s,
       message:
-        'Esta conversa divide a conta em partes iguais. ' + summary(s, people),
+        equalDivisionNotice + ' ' + summary(s, people),
     };
   if (c?.kind === 'item')
     return {
