@@ -30,3 +30,42 @@ export async function sendCallAlert(token: string, callId: string, expiresAt: nu
   const result = response.ok ? null : await response.json().catch(() => null);
   return { sent: response.ok, expired: response.status === 410 || result?.reason === 'BadDeviceToken' };
 }
+
+export function messagePayload(messageId: string, conversationId: string) {
+  return { aps: { alert: { title: 'KOSOLOLA', body: 'Nova mensagem. Abre a aplicação para ler.' }, sound: 'default', 'thread-id': conversationId },
+    type: 'new-message', messageId, conversationId };
+}
+export function voipPayload(callId: string, expiresAt: number, video: boolean) {
+  return { aps: {}, type: 'incoming-call', callId, expiresAt, video };
+}
+let kosololaProviderToken: { keyId: string; team: string; key: string; issued: number; jwt: Promise<string> } | undefined;
+function senderJwt(config: NonNullable<ReturnType<typeof apnsConfig>>) {
+  if (!kosololaProviderToken || kosololaProviderToken.keyId !== config.keyId || kosololaProviderToken.team !== config.team || kosololaProviderToken.key !== config.key || Date.now()-kosololaProviderToken.issued>40*60000) {
+    const jwt = importPKCS8(config.key.replace(/\\n/g, '\n'),'ES256').then(key=>new SignJWT({}).setProtectedHeader({alg:'ES256',kid:config.keyId}).setIssuer(config.team).setIssuedAt().sign(key));
+    kosololaProviderToken={...config,issued:Date.now(),jwt};
+    void jwt.catch(()=>{if(kosololaProviderToken?.jwt===jwt)kosololaProviderToken=undefined;});
+  }
+  return kosololaProviderToken.jwt;
+}
+async function sendKosolola(token: string, payload: object, pushType: 'alert' | 'voip', collapse: string, expiration: number) {
+  const config = apnsConfig('com.kosolola.app');
+  if (!config || !deviceToken(token)) return { sent: false, expired: false };
+  const jwt = await senderJwt(config);
+  const response = await fetch(`https://api.push.apple.com/3/device/${token}`, {
+    method: 'POST', signal: AbortSignal.timeout(8000),
+    headers: { authorization: `bearer ${jwt}`, 'content-type': 'application/json',
+      'apns-topic': pushType === 'voip' ? 'com.kosolola.app.voip' : 'com.kosolola.app',
+      'apns-push-type': pushType, 'apns-priority': '10', 'apns-expiration': String(expiration), 'apns-collapse-id': collapse },
+    body: JSON.stringify(payload),
+  });
+  const result = response.ok ? null : await response.json().catch(() => null);
+  return { sent: response.ok, expired: response.status === 410 || result?.reason === 'BadDeviceToken' };
+}
+export function sendMessageAlert(token: string, messageId: string, conversationId: string) {
+  return sendKosolola(token, messagePayload(messageId, conversationId), 'alert', messageId, Math.floor((Date.now()+120000)/1000));
+}
+export function sendVoipAlert(token: string, callId: string, expiresAt: number, video: boolean) {
+  if (expiresAt <= Date.now()) return Promise.resolve({ sent: false, expired: false });
+  // Never store-and-forward a ringing invitation. Only real calls use PushKit.
+  return sendKosolola(token, voipPayload(callId, expiresAt, video), 'voip', callId, 0);
+}

@@ -1,0 +1,197 @@
+// Copied only to the generated KOSOLOLA target; never linked into YAMILOOK.
+import PushKit
+import CallKit
+import AVFoundation
+
+final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProviderDelegate {
+    static let shared = KosololaCallCoordinator()
+    private let preference = "kosolola.voip.enabled"
+    private var registry: PKPushRegistry?
+    private var provider: CXProvider!
+    private var token: String?
+    private var pending: [UUID: CXAnswerCallAction] = [:]
+    private var calls: [UUID: Date] = [:]
+    private var answered = Set<UUID>()
+    private var events: [[String: Any]] = []
+    private weak var plugin: KosololaCallKitPlugin?
+
+    override init() {
+        super.init()
+        let configuration = CXProviderConfiguration(localizedName: "KOSOLOLA")
+        configuration.supportsVideo = true
+        configuration.supportedHandleTypes = [.generic]
+        configuration.maximumCallGroups = 1
+        configuration.maximumCallsPerCallGroup = 1
+        configuration.includesCallsInRecents = false
+        provider = CXProvider(configuration: configuration)
+        provider.setDelegate(self, queue: .main)
+    }
+    func restore() { if UserDefaults.standard.bool(forKey: preference) { start() } }
+    func attach(_ plugin: KosololaCallKitPlugin) { self.plugin = plugin }
+    func start() {
+        UserDefaults.standard.set(true, forKey: preference)
+        guard registry == nil else { return }
+        let value = PKPushRegistry(queue: .main)
+        value.delegate = self
+        registry = value
+        value.desiredPushTypes = [.voIP]
+    }
+    func stop() {
+        UserDefaults.standard.removeObject(forKey: preference)
+        registry?.desiredPushTypes = []
+        registry?.delegate = nil
+        registry = nil
+        token = nil
+        for id in Array(calls.keys) { finish(id, reason: .failed) }
+        events.removeAll()
+        changed()
+    }
+    func snapshot() -> [String: Any] {
+        let result: [String: Any] = [
+            "token": token ?? "", "enabled": UserDefaults.standard.bool(forKey: preference),
+            "ringing": calls.keys.filter { !answered.contains($0) }.map { $0.uuidString.lowercased() },
+            "events": events
+        ]
+        events.removeAll()
+        return result
+    }
+    private func changed() { plugin?.signalChange() }
+    private func enqueue(_ kind: String, _ id: UUID) {
+        events.append(["kind": kind, "callId": id.uuidString.lowercased()])
+        if events.count > 20 { events.removeFirst(events.count - 20) }
+        changed()
+    }
+    func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
+        guard type == .voIP, self.registry === registry else { return }
+        token = pushCredentials.token.map { String(format: "%02x", $0) }.joined()
+        changed()
+    }
+    func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) {
+        guard type == .voIP else { return }
+        token = nil
+        changed()
+    }
+    func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload, for type: PKPushType, completion: @escaping () -> Void) {
+        guard type == .voIP else { completion(); return }
+        let data = payload.dictionaryPayload
+        let parsedId = (data["callId"] as? String).flatMap(UUID.init(uuidString:))
+        let id = parsedId ?? UUID()
+        let expiry = Date(timeIntervalSince1970: (data["expiresAt"] as? Double ?? 0) / 1000)
+        let now = Date()
+        let valid = parsedId != nil && data["type"] as? String == "incoming-call"
+            && expiry > now && expiry.timeIntervalSince(now) <= 90
+            && UserDefaults.standard.bool(forKey: preference)
+        let update = CXCallUpdate()
+        update.remoteHandle = CXHandle(type: .generic, value: "KOSOLOLA")
+        update.localizedCallerName = "Chamada KOSOLOLA"
+        update.hasVideo = data["video"] as? Bool ?? false
+        update.supportsHolding = false
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+        update.supportsDTMF = false
+        // Apple requires reporting every VoIP invitation immediately, including one
+        // that arrived late. Invalid/expired invitations are ended immediately.
+        let duplicate = calls[id] != nil
+        if valid && !duplicate { calls[id] = expiry }
+        provider.reportNewIncomingCall(with: id, update: update) { [weak self] error in
+            DispatchQueue.main.async {
+                guard let self = self else { completion(); return }
+                if !valid {
+                    if error == nil { self.provider.reportCall(with:id, endedAt: Date(), reason: .failed) }
+                } else if error != nil {
+                    if !duplicate && !self.answered.contains(id) { self.calls.removeValue(forKey:id) }
+                } else {
+                    self.changed()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + max(0, expiry.timeIntervalSinceNow)) { [weak self] in
+                        guard let self = self, !self.answered.contains(id), self.calls[id] != nil else { return }
+                        self.finish(id, reason: .unanswered)
+                    }
+                }
+                completion()
+            }
+        }
+    }
+    func providerDidReset(_ provider: CXProvider) {
+        let ids = Array(calls.keys)
+        pending.values.forEach { $0.fail() }
+        pending.removeAll(); calls.removeAll(); answered.removeAll()
+        for id in ids { enqueue("end", id) }
+        changed()
+    }
+    func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
+        let id = action.callUUID
+        guard let expiry = calls[id], expiry > Date(), pending[id] == nil else { action.fail(); return }
+        pending[id] = action
+        enqueue("answer", id)
+        // Do not keep an unanswered system action hanging if the WebView is suspended.
+        DispatchQueue.main.asyncAfter(deadline: .now()+8) { [weak self] in
+            guard let self = self, self.pending[id] != nil else { return }
+            self.finish(id, reason: .failed)
+        }
+    }
+    func resolveAnswer(_ id: UUID, allowed: Bool) -> Bool {
+        guard let action = pending.removeValue(forKey: id), calls[id] != nil else { return false }
+        if !allowed { action.fail(); finish(id, reason: .failed); return false }
+        do {
+            // CallKit controls activation; WebRTC continues to own actual media.
+            try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
+        } catch {
+            action.fail(); finish(id, reason: .failed); return false
+        }
+        answered.insert(id)
+        action.fulfill()
+        changed()
+        return true
+    }
+    func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
+        let id = action.callUUID
+        pending.removeValue(forKey:id)?.fail()
+        calls.removeValue(forKey:id)
+        answered.remove(id)
+        enqueue("end", id)
+        action.fulfill()
+    }
+    func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
+        if answered.contains(action.callUUID) {
+            events.append(["kind":"mute", "callId":action.callUUID.uuidString.lowercased(), "muted":action.isMuted])
+            changed(); action.fulfill()
+        } else { action.fail() }
+    }
+    func provider(_ provider: CXProvider, timedOutPerforming action: CXAction) {
+        if let answer = action as? CXAnswerCallAction { finish(answer.callUUID, reason: .failed) }
+    }
+    func finish(_ id: UUID, reason: CXCallEndedReason) {
+        pending.removeValue(forKey:id)?.fail()
+        if calls.removeValue(forKey:id) != nil { provider.reportCall(with:id, endedAt:Date(), reason:reason) }
+        answered.remove(id)
+        changed()
+    }
+    func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) { changed() }
+    func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) { changed() }
+}
+
+@objc(KosololaCallKitPlugin)
+public final class KosololaCallKitPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "KosololaCallKitPlugin"
+    public let jsName = "KosololaCallKit"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "resolveAnswer", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise)
+    ]
+    public override func load() { DispatchQueue.main.async { KosololaCallCoordinator.shared.attach(self) } }
+    func signalChange() { notifyListeners("changed", data: [:]) }
+    @objc func start(_ call: CAPPluginCall) { DispatchQueue.main.async { KosololaCallCoordinator.shared.start(); call.resolve() } }
+    @objc func stop(_ call: CAPPluginCall) { DispatchQueue.main.async { KosololaCallCoordinator.shared.stop(); call.resolve() } }
+    @objc func snapshot(_ call: CAPPluginCall) { DispatchQueue.main.async { call.resolve(KosololaCallCoordinator.shared.snapshot()) } }
+    @objc func resolveAnswer(_ call: CAPPluginCall) {
+        guard let id = call.getString("callId").flatMap(UUID.init(uuidString:)) else { call.reject("Invalid call"); return }
+        DispatchQueue.main.async { call.resolve(["accepted": KosololaCallCoordinator.shared.resolveAnswer(id, allowed: call.getBool("allowed") ?? false)]) }
+    }
+    @objc func finish(_ call: CAPPluginCall) {
+        guard let id = call.getString("callId").flatMap(UUID.init(uuidString:)) else { call.reject("Invalid call"); return }
+        DispatchQueue.main.async { KosololaCallCoordinator.shared.finish(id, reason: call.getBool("failed")==true ? .failed : .remoteEnded); call.resolve() }
+    }
+}
