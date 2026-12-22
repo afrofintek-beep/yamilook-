@@ -666,3 +666,35 @@
     }
   }
 }
+
+/* These screens own their vertical scrollers. Keep the document and the
+   portal host anchored even when an off-screen panel is wider than the page. */
+@supports (-webkit-touch-callout: none) and (width: 100dvw) {
+  html:has(#root :is(.profile-shell, .feed-shell)) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body:has(#root :is(.profile-shell, .feed-shell)) {
+    position: fixed;
+    inset: 0;
+    width: 100dvw;
+    height: 100dvh;
+    overflow: clip;
+    overscroll-behavior: none;
+  }
+
+  body:has(#root :is(.profile-shell, .feed-shell)) :is(#root, .app-bottom-nav, .profile-shell, .feed-shell) {
+    width: 100dvw;
+    max-width: 100dvw;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  body:has(#root .profile-shell) .profile-edit-sheet {
+    inset-inline: 0;
+    width: 100dvw;
+    max-width: 100dvw;
+    box-sizing: border-box;
+  }
+}
