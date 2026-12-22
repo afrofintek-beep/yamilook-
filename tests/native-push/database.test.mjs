@@ -44,7 +44,7 @@ test('native delivery enforces eligibility, expiry, blocking, session validity, 
 test('topic claim supports two isolated sessions and preserves the legacy Yamilook default', async () => {
  const db = new PGlite();
  try {
- await db.exec(`create role anon;create role authenticated;create role service_role;
+ await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
  create schema auth;create table auth.users(id uuid primary key);
  create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
  create table calls(id uuid primary key,initiator_id uuid,status text,created_at timestamptz);
