@@ -77,3 +77,11 @@ distribution: incoming with app active/background/locked/cold, expiry/duplicate,
 answer/decline/mute/end, camera/microphone denial, screen lock mid-call, Focus,
 token rotation, logout/switch, blocked and muted chat, notification tap,
 YAMILOOK/MAGUELA compatibility. No public submission implied.
+
+### Build 1.0 (2) upload record
+
+GitHub Actions run 50990463247 completed successfully. Apple delivery UUID
+`a0c0db9b-c5d7-498a-baa6-477cc0e5395c` (66,595,727 bytes, no errors; future SDK warning).
+App Store Connect initially reported Processing. The release marker is historical;
+its one-off automatic push trigger has been removed. Continue using protected
+manual dispatch for subsequent builds. No physical-device delivery claimed.
