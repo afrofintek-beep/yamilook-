@@ -40,7 +40,7 @@ Deno.serve(async req => {
       return reply({ok:true});
     }
     if (action === 'status') {
-      const { data, error } = await db.from('native_call_devices').select(kosolola ? 'id,message_alerts,voip_token' : 'id').eq('user_id', user.id).eq('session_id', session).eq('app_bundle_id', topic).gt('expires_at', new Date().toISOString()).maybeSingle();
+      const { data, error } = await db.from('native_call_devices').select('id,message_alerts,voip_token').eq('user_id', user.id).eq('session_id', session).eq('app_bundle_id', topic).gt('expires_at', new Date().toISOString()).maybeSingle();
       if (error) throw error;
       return reply({ enabled: !!data && !!apnsConfig(topic), configured: !!apnsConfig(topic), ...(kosolola ? { messages: data?.message_alerts === true, voip: !!data?.voip_token } : {}) });
     }

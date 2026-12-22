@@ -38,11 +38,19 @@ export function messagePayload(messageId: string, conversationId: string) {
 export function voipPayload(callId: string, expiresAt: number, video: boolean) {
   return { aps: {}, type: 'incoming-call', callId, expiresAt, video };
 }
+let kosololaProviderToken: { keyId: string; team: string; key: string; issued: number; jwt: Promise<string> } | undefined;
+function senderJwt(config: NonNullable<ReturnType<typeof apnsConfig>>) {
+  if (!kosololaProviderToken || kosololaProviderToken.keyId !== config.keyId || kosololaProviderToken.team !== config.team || kosololaProviderToken.key !== config.key || Date.now()-kosololaProviderToken.issued>40*60000) {
+    const jwt = importPKCS8(config.key.replace(/\\n/g, '\n'),'ES256').then(key=>new SignJWT({}).setProtectedHeader({alg:'ES256',kid:config.keyId}).setIssuer(config.team).setIssuedAt().sign(key));
+    kosololaProviderToken={...config,issued:Date.now(),jwt};
+    void jwt.catch(()=>{if(kosololaProviderToken?.jwt===jwt)kosololaProviderToken=undefined;});
+  }
+  return kosololaProviderToken.jwt;
+}
 async function sendKosolola(token: string, payload: object, pushType: 'alert' | 'voip', collapse: string, expiration: number) {
   const config = apnsConfig('com.kosolola.app');
   if (!config || !deviceToken(token)) return { sent: false, expired: false };
-  const key = await importPKCS8(config.key.replace(/\\n/g, '\n'), 'ES256');
-  const jwt = await new SignJWT({}).setProtectedHeader({ alg: 'ES256', kid: config.keyId }).setIssuer(config.team).setIssuedAt().sign(key);
+  const jwt = await senderJwt(config);
   const response = await fetch(`https://api.push.apple.com/3/device/${token}`, {
     method: 'POST', signal: AbortSignal.timeout(8000),
     headers: { authorization: `bearer ${jwt}`, 'content-type': 'application/json',
