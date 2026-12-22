@@ -310,7 +310,7 @@ function SplitBillSession({ userId }: { userId?: string }) {
           sent === targets.length
             ? splitText("Envio confirmado em conversa privada.")
             : sent +
-                '/' +
+                (locale === 'pt' ? ' de ' : '/') +
                 targets.length +
                 ' ' + splitText("enviados. Verifique os pedidos e as conversas antes de repetir."),
         );
