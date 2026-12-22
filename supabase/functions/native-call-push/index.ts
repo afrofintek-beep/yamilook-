@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.90.1';
 import { decodeJwt } from 'npm:jose@5.9.6';
 import { UUID, activeCall } from '../call-push/validation.ts';
-import { apnsConfig, appTopic, deviceToken, sendCallAlert } from './apns.ts';
+import { apnsConfig, appTopic, deviceToken, sendCallAlert, sendVoipAlert } from './apns.ts';
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
 Deno.serve(async req => {
@@ -21,7 +21,7 @@ Deno.serve(async req => {
     const body = JSON.parse(raw);
     // Only three namespaced client operations select the KOSOLOLA topic.
     // Never use an arbitrary client supplied endpoint, topic or key.
-    const kosolola = ['kosolola-subscribe','kosolola-status','kosolola-remove'].includes(body.action);
+    const kosolola = ['kosolola-subscribe','kosolola-status','kosolola-remove','kosolola-message-preference','kosolola-voip-token'].includes(body.action);
     const topic = kosolola ? 'com.kosolola.app' : 'com.yamilook.app';
     const action = kosolola ? body.action.slice('kosolola-'.length) : body.action;
     if (action === 'remove') {
@@ -29,10 +29,20 @@ Deno.serve(async req => {
       if (error) throw error;
       return reply({ ok: true });
     }
+    if (kosolola && (action === 'message-preference' || action === 'voip-token')) {
+      if(body.expectedUserId !== user.id) return reply({ error: 'session_changed' },409);
+      if(action==='message-preference' && typeof body.enabled!=='boolean') return reply({error:'preference'},400);
+      if(action==='voip-token' && body.token!==null && !deviceToken(body.token)) return reply({error:'token'},400);
+      const changes=action==='message-preference'?{message_alerts:body.enabled}:{voip_token:body.token};
+      const {data,error}=await db.from('native_call_devices').update(changes).eq('user_id',user.id).eq('session_id',session).eq('app_bundle_id',topic).gt('expires_at',new Date().toISOString()).select('id').maybeSingle();
+      if(error) throw error;
+      if(!data) return reply({error:'subscription_required'},409);
+      return reply({ok:true});
+    }
     if (action === 'status') {
-      const { data, error } = await db.from('native_call_devices').select('id').eq('user_id', user.id).eq('session_id', session).eq('app_bundle_id', topic).gt('expires_at', new Date().toISOString()).maybeSingle();
+      const { data, error } = await db.from('native_call_devices').select(kosolola ? 'id,message_alerts,voip_token' : 'id').eq('user_id', user.id).eq('session_id', session).eq('app_bundle_id', topic).gt('expires_at', new Date().toISOString()).maybeSingle();
       if (error) throw error;
-      return reply({ enabled: !!data && !!apnsConfig(topic), configured: !!apnsConfig(topic) });
+      return reply({ enabled: !!data && !!apnsConfig(topic), configured: !!apnsConfig(topic), ...(kosolola ? { messages: data?.message_alerts === true, voip: !!data?.voip_token } : {}) });
     }
     if (action === 'subscribe') {
       if (!apnsConfig(topic)) return reply({ error: 'not_configured' }, 503);
@@ -52,7 +62,7 @@ Deno.serve(async req => {
     }
     if (action !== 'send' || typeof body.callId !== 'string' || !UUID.test(body.callId)) return reply({ error: 'request' }, 400);
     if (!apnsConfig() && !apnsConfig('com.kosolola.app')) return reply({ error: 'not_configured' }, 503);
-    const { data: call, error: ce } = await db.from('calls').select('id,status,initiator_id,created_at').eq('id', body.callId).maybeSingle();
+    const { data: call, error: ce } = await db.from('calls').select('id,status,initiator_id,created_at,type,is_group_call').eq('id', body.callId).maybeSingle();
     if (ce) throw ce;
     if (!call || !activeCall(call, user.id)) return reply({ error: 'call_unavailable' }, 403);
     const { data: people, error: pe } = await db.from('call_participants').select('user_id').eq('call_id', call.id).eq('status', 'ringing').neq('user_id', user.id);
@@ -63,11 +73,18 @@ Deno.serve(async req => {
       if (de) throw de;
       for (const device of devices ?? []) {
         if (!appTopic(device.app_bundle_id) || !apnsConfig(device.app_bundle_id)) continue;
-        const { data: claimed, error: claimError } = await db.rpc('claim_native_call_push_topic', { p_call: call.id, p_device: device.id, p_caller: user.id });
+        const { data: claimed, error: claimError } = await db.rpc('claim_kosolola_call_push', { p_call: call.id, p_device: device.id, p_caller: user.id });
         if (claimError) throw claimError;
         if (!claimed || !deviceToken(claimed.token) || !appTopic(claimed.topic)) continue;
         const { token, topic: claimedTopic } = claimed;
         try {
+          // The original locked claim rechecks session, recipient, block and call eligibility.
+          // Fetch the VoIP token after the claim; only KOSOLOLA can have one.
+          if (claimedTopic === 'com.kosolola.app' && !call.is_group_call && deviceToken(claimed.voip_token)) {
+            const voip = await sendVoipAlert(claimed.voip_token, call.id, Date.parse(call.created_at)+90000, call.type==='video');
+            if(voip.sent) {sent++; continue;}
+            if(voip.expired) await db.from('native_call_devices').update({voip_token:null}).eq('id',device.id).eq('voip_token',claimed.voip_token);
+          }
           const result = await sendCallAlert(token, call.id, Date.parse(call.created_at) + 90000, claimedTopic);
           if (result.sent) sent++;
           if (result.expired) await db.from('native_call_devices').delete().eq('id', device.id).eq('token', token).eq('app_bundle_id', claimedTopic);

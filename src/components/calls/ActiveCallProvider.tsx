@@ -1,6 +1,7 @@
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { GroupConferenceProvider } from '@/features/group-calls/GroupConferenceProvider';
 import { IncomingCallBoundary } from './IncomingCallBoundary';
+import { CallKitRuntime } from '@/features/native-push/CallKitRuntime';
 import { ScheduledCallNotices } from '@/features/scheduled-calls/ScheduledCallNotices';
 /* @refresh reset */
 import { createContext, useContext, useState, useCallback, ReactNode, lazy, Suspense, useMemo, useEffect, useRef } from 'react';
@@ -115,6 +116,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
   const { toast } = useToast();
   const { t } = useTranslation();
   const [isInCall, setIsInCall] = useState(false);
+  const [nativeRinging,setNativeRinging] = useState<string[]>([]);
   const [currentCallId, setCurrentCallId] = useState<string | null>(null);
   const [setupCallType, setSetupCallType] = useState<'voice' | 'video'>('voice');
   const [switching, setSwitching] = useState(false);
@@ -238,10 +240,11 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
 
   const joinCall = useCallback(async (callId: string, callType: 'voice' | 'video', initiatorId: string) => {
     // If we already bootstrapped this call, do nothing.
-    if ((currentCallId === callId && isInCall) || answeringCallRef.current) return;
+    if (currentCallId === callId && isInCall) return true;
+    if (answeringCallRef.current) return false;
     if (isInCall || currentCallId || startingRef.current) {
       toast({ title: t('calls.waitingTitle'), description: t('calls.waitingDescription') });
-      return;
+      return false;
     }
     answeringCallRef.current = callId;
     const epoch = ++startEpoch.current;
@@ -254,11 +257,12 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
       // Answering a call requires user media; if this fails, show a clear toast.
       window.dispatchEvent(new Event('yamilook:direct-media'));
       await answerCall(callId, callType, initiatorId);
-      if (epoch !== startEpoch.current) return;
+      if (epoch !== startEpoch.current) return false;
       setCurrentCallId(callId);
       setIsInCall(true);
+      return true;
     } catch (err) {
-      if (epoch !== startEpoch.current) return;
+      if (epoch !== startEpoch.current) return false;
       const message = formatCallError(err);
       logger.error('Failed to join call', 'ActiveCallProvider', err);
       toast({
@@ -266,6 +270,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
         description: message,
         variant: 'destructive',
       });
+      return false;
     } finally {
       if (epoch === startEpoch.current) setAnswering(false);
       if (answeringCallRef.current === callId) answeringCallRef.current = null;
@@ -380,7 +385,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
     isInCall,
     currentCallId,
     startCall,
-    joinCall,
+    joinCall: async (id,type,initiator) => { await joinCall(id,type,initiator); },
     endCurrentCall,
     markUserInteracted,
     // Expose WebRTC state and methods
@@ -403,6 +408,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
     <ActiveCallContext.Provider value={contextValue}>
       <GroupConferenceProvider directBusy={isInCall || starting || answering}>
       {children}
+      {import.meta.env.VITE_KOSOLOLA_IOS === 'true' && <CallKitRuntime currentCallId={currentCallId} busy={isInCall || starting || answering || !!webRTC.heldId} incomingId={incomingCall?.id ?? null} onRinging={ids=>setNativeRinging(prev=>prev.join(',')===ids.join(',')?prev:ids)} onAnswer={async call=>{const ok=await joinCall(call.id,call.type,call.initiator_id);if(ok){setIncomingCall(null);navigate(`/call/${call.id}`);}return ok;}} onDecline={async call=>{await declineCall(call.id,call.initiator_id);if(incomingCall?.id===call.id)setIncomingCall(null);}} onEnd={endCurrentCall} muted={webRTCState.isMuted} onMute={toggleMute}/>}
       {webRTC.heldId && <Button className="fixed bottom-24 left-3 z-[100]" disabled={answering || switching} onClick={async () => {
         setSwitching(true);
         try {
@@ -433,7 +439,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
       <ScheduledCallNotices />
 
       {/* Incoming call overlay - lazy loaded */}
-      {incomingCall && (
+      {incomingCall && !nativeRinging.includes(incomingCall.id) && (
         <IncomingCallBoundary key={incomingCall.id} onAnswer={() => void handleAnswerCall()} onDecline={handleDeclineCall} waiting={callWaiting} busy={answering} answerLabel={callWaiting ? t('calls.endAndAnswer') : undefined} waitingLabel={callWaiting ? t('calls.waitingTitle') : undefined}>
         <Suspense fallback={null}>
           <IncomingCallOverlay

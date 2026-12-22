@@ -7,7 +7,7 @@ const OWNER = kosolola ? 'kosolola-native-push-owner' : 'yamilook-native-push-ow
 export const nativePushBrand = kosolola ? 'KOSOLOLA' : 'YAMILOOK';
 export const isNativePush = () => Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('PushNotifications');
 export async function nativeApi(body: Record<string, unknown>, accessToken?: string) {
-  if (kosolola && ['subscribe', 'status', 'remove'].includes(String(body.action))) {
+  if (kosolola && ['subscribe', 'status', 'remove', 'message-preference', 'voip-token'].includes(String(body.action))) {
     body = { ...body, action: 'kosolola-' + body.action };
   }
   const { data, error } = await supabase.functions.invoke('native-call-push', { body, signal: AbortSignal.timeout(12000), ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}) });
@@ -63,6 +63,10 @@ export async function enableNativePush(userId: string) {
 export async function disableNativePush() {
   generation++;
   localStorage.removeItem(OWNER);
+  if (kosolola && Capacitor.isPluginAvailable('KosololaCallKit')) {
+    const { disableCallKitLocal } = await import('./callkit');
+    await disableCallKitLocal().catch(() => {});
+  }
   if (!isNativePush()) return;
   await pending?.catch(() => {});
   await PushNotifications.unregister();

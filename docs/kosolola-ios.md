@@ -43,3 +43,37 @@ network reconnection, safe areas/keyboard, trusted invites, and MAGUELA
 authorization. Verify Yamilook iOS/web/Android remain intact. No production
 payments for tests. Complete wallet, privacy, account deletion, App Store
 metadata and review requirements before external or public distribution.
+
+## Message push + CallKit pilot (next build)
+
+Message push and CallKit are separate explicit opt-ins after enabling native
+alerts. The message outbox observes database inserts (including messages from
+web and scheduled send), has no message text or sender name, rechecks session,
+membership, mute/block/read/deletion/expiry, and claims each device/message at
+most once. It is best-effort (no retry after an ambiguous APNs response). The
+worker needs no shared service-role credential in pg_net: a DB-created one-use
+UUID expires after 30 seconds and only a service-role RPC can claim a batch.
+
+Deployment sequence: test the additive manual migration in isolation; deploy
+kosolola-message-push with verify_jwt=false (one-time DB authorization in body);
+apply the reviewed migration; deploy native-call-push with its existing JWT
+setting; verify no new subscriptions initially; schedule the private dispatch
+function via pg_cron only after checks. Keep YAMILOOK APNs credentials and its
+existing alerts untouched. TestFlight APNs use production topics. The VoIP topic
+must be accepted by the Apple key; if not, normal call alert is the fallback.
+Roll back by unscheduling dispatcher and stopping pilot device opt-ins before
+reverting code. Do not delete authentication tables.
+
+The native CallKit provider reports real PushKit invites immediately with a
+generic caller label and no sensitive contact info. It uses the existing authenticated
+direct-call transport. Answering requires the WebView awake, an authenticated
+ringing member, and a successful media connection. If not ready, the native action
+fails rather than falsely connecting. A locked or force-quit iPhone may not
+allow WKWebView media to start; native media SDK/signaling is not part of this
+pilot. Group calls continue to use the existing alerts. Native decline when
+the WebView is suspended is local only until the JS transport can reconcile;
+caller timeout still applies. Validate two real iPhones before enabling wider
+distribution: incoming with app active/background/locked/cold, expiry/duplicate,
+answer/decline/mute/end, camera/microphone denial, screen lock mid-call, Focus,
+token rotation, logout/switch, blocked and muted chat, notification tap,
+YAMILOOK/MAGUELA compatibility. No public submission implied.

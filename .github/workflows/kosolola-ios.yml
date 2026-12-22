@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - 'scripts/prepare-kosolola-ios.sh'
+      - 'scripts/kosolola-ios/**'
+      - 'src/components/calls/ActiveCallProvider.tsx'
+      - 'supabase/manual/kosolola_message_callkit.sql'
+      - 'supabase/functions/kosolola-message-push/**'
+      - 'supabase/functions/native-call-push/**'
+      - 'tests/native-push/**'
       - 'scripts/kosolola-testflight.sh'
       - 'scripts/ios-app-review.mjs'
       - 'src/features/native-push/**'
@@ -47,6 +53,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: node --test tests/native-push/*.test.mjs
+      - run: npx vitest run src/features/native-push/client.test.ts src/components/calls/ActiveCallProvider.test.tsx
       - name: Prepare independent native project
         run: bash scripts/prepare-kosolola-ios.sh
       - name: Compile unsigned iOS app
