@@ -40,3 +40,33 @@ test('native delivery enforces eligibility, expiry, blocking, session validity, 
  assert.equal((await db.query('select count(*)::int as n from native_call_devices')).rows[0].n,0);
  } finally { await db.close(); }
 });
+
+test('topic claim supports two isolated sessions and preserves the legacy Yamilook default', async () => {
+ const db = new PGlite();
+ try {
+ await db.exec(`create role anon;create role authenticated;create role service_role;
+ create schema auth;create table auth.users(id uuid primary key);
+ create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
+ create table calls(id uuid primary key,initiator_id uuid,status text,created_at timestamptz);
+ create table call_participants(call_id uuid,user_id uuid,status text);
+ create table blocked_users(blocker_id uuid,blocked_id uuid);`);
+ await db.exec(await readFile('supabase/migrations/20261220213016_native_call_push.sql','utf8'));
+ await db.exec(`insert into auth.users values('${id(1)}'),('${id(2)}');
+ insert into auth.sessions values('${id(3)}','${id(2)}',null),('${id(5)}','${id(2)}',null);
+ insert into native_call_devices values('${id(4)}','${id(2)}','${id(3)}','${'a'.repeat(64)}',now()+interval '1 day');`);
+ await db.exec(await readFile('supabase/manual/kosolola_native_call_push.sql','utf8'));
+ await db.exec(`insert into native_call_devices(id,user_id,session_id,token,expires_at,app_bundle_id)
+ values('${id(6)}','${id(2)}','${id(5)}','${'b'.repeat(64)}',now()+interval '1 day','com.kosolola.app');
+ insert into calls values('${id(10)}','${id(1)}','ringing',now());
+ insert into call_participants values('${id(10)}','${id(2)}','ringing');`);
+ await db.exec('set role service_role');
+ const claim = async (device, caller=1) => (await db.query('select public.claim_native_call_push_topic($1,$2,$3) as result',[id(10),id(device),id(caller)])).rows[0].result;
+ assert.equal(await claim(6,2),null);
+ assert.deepEqual(await claim(4),{token:'a'.repeat(64),topic:'com.yamilook.app'});
+ assert.deepEqual(await claim(6),{token:'b'.repeat(64),topic:'com.kosolola.app'});
+ assert.equal(await claim(6),null);
+ await db.exec('reset role');
+ assert.equal((await db.query("select has_function_privilege('authenticated','claim_native_call_push_topic(uuid,uuid,uuid)','execute') as allowed")).rows[0].allowed,false);
+ await assert.rejects(db.query("update native_call_devices set app_bundle_id='com.other.app'"));
+ } finally { await db.close(); }
+});

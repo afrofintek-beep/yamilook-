@@ -1,5 +1,6 @@
 import { WalletAccessGate } from '@/features/payment-point/WalletAccess';
 import { uiText, uiLocale, useUiLocale } from '@/i18n/ui-copy';
+import { NativePushRuntime } from '@/features/native-push/NativePush';
 import { refreshCallPush } from '@/lib/call-push';
 import { deferCallUpdate } from '@/lib/call-update-guard';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
@@ -79,7 +80,7 @@ function PaposRuntime() {
     const update = () => setUpdateReady(true); window.addEventListener('papos:update-ready', update);
     return () => { document.removeEventListener('click', unlock, true); document.removeEventListener('touchstart', unlock, true); document.removeEventListener('keydown', unlock, true); window.removeEventListener('papos:update-ready', update); };
   }, []);
-  return <><OnlineStatusTracker /><GlobalMessageNotifier /><ThemeSync />
+  return <>{import.meta.env.VITE_KOSOLOLA_IOS === 'true' && <NativePushRuntime />}<OnlineStatusTracker /><GlobalMessageNotifier /><ThemeSync />
     {updateReady && <aside className="fixed top-0 safe-top inset-x-0 z-[200] p-3 bg-primary text-primary-foreground flex items-center justify-between gap-3"><span className="text-sm">{uiText("Nova versão disponível. Durante uma chamada, a atualização aguarda o seu fim.")}</span><Button variant="outline" onClick={() => deferCallUpdate(() => window.location.reload())}>{uiText("Atualizar")}</Button></aside>}
     <PaposBoundary><Suspense fallback={<Loading />}><Routes>
       <Route path="/login" element={<PaposLogin />} /><Route path="/welcome" element={<Navigate to="/login" replace />} />

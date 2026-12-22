@@ -1,15 +1,19 @@
 import { SignJWT, importPKCS8 } from 'npm:jose@5.9.6';
 export const deviceToken = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64,200}$/.test(v);
-export function callPayload(callId: string, expiresAt: number) {
-  return { aps: { alert: { title: 'YAMILOOK', body: 'Chamada recebida. Abre a aplicação para atender.' }, sound: 'default' },
+export type AppTopic = 'com.yamilook.app' | 'com.kosolola.app';
+export const appTopic = (v: unknown): v is AppTopic => v === 'com.yamilook.app' || v === 'com.kosolola.app';
+export function callPayload(callId: string, expiresAt: number, topic: AppTopic = 'com.yamilook.app') {
+  return { aps: { alert: { title: topic === 'com.kosolola.app' ? 'KOSOLOLA' : 'YAMILOOK', body: 'Chamada recebida. Abre a aplicação para atender.' }, sound: 'default' },
     type: 'incoming-call', callId, expiresAt };
 }
-export function apnsConfig() {
-  const key = Deno.env.get('APNS_PRIVATE_KEY'), keyId = Deno.env.get('APNS_KEY_ID'), team = Deno.env.get('APNS_TEAM_ID');
+export function apnsConfig(topic: AppTopic = 'com.yamilook.app') {
+  const prefix = topic === 'com.kosolola.app' ? 'KOSOLOLA_APNS_' : 'APNS_';
+  const key = Deno.env.get(prefix + 'PRIVATE_KEY'), keyId = Deno.env.get(prefix + 'KEY_ID'), team = Deno.env.get(prefix + 'TEAM_ID');
   return key && keyId && team ? { key, keyId, team } : null;
 }
-export async function sendCallAlert(token: string, callId: string, expiresAt: number) {
-  const config = apnsConfig();
+export async function sendCallAlert(token: string, callId: string, expiresAt: number, topic: AppTopic = 'com.yamilook.app') {
+  if (!appTopic(topic)) return { sent: false, expired: false };
+  const config = apnsConfig(topic);
   if (!config || !deviceToken(token) || expiresAt <= Date.now()) return { sent: false, expired: false };
   const key = await importPKCS8(config.key.replace(/\\n/g, '\n'), 'ES256');
   const jwt = await new SignJWT({}).setProtectedHeader({ alg: 'ES256', kid: config.keyId })
@@ -18,10 +22,10 @@ export async function sendCallAlert(token: string, callId: string, expiresAt: nu
   const response = await fetch(`https://api.push.apple.com/3/device/${token}`, {
     method: 'POST', signal: AbortSignal.timeout(8000),
     headers: { authorization: `bearer ${jwt}`, 'content-type': 'application/json',
-      'apns-topic': 'com.yamilook.app', 'apns-push-type': 'alert', 'apns-priority': '10',
+      'apns-topic': topic, 'apns-push-type': 'alert', 'apns-priority': '10',
       'apns-expiration': String(Math.floor(Math.min(expiresAt, Date.now() + 30000) / 1000)),
       'apns-collapse-id': callId },
-    body: JSON.stringify(callPayload(callId, expiresAt)),
+    body: JSON.stringify(callPayload(callId, expiresAt, topic)),
   });
   const result = response.ok ? null : await response.json().catch(() => null);
   return { sent: response.ok, expired: response.status === 410 || result?.reason === 'BadDeviceToken' };

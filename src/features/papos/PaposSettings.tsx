@@ -1,6 +1,8 @@
 import i18n from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import AuthorizedAfrolocLink from '@/components/account-link/AuthorizedAfrolocLink';
+import { NativePushSettings } from '@/features/native-push/NativePush';
+import { isNativePush } from '@/features/native-push/client';
 import CallPushSettings from './CallPushSettings';
 import CallRingtoneSettings from './CallRingtoneSettings';
 import PaposLanguageSelector from './PaposLanguageSelector';
@@ -57,7 +59,7 @@ export default function PaposSettings() {
       <AuthorizedAfrolocLink />
       {user?.id && <><AccessDashboardLink external sourceId={user.id} /><AdminAreasLink external sourceId={user.id} /></>}
       <CallRingtoneSettings />
-      <CallPushSettings />
+      {import.meta.env.VITE_KOSOLOLA_IOS === 'true' && isNativePush() ? <NativePushSettings /> : <CallPushSettings />}
       <ConnectedDevices />
       <section className="rounded-2xl border p-4 space-y-5"><h2 className="font-semibold">{t('settings.privacy')}</h2>{privacy.map(([key, label]) => <label key={key} className="flex items-center justify-between gap-3 text-sm"><span>{label}</span><Switch checked={profile?.[key] ?? true} disabled={busy} onCheckedChange={value => void change(key, value)} /></label>)}<p className="text-xs text-muted-foreground">{t('kosolola.shared')}</p></section>
       <div className="grid gap-3"><Button variant="outline" onClick={() => setArchived(true)}>{t('kosolola.archived')}</Button><Button variant="outline" onClick={() => setBlocked(true)}>{t('settings.blockedUsers')}</Button><Button asChild variant="outline"><Link to="/install">{t('kosolola.install')}</Link></Button><Button asChild variant="outline"><a href={user?.id ? `https://www.yamilook.com/kosolola-muxi#${encodeURIComponent(user.id)}` : undefined}>{t('kosolola.openYamilook')}</a></Button></div>

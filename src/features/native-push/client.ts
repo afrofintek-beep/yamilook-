@@ -2,9 +2,14 @@ import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { supabase } from '@/integrations/supabase/client';
 
-const OWNER = 'yamilook-native-push-owner';
+const kosolola = import.meta.env.VITE_KOSOLOLA_IOS === 'true';
+const OWNER = kosolola ? 'kosolola-native-push-owner' : 'yamilook-native-push-owner';
+export const nativePushBrand = kosolola ? 'KOSOLOLA' : 'YAMILOOK';
 export const isNativePush = () => Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('PushNotifications');
 export async function nativeApi(body: Record<string, unknown>, accessToken?: string) {
+  if (kosolola && ['subscribe', 'status', 'remove'].includes(String(body.action))) {
+    body = { ...body, action: 'kosolola-' + body.action };
+  }
   const { data, error } = await supabase.functions.invoke('native-call-push', { body, signal: AbortSignal.timeout(12000), ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}) });
   if (error || data?.error) throw new Error('Não foi possível ligar os alertas deste iPhone. Tenta novamente.');
   return data;
@@ -51,7 +56,7 @@ export function registerNativePush(userId: string): Promise<void> {
 }
 export async function enableNativePush(userId: string) {
   const permission = await PushNotifications.requestPermissions();
-  if (permission.receive !== 'granted') throw new Error('Autoriza as notificações da YAMILOOK nas Definições do iPhone.');
+  if (permission.receive !== 'granted') throw new Error('Autoriza as notificações da '+nativePushBrand+' nas Definições do iPhone.');
   await registerNativePush(userId);
   if (!wantsNativePush(userId)) throw new Error('Os alertas não foram activados. Tenta novamente.');
 }

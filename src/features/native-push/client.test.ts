@@ -47,3 +47,18 @@ it('does not mark a new account enabled after a late subscription response', asy
  mock.invoke.mockImplementation(async () => { mock.session.mockResolvedValue({ data: { session: { user: { id: 'bob' } } } }); return { data: { ok: true } }; });
  await expect(enableNativePush('alice')).rejects.toThrow('Sessão alterada'); expect(wantsNativePush('alice')).toBe(false);
 });
+
+it('uses separate KOSOLOLA actions and storage for an independent native build', async () => {
+ vi.stubEnv('VITE_KOSOLOLA_IOS', 'true');
+ vi.resetModules();
+ try {
+   const native = await import('./client');
+   await native.enableNativePush('alice');
+   expect(native.nativePushBrand).toBe('KOSOLOLA');
+   expect(native.wantsNativePush('alice')).toBe(true);
+   expect(localStorage.getItem('yamilook-native-push-owner')).toBeNull();
+   expect(mock.invoke).toHaveBeenCalledWith('native-call-push', expect.objectContaining({ body: {action:'kosolola-subscribe',token:'a'.repeat(64),expectedUserId:'alice'} }));
+   await native.disableNativePush();
+   expect(mock.invoke).toHaveBeenCalledWith('native-call-push', expect.objectContaining({ body: {action:'kosolola-remove'} }));
+ } finally { vi.unstubAllEnvs(); vi.resetModules(); }
+});
