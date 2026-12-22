@@ -17,7 +17,7 @@ try{
  `);
  await db.exec(await readFile('supabase/migrations/20261220213016_native_call_push.sql','utf8'));
  await db.exec(await readFile('supabase/migrations/20261222054703_kosolola_native_call_push.sql','utf8'));
- await db.exec(await readFile('supabase/manual/kosolola_message_callkit.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20261222061921_kosolola_message_callkit.sql','utf8'));
  await db.exec(`insert into auth.users values('${id(1)}'),('${id(2)}'),('${id(3)}');
  insert into auth.sessions values('${id(4)}','${id(2)}',null),('${id(5)}','${id(2)}',null),('${id(6)}','${id(3)}',null);
  insert into native_call_devices(id,user_id,session_id,token,expires_at,app_bundle_id,message_alerts) values

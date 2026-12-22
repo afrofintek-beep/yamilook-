@@ -1,11 +1,15 @@
 name: KOSOLOLA iOS distribution
 on:
+  # Explicit immutable release marker; never deploy on an ordinary main push.
+  push:
+    branches: [main]
+    paths: ['releases/kosolola-ios/testflight-1.0-2.json']
   pull_request:
     paths:
       - 'scripts/prepare-kosolola-ios.sh'
       - 'scripts/kosolola-ios/**'
       - 'src/components/calls/ActiveCallProvider.tsx'
-      - 'supabase/manual/kosolola_message_callkit.sql'
+      - 'supabase/migrations/20261222061921_kosolola_message_callkit.sql'
       - 'supabase/functions/kosolola-message-push/**'
       - 'supabase/functions/native-call-push/**'
       - 'tests/native-push/**'
@@ -65,7 +69,7 @@ jobs:
         run: git diff --exit-code
 
   testflight:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'upload-testflight'
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.operation == 'upload-testflight') || github.event_name == 'push')
     runs-on: macos-26
     timeout-minutes: 40
     environment: ios-testflight
@@ -73,12 +77,20 @@ jobs:
       group: kosolola-testflight
       cancel-in-progress: false
     env:
-      RELEASE_VERSION: ${{ inputs.version }}
-      BUILD_NUMBER: ${{ inputs.build }}
+      RELEASE_VERSION: ${{ inputs.version || '1.0' }}
+      BUILD_NUMBER: ${{ inputs.build || '2' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify explicit release marker on push
+        if: github.event_name == 'push'
+        run: |
+          python3 - <<'PY'
+          import json
+          with open('releases/kosolola-ios/testflight-1.0-2.json') as f: marker=json.load(f)
+          assert marker == {'app':'com.kosolola.app','distribution':'testflight-internal','version':'1.0','build':'2'}, 'Unexpected release marker'
+          PY
       - run: bash scripts/kosolola-testflight.sh validate
       - uses: actions/setup-node@v4
         with:

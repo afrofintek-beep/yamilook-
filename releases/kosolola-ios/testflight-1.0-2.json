@@ -1,0 +1,6 @@
+{
+  "app": "com.kosolola.app",
+  "distribution": "testflight-internal",
+  "version": "1.0",
+  "build": "2"
+}
