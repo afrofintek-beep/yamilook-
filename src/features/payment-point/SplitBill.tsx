@@ -27,13 +27,13 @@ type Part = {
 export function SplitBill({
   onShare,
 }: { onShare?: (id: string) => void } = {}) {
-  const locale = useUiLocale();
-  const splitTitle = locale === 'pt' ? 'Dividir a conta' : uiText('Dividir uma conta');
-  const testLabel = ({ pt: 'Teste', en: 'Test', fr: 'Test', ln: 'Momekano', sw: 'Jaribio', ar: 'اختبار', am: 'ሙከራ', sn: 'Muedzo', yo: 'Ìdánwò', zu: 'Ukuhlola' } as Record<string, string>)[locale] ?? 'Test';
   const { user } = useAuth();
   return <SplitBillSession key={user?.id || 'signed-out'} userId={user?.id} />;
 }
 function SplitBillSession({ userId }: { userId?: string }) {
+  const locale = useUiLocale();
+  const splitTitle = locale === 'pt' ? 'Dividir a conta' : uiText('Dividir uma conta');
+  const testLabel = ({ pt: 'Teste', en: 'Test', fr: 'Test', ln: 'Momekano', sw: 'Jaribio', ar: 'اختبار', am: 'ሙከራ', sn: 'Muedzo', yo: 'Ìdánwò', zu: 'Ukuhlola' } as Record<string, string>)[locale] ?? 'Test';
   const key = 'massa-split-draft:' + userId;
   const [saved] = useState(() => {
     try {
