@@ -60,6 +60,8 @@
       "source": "/guia/",
       "destination": "/guia/index.html"
     },
+    { "source": "/android-test", "destination": "/api/android-test" },
+    { "source": "/api/android-test", "destination": "/api/android-test" },
     {
       "source": "/(.*)",
       "destination": "/index.html"
