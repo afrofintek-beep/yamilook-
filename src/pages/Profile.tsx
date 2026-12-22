@@ -600,7 +600,7 @@ function ProfileContent() {
   }
 
   return (
-    <div className="h-screen-safe w-full min-w-0 flex flex-col overflow-hidden bg-gradient-to-b from-background via-background to-muted/20 pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
+    <div className="profile-shell h-screen-safe w-full min-w-0 flex flex-col overflow-hidden bg-gradient-to-b from-background via-background to-muted/20 pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
       {/* Header */}
       <header aria-label={uiText("Barra do perfil")} className="relative z-30 shrink-0 flex items-center justify-between px-4 pb-3 safe-top bg-background border-b border-border/30">
         <motion.div
