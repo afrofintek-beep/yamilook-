@@ -54,11 +54,11 @@ most once. It is best-effort (no retry after an ambiguous APNs response). The
 worker needs no shared service-role credential in pg_net: a DB-created one-use
 UUID expires after 30 seconds and only a service-role RPC can claim a batch.
 
-Deployment sequence: test the additive manual migration in isolation; deploy
-kosolola-message-push with verify_jwt=false (one-time DB authorization in body);
-apply the reviewed migration; deploy native-call-push with its existing JWT
-setting; verify no new subscriptions initially; schedule the private dispatch
-function via pg_cron only after checks. Keep YAMILOOK APNs credentials and its
+Deployment completed: SQL migration `20261222061921_kosolola_message_callkit.sql`,
+message worker version 1, native-call-push version 6, dispatcher migration
+`20261222062042_kosolola_message_push_schedule.sql` (every 10 seconds).
+The one-time nonce dry run returned HTTP 204 and the scheduler ran successfully.
+No opted-in devices existed at deployment; physical APNs delivery is unverified. Keep YAMILOOK APNs credentials and its
 existing alerts untouched. TestFlight APNs use production topics. The VoIP topic
 must be accepted by the Apple key; if not, normal call alert is the fallback.
 Roll back by unscheduling dispatcher and stopping pilot device opt-ins before

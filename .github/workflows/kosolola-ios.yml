@@ -5,7 +5,7 @@ on:
       - 'scripts/prepare-kosolola-ios.sh'
       - 'scripts/kosolola-ios/**'
       - 'src/components/calls/ActiveCallProvider.tsx'
-      - 'supabase/manual/kosolola_message_callkit.sql'
+      - 'supabase/migrations/20261222061921_kosolola_message_callkit.sql'
       - 'supabase/functions/kosolola-message-push/**'
       - 'supabase/functions/native-call-push/**'
       - 'tests/native-push/**'
