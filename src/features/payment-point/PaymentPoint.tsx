@@ -391,6 +391,8 @@ export default function PaymentPoint() {
           onConfirmed={refreshAfterConfirmation} onBlockedChange={setUnitelOrderBlocked} onAttempt={setUnitelAttempt} />}
         {order.status === 'pending' && new Date(order.expires_at) > new Date() && <>
           {order.own ? <>
+            {surface === 'papos' && order.id === id && !busy && !uncertain && !orderPaymentBlocked &&
+              <TapOrder key={order.id} order={order} />}
             <div ref={qr} className="bg-white p-4 rounded-lg w-fit mx-auto max-w-full"><QRCodeSVG includeMargin value={orderLink(order.id)} size={200} /></div>
             <Button variant="outline" disabled={busy || orderPaymentBlocked} onClick={() => run('cancel', order.id)}>{uiText("Cancelar pedido")}</Button>
           </> : <>
@@ -480,3 +482,63 @@ export default function PaymentPoint() {
   </div>;
 }
 
+
+
+type TapWriter = new () => {
+  write(message: { records: { recordType: 'url'; data: string }[] },
+    options: { overwrite: false; signal: AbortSignal }): Promise<void>;
+};
+
+function tapOrderUrl(order: PaymentOrder, now: number) {
+  if (!order.own || order.status !== 'pending' || !(Date.parse(order.expires_at) > now) ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(order.id)) return null;
+  return 'https://www.kosolola.com/papos-app/payment-point/' + order.id;
+}
+
+function TapOrder({ order }: { order: PaymentOrder }) {
+  const writer = useRef<AbortController | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [notice, setNotice] = useState('');
+  useEffect(() => () => {
+    writer.current?.abort();
+    writer.current = null;
+  }, []);
+  const Reader = (window as Window & { NDEFReader?: TapWriter }).NDEFReader;
+  const url = tapOrderUrl(order, Date.now());
+  if (!url) return null;
+  async function writeTag() {
+    if (!Reader || writer.current) return;
+    const link = tapOrderUrl(order, Date.now());
+    if (!link) return setNotice(uiText("Pedido expirado"));
+    const controller = new AbortController();
+    writer.current = controller;
+    setWriting(true);
+    setNotice(uiText("Aproxime uma etiqueta NFC vazia."));
+    const timer = window.setTimeout(() => controller.abort(),
+      Math.min(30000, Math.max(0, Date.parse(order.expires_at) - Date.now())));
+    try {
+      await new Reader().write({ records: [{ recordType: 'url', data: link }] },
+        { overwrite: false, signal: controller.signal });
+      if (writer.current === controller) setNotice(uiText("Ligação gravada. O pagamento continua por confirmar."));
+    } catch {
+      if (writer.current === controller) setNotice(uiText("Gravação interrompida. Use o código QR."));
+    } finally {
+      window.clearTimeout(timer);
+      if (writer.current === controller) {
+        writer.current = null;
+        setWriting(false);
+      }
+    }
+  }
+  return <section className="rounded-xl border p-3 space-y-2 text-sm">
+    <strong>KOSOLOLA TAP · MASSA</strong>
+    <p>{uiText("Este link serve apenas para este pedido de teste. Confirme o beneficiário e o valor antes de pagar.")}</p>
+    {Reader && window.isSecureContext
+      ? <Button type="button" variant="outline" onClick={() => writing ? writer.current?.abort() : void writeTag()}>
+          {writing ? uiText("Cancelar") : uiText("Gravar etiqueta NFC")}
+        </Button>
+      : <p>{uiText("Use o QR ou copie a ligação para um gravador NFC.")}</p>}
+    <input aria-label="MASSA NFC URL" className="w-full rounded bg-muted p-2 text-xs" readOnly value={url} onFocus={e => e.target.select()} />
+    <p role="status">{notice}</p>
+  </section>;
+}
