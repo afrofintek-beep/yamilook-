@@ -2,7 +2,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useContacts } from '@/hooks/useContacts';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -13,7 +13,32 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import BottomNav from '@/components/BottomNav';
 const Editor = lazy(async () => ({ default: (await import('@/components/profile/ProfileEditSheet')).ProfileEditSheet }));
+type Variant = 'personal' | 'business' | 'institution';
+type Card = {token:string; variant:Variant; state:'active'|'paused'};
+async function cards<T>(op:string, ref_id:string|null=null, style_id:Variant|null=null):Promise<T> {
+  const { data, error } = await supabase.rpc('afro_card_action' as never, {op,ref_id,style_id} as never);
+  if (error) throw error;
+  return data as T;
+}
+
 export default function PaposProfile() {
+  const token = new URLSearchParams(useLocation().search).get('card');
+  return token === null ? <ProfileBody /> : <ResolveCard key={token} token={token} />;
+}
+
+function ResolveCard({token}:{token:string}) {
+  const [target,setTarget] = useState<string|null>(null);
+  useEffect(() => {
+    let live = true;
+    cards<string|null>('resolve',token).then(id => { if(live) setTarget(id || ''); })
+      .catch(() => { if(live) setTarget(''); });
+    return () => { live=false; };
+  },[token]);
+  if (target && cardUrl(target)) return <Navigate replace to={'/profile/'+target} />;
+  return <main className="safe-top p-6"><p role="status">{target===null ? uiText("A verificar cartão…") : uiText("Cartão indisponível.")}</p><Link to="/papos">KOSOLOLA</Link></main>;
+}
+
+function ProfileBody() {
   useUiLocale();
   const { userId } = useParams(); const { user, profile } = useAuth(); const navigate = useNavigate(); const call = useActiveCall();
   const { createConversation } = useConversations(); const { toast } = useToast(); const own = !userId || userId === user?.id;
@@ -101,11 +126,48 @@ type CardWriter = new () => {
 
 function cardUrl(id: string) {
   if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) return '';
-  return 'https://www.kosolola.com/papos-app/profile/' + id;
+  return 'https://www.kosolola.com/papos-app/profile?card=' + id;
 }
 
 function TapCard({ id, name }: { id: string; name: string }) {
-  const url = cardUrl(id);
+  const [variant,setVariant] = useState<Variant>('personal');
+  const {data,refetch,isFetching,isError} = useQuery({
+    queryKey:['afro-card',id],queryFn:()=>cards<Card[]>('list'),retry:false, gcTime:0
+  });
+  const [changing,setChanging]=useState(false);
+  const current=data?.find(c=>c.variant===variant);
+  const labels={personal:uiText('Pessoal'),business:uiText('Empresarial'),institution:uiText('Institucional')};
+  const {toast:notify}=useToast();
+  async function change(op:string) {
+    if(changing || (op==='revoke' && !window.confirm(uiText("Revogar definitivamente este cartão?")))) return;
+    setChanging(true);
+    try { await cards(op,current?.token || null,variant); }
+    catch { notify({title:uiText("Operação não confirmada. Verifique o estado do cartão.")}); }
+    finally { await refetch(); setChanging(false); }
+  }
+  return <section className="rounded-xl border p-3 space-y-3">
+    <strong>AFROFINTEK CARD</strong>
+    <select className="w-full rounded bg-muted p-2" aria-label="AFROFINTEK CARD" disabled={changing} value={variant} onChange={e=>setVariant(e.target.value as Variant)}>
+      {Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+    </select>
+    <p className="text-xs">{uiText("Modelo visual sem certificação de vínculo. A revogação bloqueia esta ligação, mas não apaga contactos nem ligações anteriores ao perfil.")}</p>
+    {isError ? <Button onClick={()=>void refetch()}>{uiText("Tentar novamente")}</Button> :
+      !data || changing || isFetching ? <p>{uiText("A actualizar…")}</p> : !current ?
+      <Button onClick={()=>void change('issue')}>{uiText("Emitir cartão")}</Button> :
+      <>
+        {current.state==='active' ? <CardFace key={current.token} card={current} name={name} label={labels[variant]}/> : <p>{uiText("Cartão suspenso")}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={()=>void change(current.state==='active'?'pause':'resume')}>{current.state==='active'?uiText("Suspender"):uiText("Reactivar")}</Button>
+          <Button variant="destructive" onClick={()=>void change('revoke')}>{uiText("Revogar")}</Button>
+        </div>
+      </>}
+  </section>;
+}
+
+function CardFace({card,name,label}:{card:Card;name:string;label:string}) {
+  const url = cardUrl(card.token);
+  const face=useRef<SVGSVGElement>(null);
+  const accent={personal:'#63e5ca',business:'#ffcf76',institution:'#9fc4ff'}[card.variant];
   const { toast } = useToast();
   const active = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
@@ -144,12 +206,23 @@ function TapCard({ id, name }: { id: string; name: string }) {
   }}>
     <summary className="cursor-pointer font-semibold">KOSOLOLA TAP · NFC / QR</summary>
     <div className="mt-4 grid gap-3">
-      <div className="rounded-2xl bg-gradient-to-br from-slate-950 to-teal-900 p-5 text-white space-y-4">
-        <div className="flex items-center justify-between text-xs tracking-widest"><strong>AFROFINTEK</strong><span>NFC</span></div>
-        <div className="mx-auto w-fit rounded-lg bg-white p-4"><QRCodeSVG value={url} size={152} /></div>
-        <p className="break-words text-center font-semibold">{name}</p>
-        <p className="text-xs text-center">{uiText("Cartão universal · Perfil KOSOLOLA")}</p>
-      </div>
+      <svg ref={face} xmlns="http://www.w3.org/2000/svg" width="85.6mm" height="53.98mm" viewBox="0 0 856 540" className="max-w-full h-auto" fontFamily="Arial,sans-serif">
+        <rect width="856" height="540" fill="#092139"/>
+        <path d="M0 0H856V18H0Z" fill={accent}/>
+        <text x="42" y="95" fontWeight="bold" fontSize="38" letterSpacing="4" fill="white">AFROFINTEK</text>
+        <text x="42" y="150" fill={accent} fontSize="28">{label}</text>
+        <text x="42" y="305" fill="white" fontSize="32">{Array.from(name).slice(0,19).join('')}</text>
+        <text x="42" y="352" fill="white" fontSize="26">{Array.from(name).slice(19,39).join('')}</text>
+        <text x="42" y="477" fill={accent} fontSize="23">KOSOLOLA   /   NFC   +   QR</text>
+        <g transform="translate(508 120)"><QRCodeSVG value={url} size={300} level="M" includeMargin /></g>
+      </svg>
+      <Button disabled={!name || Array.from(name).length>39} onClick={()=>{
+        if(!face.current)return;
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(face.current)],{type:'image/svg+xml'}));
+        a.download='AFROFINTEK-'+card.variant+'.svg'; a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+      }}>{uiText("Exportar para impressão (SVG)")}</Button>
       <p className="text-sm">{uiText("Quem copiar esta ligação poderá consultar o perfil após iniciar sessão. O cartão não autoriza pagamentos nem revela o seu endereço AFROLOC.")}</p>
       <input readOnly value={url} aria-label="KOSOLOLA TAP URL" onFocus={e => e.target.select()} className="w-full min-w-0 bg-muted rounded p-2 text-xs" />
       {Reader && window.isSecureContext ? <Button type="button" onClick={() => busy ? active.current?.abort() : void write()}>
