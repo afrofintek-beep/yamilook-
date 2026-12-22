@@ -1,3 +1,5 @@
+import { QRCodeSVG } from 'qrcode.react';
+import { useContacts } from '@/hooks/useContacts';
 import { lazy, Suspense, useState } from 'react';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -46,6 +48,8 @@ export default function PaposProfile() {
         <Avatar className="w-24 h-24"><AvatarImage src={person.avatar_url || ''} alt={uiText('Fotografia de {{name}}', { name: person.display_name || person.username })} className="object-cover" /><AvatarFallback>{person.display_name?.[0] || 'P'}</AvatarFallback></Avatar>
         <h1 className="text-2xl font-bold break-words">{person.display_name}</h1><p className="text-muted-foreground">@{person.username}</p><p className="whitespace-pre-wrap break-words">{person.bio}</p>
         {!own && <div className="grid gap-3"><Button onClick={() => void message()}>{uiText("Enviar mensagem")}</Button><Button variant="outline" onClick={() => void call?.startCall(userId!, 'voice')}>{uiText("Chamada de voz")}</Button><Button variant="outline" onClick={() => void call?.startCall(userId!, 'video')}>{uiText("Videochamada")}</Button></div>}
+        {own && user && person.id === user.id && <TapCard id={user.id} />}
+        {!own && userId && person.id === userId && <TapRequest key={userId} id={userId} />}
         {own ? <>
           <Button variant="outline" className="w-full" disabled={!editable} onClick={() => setEditing(editable?.id ?? null)}>
             {uiText("Editar o meu perfil na Yamilook")}
@@ -64,4 +68,46 @@ export default function PaposProfile() {
         </> : <Button asChild variant="outline" className="w-full"><a href={`https://www.yamilook.com/profile/${encodeURIComponent(userId!)}`}>{uiText("Ver perfil e Muxi na Yamilook")}</a></Button>}
       </>}
     </main><BottomNav /></div>;
+}
+
+
+function TapRequest({ id }: { id: string }) {
+  const { contacts, friendRequests, loading, error, sendFriendRequest } = useContacts();
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const { toast } = useToast();
+  if (loading || error || contacts.some(c => c.contact_user_id === id)) return null;
+  if (sent || friendRequests.some(r => r.sender_id === id || r.receiver_id === id))
+    return <Link to="/contacts">{uiText("Ver pedidos de contacto")}</Link>;
+  return <Button variant="outline" disabled={busy} onClick={async () => {
+    if (!window.confirm(uiText("Enviar pedido de contacto?"))) return;
+    setBusy(true);
+    try {
+      const result = await sendFriendRequest(id);
+      if (result.error) throw result.error;
+      setSent(true);
+      toast({ title: uiText("Request sent") });
+    } catch {
+      toast({ title: uiText("Não foi possível enviar o pedido."), variant: "destructive" });
+    } finally { setBusy(false); }
+  }}>{uiText("Adicionar contacto")}</Button>;
+}
+
+function TapCard({ id }: { id: string }) {
+  const url = 'https://www.kosolola.com/papos-app/profile/' + encodeURIComponent(id);
+  const { toast } = useToast();
+  return <details className="rounded-xl border p-4">
+    <summary className="cursor-pointer font-semibold">KOSOLOLA TAP · NFC / QR</summary>
+    <div className="mt-4 grid gap-3">
+      <div className="mx-auto bg-white p-4 rounded-lg"><QRCodeSVG value={url} size={160} /></div>
+      <p className="text-sm">{uiText("Grave esta ligação como URL numa etiqueta NFC. Quem tiver a ligação poderá abrir o seu perfil após iniciar sessão.")}</p>
+      <input readOnly value={url} aria-label="KOSOLOLA TAP URL" onFocus={e => e.target.select()} className="w-full min-w-0 bg-muted rounded p-2 text-xs" />
+      <Button onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(url);
+          toast({ title: uiText("Link copied to clipboard!") });
+        } catch { toast({ title: uiText("Seleccione e copie a ligação.") }); }
+      }}>{uiText("Copiar ligação")}</Button>
+    </div>
+  </details>;
 }
