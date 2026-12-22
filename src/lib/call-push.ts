@@ -2,6 +2,8 @@ import i18n from '@/i18n';
 import { supabase } from '@/integrations/supabase/client';
 const OWNER = 'kosolola-push-owner';
 export function callPushSupport() {
+  // The standalone iOS bundle must not register a web push or a token for Yamilook's APNs topic.
+  if (import.meta.env.VITE_KOSOLOLA_IOS === 'true') return { supported: false, message: i18n.t('settingsScreen.text49') };
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true ||

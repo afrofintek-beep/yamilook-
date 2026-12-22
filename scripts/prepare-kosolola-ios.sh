@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ "$(uname -s)" != Darwin ]]; then
+  echo 'KOSOLOLA iOS preparation requires macOS and Xcode.' >&2
+  exit 1
+fi
+: "${VITE_SUPABASE_URL:?Configure the authorised Supabase URL}"
+: "${VITE_SUPABASE_PUBLISHABLE_KEY:?Configure the public (not service role) Supabase key}"
+[[ ! -e ios-kosolola && ! -e dist-kosolola ]] || { echo 'Generated KOSOLOLA directories already exist; remove them explicitly before rebuilding.' >&2; exit 1; }
+
+# Build the existing KOSOLOLA entry with its own local asset directory. No deployment.
+VITE_KOSOLOLA_IOS=true npm run build -- --outDir dist-kosolola
+# Copy ONLY the committed iOS template, never an existing signed or locally modified build.
+temp="$(mktemp -d)"
+trap 'rm -rf "$temp"' EXIT
+git archive HEAD ios | tar -x -C "$temp"
+mv "$temp/ios" ios-kosolola
+
+python3 - <<'PY'
+from pathlib import Path
+import plistlib
+import re
+
+dist = Path('dist-kosolola')
+entry = dist / 'papos-app/index.html'
+shell = entry.read_text()
+if 'data-brand="kosolola"' not in shell or not re.search(r'<script[^>]+type="module"[^>]+src="/assets/', shell):
+    raise SystemExit('Expected the compiled, branded KOSOLOLA entry')
+# Capacitor loads the actual HTML file on startup and falls back to index.html
+# for local client-side routes. Normalise only the initial path before React
+# and Supabase initialise; preserve query/fragment and subsequent routes.
+initialise = """<script>(function(){var p=location.pathname;if(p==='/'||p==='/index.html'||p==='/papos-app/index.html'||p==='/papos-app'){history.replaceState(history.state,'','/papos-app/'+location.search+location.hash);}})();</script>"""
+shell = shell.replace('<head>', '<head>'+initialise, 1)
+if initialise not in shell:
+    raise SystemExit('Could not initialise KOSOLOLA local route')
+entry.write_text(shell)
+(dist/'index.html').write_text(shell)
+# The PWA worker is not used in the native release.
+for worker in (dist/'sw.js', dist/'papos-app/sw.js'):
+    worker.unlink(missing_ok=True)
+base = Path('ios-kosolola/App/App')
+plist = base/'Info.plist'
+with plist.open('rb') as f:
+    metadata = plistlib.load(f)
+metadata['CFBundleDisplayName'] = 'KOSOLOLA'
+for key in ('NSCameraUsageDescription','NSMicrophoneUsageDescription','NSLocationWhenInUseUsageDescription'):
+    metadata[key] = metadata[key].replace('Yamilook','KOSOLOLA')
+with plist.open('wb') as f:
+    plistlib.dump(metadata,f,sort_keys=False)
+project = Path('ios-kosolola/App/App.xcodeproj/project.pbxproj')
+contents = project.read_text()
+if contents.count('PRODUCT_BUNDLE_IDENTIFIER = com.yamilook.app;') != 2:
+    raise SystemExit('Unexpected Xcode template bundle IDs; review before generating.')
+contents = contents.replace('PRODUCT_BUNDLE_IDENTIFIER = com.yamilook.app;', 'PRODUCT_BUNDLE_IDENTIFIER = com.kosolola.app;')
+# Do not claim APNs support or use the Yamilook signing entitlement before a
+# separate app topic/profile and server registration have been validated.
+contents, count = re.subn(r'^\s*CODE_SIGN_ENTITLEMENTS = App/App\.entitlements;\n', '\n', contents, flags=re.M)
+if count != 2:
+    raise SystemExit('Unexpected entitlements template; review before generating.')
+project.write_text(contents)
+PY
+
+# Use KOSOLOLA's existing brand asset, opaque and 1024x1024 for the app icon.
+icon="ios-kosolola/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"
+sips -s format jpeg -s formatOptions best public/papos-app/kosolola-icon-512.png --out "$temp/icon.jpg" >/dev/null
+sips -s format png -z 1024 1024 "$temp/icon.jpg" --out "$icon" >/dev/null
+KOSOLOLA_IOS=1 npx --no-install cap sync ios
+python3 - <<'PY'
+from pathlib import Path
+import json
+p = Path('ios-kosolola/App/App')
+cfg = json.loads((p/'capacitor.config.json').read_text())
+assert cfg['appId'] == 'com.kosolola.app'
+assert cfg['appName'] == 'KOSOLOLA'
+assert not cfg.get('server', {}).get('url')
+assert cfg['server']['appStartPath'] == '/papos-app/index.html'
+assert 'data-brand="kosolola"' in (p/'public/papos-app/index.html').read_text()
+assert (p/'public/index.html').read_bytes() == (p/'public/papos-app/index.html').read_bytes()
+assert not (p/'public/papos-app/sw.js').exists()
+PY
+echo 'KOSOLOLA native iOS project generated. Yamilook iOS sources are unchanged.'

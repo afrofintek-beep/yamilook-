@@ -1,0 +1,42 @@
+name: KOSOLOLA iOS validation
+on:
+  pull_request:
+    paths:
+      - 'scripts/prepare-kosolola-ios.sh'
+      - 'capacitor.config.ts'
+      - 'ios/**'
+      - 'papos-app/**'
+      - 'public/papos-app/**'
+      - 'src/papos-main.tsx'
+      - 'src/features/papos/**'
+      - 'src/lib/call-push*'
+      - 'src/hooks/useAuth*'
+      - 'package*.json'
+      - '.github/workflows/kosolola-ios.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: test-key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Prepare independent native project
+        run: bash scripts/prepare-kosolola-ios.sh
+      - name: Compile unsigned iOS app
+        run: |
+          xcodebuild -project ios-kosolola/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -quiet CODE_SIGNING_ALLOWED=NO build
+      - name: Verify tracked files were not changed by generation
+        run: git diff --exit-code
