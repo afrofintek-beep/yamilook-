@@ -178,14 +178,14 @@ async function run() {
 
 try {
   if (operation === 'download-profile') {
-    const name = 'YAMILOOK iOS App Store CI';
+    const name = process.env.KOSOLOLA_PROFILE === '1' ? 'KOSOLOLA iOS App Store CI' : 'YAMILOOK iOS App Store CI';
     const { data } = await apple('/v1/profiles', { query: {
       'filter[name]': name, 'filter[profileType]': 'IOS_APP_STORE',
       limit: '100',
     } });
     const matches = data.filter(p => p.attributes.name === name &&
       p.attributes.profileType === 'IOS_APP_STORE' && p.attributes.profileState === 'ACTIVE');
-    if (matches.length !== 1) throw new Error('Expected one active YAMILOOK iOS App Store CI profile.');
+    if (matches.length !== 1) throw new Error('Expected one active '+name+' profile.');
     const profile = await apple('/v1/profiles/' + encodeURIComponent(matches[0].id));
     const content = profile.data.attributes.profileContent;
     if (!content) throw new Error('Missing signed Apple provisioning profile.');

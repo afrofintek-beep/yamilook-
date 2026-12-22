@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { disableNativePush, enableNativePush, isNativePush, nativeApi, registerNativePush, validCallAlert, wantsNativePush } from './client';
+import { disableNativePush, enableNativePush, isNativePush, nativeApi, nativePushBrand, registerNativePush, validCallAlert, wantsNativePush } from './client';
 
 export function NativePushRuntime() {
   const { user } = useAuth();
@@ -48,7 +48,7 @@ export function NativePushSettings() {
   if (!user || !isNativePush()) return null;
   return <section className="space-y-2 rounded-xl border p-3">
     <h3>Alertas de chamadas neste iPhone</h3>
-    <p className="text-sm">Recebe um aviso da chamada e toca nele para abrir a YAMILOOK. O atendimento é feito dentro da aplicação.</p>
+    <p className="text-sm">Recebe um aviso da chamada e toca nele para abrir a {nativePushBrand}. O atendimento é feito dentro da aplicação.</p>
     <Button disabled={busy} onClick={async () => {
       setBusy(true); setError('');
       try {

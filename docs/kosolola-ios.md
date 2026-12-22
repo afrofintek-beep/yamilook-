@@ -1,19 +1,46 @@
 # KOSOLOLA — independent iOS pilot
 
-Proposed identity: KOSOLOLA / `com.kosolola.app` / version 1.0.0. Confirm availability in Apple Developer before creating a provisioning profile. A distinct app identity and sandbox separate the two installed apps. The existing KOSOLOLA SPA, authorised backend and account model are preserved; no auth, database, payments, DNS or deployment changes are required to prepare this unsigned build.
+Apple app ID 6850526581; bundle `com.kosolola.app`; team 78LT9HWP7D.
+The app entry is bundled locally; the existing backend and independently
+authenticated sessions are preserved. No Yamilook signing profile is reused.
 
-## Generate and validate
+## Internal TestFlight release
 
-Run on macOS with the existing Xcode/Capacitor toolchain, Node 22 and npm. After `npm ci`, set the authorised **public** Supabase URL/publishable key, never a service-role key; run `bash scripts/prepare-kosolola-ios.sh`. The dedicated workflow uses placeholder configuration only and compiles the unsigned app. It does not contact Apple or production accounts. Native assets are generated into ignored directories; the Yamilook target does not change. To rebuild, remove only the generated directories first.
+1. The Apple portal profile **KOSOLOLA iOS App Store CI** is app-specific.
+   The distribution workflow uses the existing protected `ios-testflight`
+   environment, retrieves the matching profile by name through the authorised
+   ASC API, and checks bundle/team/expiry and production APNs entitlement.
+   It never falls back to the Yamilook profile.
+2. Run the KOSOLOLA iOS distribution workflow on main: operation
+   upload-testflight, version 1.0, fresh build number.
+   The workflow verifies the signed IPA before Apple upload.
+3. Confirm build processing in App Store Connect, required encryption
+   compliance information, then assign to internal test group. This does not
+   submit to public App Review.
 
-The initial entry is bundled locally and normalised to /papos-app/ before authentication; no remote live-reload URL or web update worker is used in this target. Existing web/PWA behavior remains unchanged. Release updates should be distributed through the native build process.
+## Native incoming-call alerts
 
-## TestFlight gates (not done by this PR)
+The KOSOLOLA settings expose explicit opt-in for native alerts (not PWA push).
+The three namespaced actions fail closed on older function versions. The
+production APNs key must be restricted to com.kosolola.app (never alter the
+existing Yamilook keys). Set KOSOLOLA_APNS_PRIVATE_KEY, KOSOLOLA_APNS_KEY_ID
+and KOSOLOLA_APNS_TEAM_ID in authorised Supabase Edge Function secrets only.
+Never commit private keys or put them in the public application.
 
-1. Register the explicit Bundle ID and a distinct app record in the AFROFINTEK Apple Developer / App Store Connect account. Use a dedicated app signing profile, not Yamilook's. Configure a separate release environment with authorised public backend settings and protected signing credentials. Confirm Apple minimum SDK requirements.
-2. Review iOS wallet/payment features and Apple policies before distributing any chargeable flows. Verify privacy metadata, account deletion, reporting/blocking, support URL, screenshots, sign-in requirements and demo reviewer account. Do not misrepresent encryption or payment status.
-3. Enable notifications only after the server associates each token with the correct app topic (currently the native push implementation is Yamilook-specific). Add KOSOLOLA APNs credentials/configuration, separate topic and profile. Validate call delivery with app foreground/background/closed. CallKit/PushKit is separate work; web push is not sufficient in the iOS app. No APNs entitlement or web push registration in this first build.
-4. Exercise two separate iPhones/accounts: startup, same account login without copying sessions, logout, trusted invite and password recovery, messages, images/files/voice notes, microphone and camera permission denied/accepted, voice/video calls, interruptions, safe area and keyboard, offline/reconnect, AFROLOC/NJILA and MAGUELA authorization, wallet read-only and sandbox-only payment checks. Verify external links/callbacks and deletion. Do not send real payments as a validation step.
-5. Confirm no Yamilook web, iOS or Android regressions. Sign a build with the distinct Apple identity, upload to TestFlight internal testing, and verify processing plus device tests before external testing or App Review.
+Before deploying the upgraded native-call-push function to production, validate
+the additive SQL in supabase/manual/kosolola_native_call_push.sql against an
+isolated database, create the migration with authorised Supabase migration
+tooling, then deploy and verify both clients. The SQL preserves the existing
+session constraint and default topic; existing Yamilook registrations remain.
+A successful signed build is not a successful push delivery. No APNs/CallKit
+background answering or chat-message delivery is claimed: this phase provides
+standard incoming-call alerts and foreground authenticated call retrieval.
 
-An unsigned compile is not proof of an installed app or working calls. This PR is preparation for a device pilot, not a public release.
+## Device pilot
+
+Test both apps on iPhones: login/logout, messages and voice notes, audio/video
+calls, foreground/background/locked state, denial of notifications/camera/mic,
+network reconnection, safe areas/keyboard, trusted invites, and MAGUELA
+authorization. Verify Yamilook iOS/web/Android remain intact. No production
+payments for tests. Complete wallet, privacy, account deletion, App Store
+metadata and review requirements before external or public distribution.

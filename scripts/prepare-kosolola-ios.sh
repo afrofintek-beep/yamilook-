@@ -53,10 +53,9 @@ contents = project.read_text()
 if contents.count('PRODUCT_BUNDLE_IDENTIFIER = com.yamilook.app;') != 2:
     raise SystemExit('Unexpected Xcode template bundle IDs; review before generating.')
 contents = contents.replace('PRODUCT_BUNDLE_IDENTIFIER = com.yamilook.app;', 'PRODUCT_BUNDLE_IDENTIFIER = com.kosolola.app;')
-# Do not claim APNs support or use the Yamilook signing entitlement before a
-# separate app topic/profile and server registration have been validated.
-contents, count = re.subn(r'^\s*CODE_SIGN_ENTITLEMENTS = App/App\.entitlements;\n', '\n', contents, flags=re.M)
-if count != 2:
+# Preserve production APNs entitlement; the distinct provisioning profile is
+# checked against com.kosolola.app during signing.
+if contents.count('CODE_SIGN_ENTITLEMENTS = App/App.entitlements;') != 2:
     raise SystemExit('Unexpected entitlements template; review before generating.')
 project.write_text(contents)
 PY
