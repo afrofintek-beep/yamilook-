@@ -236,7 +236,7 @@ export function ProfileEditSheet({ open, onOpenChange, profile, onUpdate }: Prof
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="flex h-[90vh] supports-[height:100dvh]:h-[90dvh] max-w-full flex-col gap-0 overflow-hidden rounded-t-3xl px-0 pb-0">
+      <SheetContent side="bottom" className="profile-edit-sheet flex h-[90vh] supports-[height:100dvh]:h-[90dvh] max-w-full flex-col gap-0 overflow-hidden rounded-t-3xl px-0 pb-0">
         <SheetHeader className="shrink-0 px-6 pb-4">
           <SheetTitle>{uiText("Edit Profile")}</SheetTitle>
         </SheetHeader>
