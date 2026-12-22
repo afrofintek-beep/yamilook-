@@ -236,19 +236,19 @@ export function ProfileEditSheet({ open, onOpenChange, profile, onUpdate }: Prof
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="h-[90vh] rounded-t-3xl">
-        <SheetHeader className="pb-4">
+      <SheetContent side="bottom" className="flex h-[90vh] supports-[height:100dvh]:h-[90dvh] max-w-full flex-col gap-0 overflow-hidden rounded-t-3xl px-0 pb-0">
+        <SheetHeader className="shrink-0 px-6 pb-4">
           <SheetTitle>{uiText("Edit Profile")}</SheetTitle>
         </SheetHeader>
 
-        <div className="overflow-y-auto h-[calc(100%-60px)] pb-8 -mx-6 px-6">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pt-1 pl-[max(1.5rem,env(safe-area-inset-left,0px))] pr-[max(1.5rem,env(safe-area-inset-right,0px))] pb-[calc(2rem+env(safe-area-inset-bottom,0px))] [overflow-wrap:anywhere]">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               {/* Avatar */}
               <div className="flex justify-center">
                 <div className="relative">
                   <Avatar className="w-24 h-24 border-4 border-primary/20">
-                    <AvatarImage src={avatarUrl || ''} />
+                    <AvatarImage key={avatarUrl} src={avatarUrl || undefined} loading="eager" decoding="sync" alt={profile.display_name} />
                     <AvatarFallback
                       className="text-3xl text-white"
                       style={{ background: `linear-gradient(135deg, ${themeColor} 0%, ${themeColor}88 100%)` }}
