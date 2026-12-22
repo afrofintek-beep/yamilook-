@@ -34,3 +34,7 @@ yarn-error.log*
 # Browser test output
 /test-results/
 /playwright-report/
+
+# Generated independent KOSOLOLA iOS build
+/dist-kosolola/
+/ios-kosolola/

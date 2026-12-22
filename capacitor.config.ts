@@ -11,4 +11,15 @@ const config: CapacitorConfig = {
   },
 };
 
-export default config;
+
+/** KOSOLOLA uses the same codebase, not Yamilook's native identity or remote shell. */
+const kosolola: CapacitorConfig = {
+  appId: 'com.kosolola.app',
+  appName: 'KOSOLOLA',
+  webDir: 'dist-kosolola',
+  ios: { path: 'ios-kosolola', preferredContentMode: 'mobile' },
+  server: { appStartPath: '/papos-app/index.html', cleartext: false },
+};
+
+export default process.env.KOSOLOLA_IOS === '1' ? kosolola : config;
+
