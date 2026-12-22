@@ -27,11 +27,10 @@ existing Yamilook keys). Set KOSOLOLA_APNS_PRIVATE_KEY, KOSOLOLA_APNS_KEY_ID
 and KOSOLOLA_APNS_TEAM_ID in authorised Supabase Edge Function secrets only.
 Never commit private keys or put them in the public application.
 
-Before deploying the upgraded native-call-push function to production, validate
-the additive SQL in supabase/manual/kosolola_native_call_push.sql against an
-isolated database, create the migration with authorised Supabase migration
-tooling, then deploy and verify both clients. The SQL preserves the existing
-session constraint and default topic; existing Yamilook registrations remain.
+The tested additive SQL was applied through the authorised Supabase migration API as
+`20261222054703_kosolola_native_call_push.sql`. The upgraded native-call-push
+function is active at version 5. The SQL preserves the existing session
+constraint and default topic. Physical-device delivery for each app must still be tested.
 A successful signed build is not a successful push delivery. No APNs/CallKit
 background answering or chat-message delivery is claimed: this phase provides
 standard incoming-call alerts and foreground authenticated call retrieval.
