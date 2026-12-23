@@ -7,7 +7,7 @@ import { buildInvitationSignupMetadata, createRegisterSchema, hasInviteCodeInSea
 import { useState, useEffect, useId, useRef, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, Loader2, Mail, Lock, User, AtSign, Check, X, KeyRound } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Mail, Lock, User, Check, X, KeyRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,10 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { PasswordRequirementList } from './PasswordRequirementList';
+import { RegistrationUsernameGuidance } from './RegistrationUsernameGuidance';
+import { useRegistrationUsername } from '@/hooks/useRegistrationUsername';
+import { registrationUsernameCopy } from '@/i18n/registration-username-copy';
+import { normalizeRegistrationUsername } from '@/lib/registration-username';
 import { SocialLoginButtons } from './SocialLoginButtons';
 import { triggerCelebrationConfetti } from '@/lib/confetti';
 
@@ -33,12 +37,11 @@ export function RegisterForm() {
   useUiLocale();
   const { t, i18n } = useTranslation();
   const passwordId = useId();
+  const usernameHelpId = useId();
   const [isInvitationSignup] = useState(() => hasInviteCodeInSearch(window.location.search));
   const registerSchema = useMemo(() => createRegisterSchema(isInvitationSignup), [isInvitationSignup, uiLocale()]);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isCheckingUsername, setIsCheckingUsername] = useState(false);
-  const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
   const [codeValid, setCodeValid] = useState<boolean | null>(null);
   const [checkingCode, setCheckingCode] = useState(false);
   const codeCheckVersion = useRef(0);
@@ -57,6 +60,9 @@ export function RegisterForm() {
     },
     mode: 'onChange',
   });
+
+  const usernameState = useRegistrationUsername(form.watch('username'), form.watch('displayName'), !isInvitationSignup);
+  const usernameCopy = registrationUsernameCopy(i18n.resolvedLanguage || i18n.language || 'pt');
 
   const isEmailValid = (email: string) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -103,26 +109,9 @@ export function RegisterForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const checkUsernameAvailability = async (username: string) => {
-    if (username.length < 3) {
-      setUsernameAvailable(null);
-      return;
-    }
-
-    setIsCheckingUsername(true);
-    const { data } = await supabase
-      .from('public_profiles')
-      .select('username')
-      .eq('username', username.toLowerCase())
-      .single();
-
-    setUsernameAvailable(!data);
-    setIsCheckingUsername(false);
-  };
-
   const onSubmit = async (values: RegisterFormValues) => {
-    if (!isInvitationSignup && usernameAvailable === false) {
-      toast.error(t('auth.usernameTaken'));
+    if (!isInvitationSignup && (usernameState.status === 'taken' || usernameState.status === 'checking')) {
+      toast.error(usernameCopy[usernameState.status]);
       return;
     }
 
@@ -224,7 +213,7 @@ export function RegisterForm() {
       <motion.form
         onSubmit={form.handleSubmit(onSubmit, (errors) => {
           const firstError = Object.values(errors)[0];
-          toast.error(firstError?.message || 'Verifica os campos assinalados acima.');
+          toast.error(firstError === errors.username ? usernameCopy.invalid : firstError?.message || 'Verifica os campos assinalados acima.');
         })}
         className="space-y-5"
         initial={{ opacity: 0, y: 20 }}
@@ -346,44 +335,30 @@ export function RegisterForm() {
             name="username"
             render={({ field, fieldState }) => (
               <FormItem>
-                <FormLabel>{t('auth.username')}</FormLabel>
-                  <div className={fieldState.error ? "animate-shake" : ""}>
-                    <div className="relative">
-                      <AtSign className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                      <FormControl>
-                        <Input
-                          {...field}
-                          placeholder={t('auth.usernamePlaceholder')}
-                          className={cn(
-                            "pl-10 pr-10 h-12 rounded-xl bg-secondary/50 border-0 focus:ring-2 focus:ring-primary",
-                            usernameAvailable === true && "ring-2 ring-green-500",
-                            usernameAvailable === false && "ring-2 ring-red-500",
-                            fieldState.error && "ring-2 ring-destructive"
-                          )}
-                          disabled={isLoading}
-                          onChange={(e) => {
-                            field.onChange(e);
-                            checkUsernameAvailability(e.target.value);
-                          }}
-                        />
-                      </FormControl>
-                      {field.value.length >= 3 && (
-                        <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                          {isCheckingUsername ? (
-                            <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-                          ) : usernameAvailable === true ? (
-                            <Check className="w-5 h-5 text-green-500" />
-                          ) : usernameAvailable === false ? (
-                            <X className="w-5 h-5 text-red-500" />
-                          ) : null}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                <FormMessage />
-                {usernameAvailable === false && (
-                  <p className="text-sm text-destructive">{t('auth.usernameTaken')}</p>
-                )}
+                <FormLabel>{usernameCopy.label}</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    dir="ltr"
+                    placeholder="ana_manuel"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    aria-describedby={usernameHelpId}
+                    className={cn(
+                      "px-3 h-12 rounded-xl bg-secondary/50 border-0 focus:ring-2 focus:ring-primary",
+                      usernameState.status === 'available' && "ring-2 ring-green-500",
+                      (usernameState.status === 'taken' || fieldState.error) && "ring-2 ring-destructive"
+                    )}
+                    disabled={isLoading}
+                    onChange={(e) => field.onChange(normalizeRegistrationUsername(e.target.value))}
+                  />
+                </FormControl>
+                <RegistrationUsernameGuidance id={usernameHelpId} value={field.value}
+                  status={usernameState.status} suggestions={usernameState.suggestions}
+                  disabled={isLoading} onSelect={field.onChange} />
+                {fieldState.error && usernameState.status === 'idle' && <p className="text-sm text-destructive">{usernameCopy.invalid}</p>}
               </FormItem>
             )}
           />
@@ -479,7 +454,7 @@ export function RegisterForm() {
           <Button
             type="submit"
             className="w-full h-12 rounded-xl bg-gradient-primary hover:opacity-90 transition-all text-white font-semibold shadow-md hover:shadow-lg mt-6"
-            disabled={isLoading || (!isInvitationSignup && (isCheckingUsername || usernameAvailable === false))}
+            disabled={isLoading || (!isInvitationSignup && (usernameState.status === 'checking' || usernameState.status === 'taken'))}
           >
             {isLoading ? (
               <>

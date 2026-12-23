@@ -5,6 +5,10 @@ import { legalLabel } from '@/i18n/legal-labels';
 import { onboardingImage } from '@/components/auth/onboarding-images';
 import { EntryLanguageSelector } from '@/components/auth/EntryLanguageSelector';
 import { PasswordRequirementList } from '@/components/auth/PasswordRequirementList';
+import { RegistrationUsernameGuidance } from '@/components/auth/RegistrationUsernameGuidance';
+import { useRegistrationUsername } from '@/hooks/useRegistrationUsername';
+import { registrationUsernameCopy } from '@/i18n/registration-username-copy';
+import { isValidRegistrationUsername, normalizeRegistrationUsername } from '@/lib/registration-username';
 import { businessDates } from '@/lib/business-dates';
 import { businessCopy } from '@/lib/business-entry';
 import { trustedCopy } from '@/features/trusted-invites/copy';
@@ -33,9 +37,7 @@ import {
    EyeOff,
    Loader2,
    Mail,
-   Lock,
-   AtSign,
-   X
+   Lock
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -173,12 +175,12 @@ export default function Onboarding() {
   const deadline = sessionStorage.getItem(holdKey+'-until');
   const [showPassword, setShowPassword] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
-  const [isCheckingUsername, setIsCheckingUsername] = useState(false);
-  const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
   const [customNeighborhood, setCustomNeighborhood] = useState('');
   const [residencePlan, setResidencePlan] = useState<ResidencePlan>({method:'later'});
 
   const [draftReady, setDraftReady] = useState(false);
+  const usernameState = useRegistrationUsername(username, displayName, !isAuthenticated && draftReady && currentStep === steps.length - 1);
+  const usernameCopy = registrationUsernameCopy(imageLanguage || 'pt');
   const [draftSaved, setDraftSaved] = useState<boolean | null>(null);
   const [resumedDraft, setResumedDraft] = useState(false);
   const restoredIdentity = useRef<string | null>(null);
@@ -199,7 +201,7 @@ export default function Onboarding() {
     const useDraftBirthday = draft && (draft.birthDay && draft.birthMonth && draft.birthYear || !birthday);
     setCurrentStep(user ? resumeOnboardingStep(draft, profile) : draft?.currentStep ?? 0);
     setDisplayName(draft?.displayName ?? profile?.display_name ?? '');
-    setUsername(draft?.username ?? profile?.username?.trim() ?? '');
+    setUsername(user ? draft?.username ?? profile?.username?.trim() ?? '' : normalizeRegistrationUsername(draft?.username ?? ''));
     setEmail(user?.email ?? draft?.email ?? '');
     setPassword('');
     setAccessCode(new URLSearchParams(search).get('ref') || draft?.inviteCode || invite);
@@ -212,7 +214,6 @@ export default function Onboarding() {
     setSelectedNeighborhood(draft?.neighborhood || profile?.neighborhood || '');
     setCustomNeighborhood(draft?.customNeighborhood ?? '');
     setBio(draft?.bio ?? profile?.bio ?? '');
-    setUsernameAvailable(null);
     setAvatarFile(null);
     setAvatarUrl(profile?.avatar_url ?? null);
     setResidencePlan({method:draft?.residenceMethod || 'later',administrative:draft?.administrative});
@@ -302,22 +303,6 @@ export default function Onboarding() {
     }
   };
 
-  // Check username availability
-  const checkUsernameAvailability = async (usernameVal: string) => {
-    if (usernameVal.length < 3) {
-      setUsernameAvailable(null);
-      return;
-    }
-    setIsCheckingUsername(true);
-    const { data } = await supabase
-      .from('public_profiles')
-      .select('username')
-      .eq('username', usernameVal.toLowerCase())
-      .single();
-    setUsernameAvailable(!data);
-    setIsCheckingUsername(false);
-  };
-
   // Password validation
   const passwordRequirements = [
     { met: /.{8,}/.test(password), label: t("auth.minCharacters") },
@@ -328,7 +313,7 @@ export default function Onboarding() {
 
   const isPasswordValid = passwordRequirements.every(req => req.met);
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  const isRegisterFormValid = displayName.length >= 2 && username.length >= 3 && isEmailValid && isPasswordValid && usernameAvailable !== false;
+  const isRegisterFormValid = displayName.length >= 2 && isValidRegistrationUsername(username) && isEmailValid && isPasswordValid && usernameState.status !== 'taken' && usernameState.status !== 'checking';
 
   // Final registration: create account + save all onboarding data
   const handleRegister = async () => {
@@ -363,7 +348,7 @@ export default function Onboarding() {
         }
         const { error } = await signUp(email, password, {
           display_name: displayName,
-          username: username.toLowerCase(),
+          username: normalizeRegistrationUsername(username),
           access_code: code,
           onboarding_draft: createSignupOnboarding({
             currentStep, displayName, username, email, inviteCode: accessCode,
@@ -1076,38 +1061,31 @@ export default function Onboarding() {
 
               {/* Username */}
               <div>
-                <label className="text-sm font-medium text-foreground mb-1.5 block">{t("auth.username")}</label>
-                <div className="relative">
-                  <AtSign className="absolute start-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                  <Input
-                    value={username}
-                    onChange={(e) => {
-                      setUsername(e.target.value);
-                      checkUsernameAvailability(e.target.value);
-                    }}
-                    placeholder={t("auth.usernamePlaceholder")}
-                    className={cn(
-                      "ps-10 pe-10 h-12 rounded-xl bg-secondary/50 border-0 focus:ring-2 focus:ring-primary",
-                      usernameAvailable === true && "ring-2 ring-green-500",
-                      usernameAvailable === false && "ring-2 ring-red-500"
-                    )}
-                    disabled={isRegistering}
-                  />
-                  {username.length >= 3 && (
-                    <div className="absolute end-3 top-1/2 -translate-y-1/2">
-                      {isCheckingUsername ? (
-                        <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
-                      ) : usernameAvailable === true ? (
-                        <Check className="w-5 h-5 text-green-500" />
-                      ) : usernameAvailable === false ? (
-                        <X className="w-5 h-5 text-red-500" />
-                      ) : null}
-                    </div>
+                <label htmlFor="onboarding-username" className="text-sm font-medium text-foreground mb-1.5 block">{usernameCopy.label}</label>
+                <Input
+                  id="onboarding-username"
+                  value={username}
+                  dir="ltr"
+                  onChange={(e) => setUsername(normalizeRegistrationUsername(e.target.value))}
+                  placeholder="ana_manuel"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  aria-describedby="onboarding-username-help"
+                  aria-invalid={usernameState.status === 'invalid' || usernameState.status === 'taken'}
+                  className={cn(
+                    "px-3 h-12 rounded-xl bg-secondary/50 border-0 focus:ring-2 focus:ring-primary",
+                    usernameState.status === 'available' && "ring-2 ring-green-500",
+                    (usernameState.status === 'taken' || usernameState.status === 'invalid') && "ring-2 ring-destructive"
                   )}
+                  disabled={isRegistering}
+                />
+                <div className="mt-2">
+                  <RegistrationUsernameGuidance id="onboarding-username-help" value={username}
+                    status={usernameState.status} suggestions={usernameState.suggestions}
+                    disabled={isRegistering} onSelect={setUsername} />
                 </div>
-                {usernameAvailable === false && (
-                  <p className="text-sm text-destructive mt-1">{t("auth.usernameTaken")}</p>
-                )}
               </div>
 
               {/* Email */}

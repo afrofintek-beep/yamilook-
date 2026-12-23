@@ -43,6 +43,13 @@ describe('invitation registration', () => {
     });
   });
 
+  it('accepts a pasted leading @ for new registrations without accepting emails as usernames', () => {
+    const schema = createRegisterSchema(false);
+    const values = { ...base, displayName: 'Ana Manuel', username: '@Ana_Manuel' };
+    expect(schema.parse(values).username).toBe('ana_manuel');
+    expect(schema.safeParse({ ...values, username: 'ana@example.com' }).success).toBe(false);
+  });
+
   it('retains profile metadata for the existing registration path', () => {
     expect(buildInvitationSignupMetadata(false, ' ab12cd34 ', ' Guest User ', 'Guest_User')).toEqual({
       access_code: 'AB12CD34',

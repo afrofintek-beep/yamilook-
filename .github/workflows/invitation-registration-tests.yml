@@ -6,6 +6,11 @@ on:
       - "src/components/auth/RegisterForm.tsx"
       - "src/lib/invitation-registration.ts"
       - "src/lib/invitation-registration.test.ts"
+      - "src/lib/registration-username*"
+      - "src/i18n/registration-username-copy*"
+      - "src/hooks/useRegistrationUsername*"
+      - "src/components/auth/RegistrationUsernameGuidance.tsx"
+      - "src/pages/Onboarding.tsx"
       - "src/lib/referral.ts"
       - "src/lib/referral.test.ts"
       - "src/lib/invite-delivery.ts"
@@ -56,6 +61,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm test -- src/lib/public-site.test.ts src/lib/invitation-registration.test.ts src/lib/referral.test.ts src/lib/invite-delivery.test.ts src/components/settings/InviteSheet.test.tsx src/components/settings/ContactInviteActions.test.tsx src/test/integration/auth.test.tsx --reporter=dot
+      - run: npm test -- src/lib/registration-username.test.ts src/i18n/registration-username-copy.test.ts src/hooks/useRegistrationUsername.test.ts --reporter=dot
       - run: node --test scripts/test-contact-invitations.mjs
       - run: npm test -- src/lib/trusted-account-login.test.ts src/features/trusted-invites src/components/admin/TrustedInvitesPanel.test.tsx src/components/admin/CampaignHub.test.tsx src/components/auth/LoginForm.trusted.test.tsx src/components/profile/ProfileEditSheet.test.tsx src/pages/Register.test.tsx src/test/integration/auth-hook.test.tsx --reporter=dot
       - run: node --test scripts/test-trusted-invitations.mjs
