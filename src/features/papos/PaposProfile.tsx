@@ -1,3 +1,4 @@
+import { cardUrl, hasNativeCardNFC, nativeCardNFC } from './card-nfc';
 import { QRCodeSVG } from 'qrcode.react';
 import { useContacts } from '@/hooks/useContacts';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -124,11 +125,6 @@ type CardWriter = new () => {
     options: { overwrite: false; signal: AbortSignal }): Promise<void>;
 };
 
-function cardUrl(id: string) {
-  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) return '';
-  return 'https://www.kosolola.com/papos-app/profile?card=' + id;
-}
-
 function TapCard({ id, name }: { id: string; name: string }) {
   const [variant,setVariant] = useState<Variant>('personal');
   const {data,refetch,isFetching,isError} = useQuery({
@@ -172,6 +168,8 @@ function CardFace({card,name,label}:{card:Card;name:string;label:string}) {
   const active = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [nativeAvailable, setNativeAvailable] = useState(false);
+  useEffect(() => { let live = true; void hasNativeCardNFC().then(value => { if (live) setNativeAvailable(value); }); return () => { live = false; }; }, []);
   useEffect(() => () => {
     active.current?.abort();
     active.current = null;
@@ -180,16 +178,24 @@ function CardFace({card,name,label}:{card:Card;name:string;label:string}) {
   if (!url) return null;
 
   async function write() {
-    if (!Reader || active.current || !url) return;
+    if ((!Reader && !nativeAvailable) || active.current || !url) return;
+    // Lifecycle actions unmount this face and cancel the session.
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
     setNotice(uiText("Aproxime um cartão NFC vazio."));
     const timer = window.setTimeout(() => controller.abort(), 30000);
     try {
-      await new Reader().write({ records: [{ recordType: 'url', data: url }] },
+      if (nativeAvailable) {
+        const cancel = () => { void nativeCardNFC.cancel().catch(() => undefined); };
+        controller.signal.addEventListener('abort', cancel, { once: true });
+        try {
+          const result = await nativeCardNFC.write({ url });
+          if (!result.verified) throw new Error('NFC verification failed');
+        } finally { controller.signal.removeEventListener('abort', cancel); }
+      } else await new Reader!().write({ records: [{ recordType: 'url', data: url }] },
         { overwrite: false, signal: controller.signal });
-      if (active.current === controller) setNotice(uiText("Perfil gravado. Leia o cartão para verificar."));
+      if (active.current === controller) setNotice(uiText(nativeAvailable ? "Cartão gravado e verificado." : "Perfil gravado. Leia o cartão para verificar."));
     } catch {
       if (active.current === controller) setNotice(uiText("Gravação interrompida. Use o código QR."));
     } finally {
@@ -225,9 +231,13 @@ function CardFace({card,name,label}:{card:Card;name:string;label:string}) {
       }}>{uiText("Exportar para impressão (SVG)")}</Button>
       <p className="text-sm">{uiText("Quem copiar esta ligação poderá consultar o perfil após iniciar sessão. O cartão não autoriza pagamentos nem revela o seu endereço AFROLOC.")}</p>
       <input readOnly value={url} aria-label="KOSOLOLA TAP URL" onFocus={e => e.target.select()} className="w-full min-w-0 bg-muted rounded p-2 text-xs" />
-      {Reader && window.isSecureContext ? <Button type="button" onClick={() => busy ? active.current?.abort() : void write()}>
+      {nativeAvailable || (Reader && window.isSecureContext) ? <Button type="button" onClick={() => busy ? active.current?.abort() : void write()}>
         {busy ? uiText("Cancelar") : uiText("Gravar cartão NFC vazio")}
       </Button> : <p className="text-sm">{uiText("Use o QR ou copie a ligação para um gravador NFC.")}</p>}
+      {typeof navigator.share === 'function' && <Button variant="outline" onClick={async () => {
+        try { await navigator.share({ title: 'KOSOLOLA TAP', url }); }
+        catch (error) { if (!(error instanceof Error && error.name === 'AbortError')) toast({ title: uiText("Seleccione e copie a ligação.") }); }
+      }}>{uiText("Partilhar cartão")}</Button>}
       <p role="status" className="text-sm">{notice}</p>
       <Button type="button" variant="outline" onClick={async () => {
         try {

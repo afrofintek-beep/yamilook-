@@ -54,7 +54,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test tests/native-push/*.test.mjs
-      - run: npx vitest run src/features/native-push/client.test.ts src/components/calls/ActiveCallProvider.test.tsx
+      - run: npx vitest run src/features/papos/card-nfc.test.ts src/features/native-push/client.test.ts src/components/calls/ActiveCallProvider.test.tsx
       - name: Prepare independent native project
         run: bash scripts/prepare-kosolola-ios.sh
       - name: Compile unsigned iOS app

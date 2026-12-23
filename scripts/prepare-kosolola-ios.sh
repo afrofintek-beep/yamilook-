@@ -49,9 +49,16 @@ metadata['UIBackgroundModes'] = sorted(set(metadata.get('UIBackgroundModes', [])
 app_delegate = base/'AppDelegate.swift'
 source = app_delegate.read_text()
 assert 'controller.bridge?.registerPluginInstance(YamilookVibrationPlugin())' in source
-source = source.replace('controller.bridge?.registerPluginInstance(YamilookVibrationPlugin())', 'controller.bridge?.registerPluginInstance(YamilookVibrationPlugin())\n            controller.bridge?.registerPluginInstance(KosololaCallKitPlugin())')
+source = source.replace('controller.bridge?.registerPluginInstance(YamilookVibrationPlugin())', 'controller.bridge?.registerPluginInstance(YamilookVibrationPlugin())\n            controller.bridge?.registerPluginInstance(KosololaCallKitPlugin())\n            controller.bridge?.registerPluginInstance(KosololaNFCPlugin())')
 source = source.replace('        return true\n    }', '        KosololaCallCoordinator.shared.restore()\n        return true\n    }', 1)
-app_delegate.write_text(source + '\n' + Path('scripts/kosolola-ios/CallKitBridge.swift').read_text())
+app_delegate.write_text(source + '\n' + Path('scripts/kosolola-ios/CallKitBridge.swift').read_text() + '\n' + Path('scripts/kosolola-ios/NFCBridge.swift').read_text())
+metadata['NFCReaderUsageDescription'] = 'Gravar e verificar o seu cartão KOSOLOLA numa etiqueta NFC.'
+entitlements = base/'App.entitlements'
+with entitlements.open('rb') as f:
+    capabilities = plistlib.load(f)
+capabilities['com.apple.developer.nfc.readersession.formats'] = ['TAG']
+with entitlements.open('wb') as f:
+    plistlib.dump(capabilities, f)
 for key in ('NSCameraUsageDescription','NSMicrophoneUsageDescription','NSLocationWhenInUseUsageDescription'):
     metadata[key] = metadata[key].replace('Yamilook','KOSOLOLA')
 with plist.open('wb') as f:
