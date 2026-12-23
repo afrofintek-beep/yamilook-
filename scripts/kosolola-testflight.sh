@@ -61,6 +61,8 @@ if (profile.get('ProvisionedDevices') or profile.get('ProvisionsAllDevices') or
     sys.exit('Use an App Store distribution provisioning profile.')
 if entitlements.get('aps-environment') != 'production':
     sys.exit('Enable Push Notifications on com.kosolola.app and renew KOSOLOLA_APP_STORE_PROFILE_BASE64 for production APNs.')
+if 'TAG' not in entitlements.get('com.apple.developer.nfc.readersession.formats', []):
+    sys.exit('Enable NFC Tag Reading on com.kosolola.app and renew the KOSOLOLA App Store provisioning profile.')
 expiration = profile['ExpirationDate'].replace(tzinfo=datetime.timezone.utc)
 if expiration <= datetime.datetime.now(datetime.timezone.utc):
     sys.exit('The Apple provisioning profile has expired.')
