@@ -56,3 +56,13 @@ Apply the migration to staging first, then repeat both directions of the device 
 Final local validation: web build and TypeScript passed. The global UI-source coverage
 check reports eight pre-existing dynamic calls in MentorDialogue, PaposProfile and
 AdminMentors; none are in the new KUMOSI files. The KUMOSI tests still pass.
+
+## Canonical diagonal symbol
+
+The approved KUMOSI mark places the dark figure upper-left and the lighter figure
+lower-right, joined by two curved arcs. `public/kumosi/symbol.svg` is the shared
+vector artwork for the interface and future communications. `KumosiSymbol` uses
+that asset in the pilot header and profile entry. Its square viewBox prevents
+stretching in iOS, Android and web bundles. It is decorative beside translated
+text; no interface wording is baked into the artwork. The KOSOLOLA corporate logo
+is unchanged. Earlier generated boards are historical proposals, not current assets.

@@ -1,3 +1,4 @@
+import { KumosiSymbol } from '@/features/kumosi/KumosiSymbol';
 import { cardUrl, hasNativeCardNFC, nativeCardNFC } from './card-nfc';
 import { QRCodeSVG } from 'qrcode.react';
 import { useContacts } from '@/hooks/useContacts';
@@ -143,7 +144,7 @@ function TapCard({ id, name }: { id: string; name: string }) {
   }
   return <section className="rounded-xl border p-3 space-y-3">
     <strong>AFROFINTEK CARD</strong>
-    <Button asChild className="w-full"><Link to="/kumosi">KUMOSI · {uiText("Ligar por perto")}</Link></Button>
+    <Button asChild className="w-full"><Link to="/kumosi"><KumosiSymbol compact />KUMOSI · {uiText("Ligar por perto")}</Link></Button>
     <select className="w-full rounded bg-muted p-2" aria-label="AFROFINTEK CARD" disabled={changing} value={variant} onChange={e=>setVariant(e.target.value as Variant)}>
       {Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
     </select>
