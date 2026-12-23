@@ -8,12 +8,18 @@ on:
       - 'capacitor.config.ts'
       - '.github/workflows/kumosi.yml'
   workflow_dispatch:
+    inputs:
+      device_test:
+        description: Build installable APK with the authorised backend
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.device_test && 'ios-testflight' || null }}
     env:
       VITE_SUPABASE_URL: https://example.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: build-validation-only
@@ -36,11 +42,23 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0 build-tools;36.0.0'
       - run: npm ci
       - run: npx vitest run src/features/kumosi/
-      - run: bash scripts/prepare-kosolola-android.sh
+      - name: Prepare Android assets
+        env:
+          DEVICE_TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.device_test }}
+          TEST_BACKEND_URL: ${{ vars.VITE_SUPABASE_URL }}
+          TEST_BACKEND_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [[ "$DEVICE_TEST" == true ]]; then
+            : "${TEST_BACKEND_URL:?Missing authorised backend URL}"
+            : "${TEST_BACKEND_KEY:?Missing public backend key}"
+            export VITE_SUPABASE_URL="$TEST_BACKEND_URL"
+            export VITE_SUPABASE_PUBLISHABLE_KEY="$TEST_BACKEND_KEY"
+          fi
+          bash scripts/prepare-kosolola-android.sh
       - run: ./gradlew --no-daemon :app:assembleDebug
         working-directory: android
       - uses: actions/upload-artifact@v4
         with:
-          name: kosolola-kumosi-compile-preview
+          name: kosolola-kumosi-${{ inputs.device_test && 'device-test' || 'compile-preview' }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
