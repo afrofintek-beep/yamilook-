@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeRegistrationUsername } from './registration-username';
 
 const invitationCodePattern = /^[a-z0-9]{4,16}$/i;
 
@@ -17,7 +18,7 @@ export function createRegisterSchema(invitationLink: boolean) {
   return z.object({
     accessCode: accessCodeSchema,
     displayName: z.string(),
-    username: z.string(),
+    username: z.string().transform(normalizeRegistrationUsername),
     email: z.string().email('Please enter a valid email address'),
     password: z
       .string()
@@ -54,6 +55,6 @@ export function buildInvitationSignupMetadata(
   return {
     access_code: code.trim().toUpperCase(),
     display_name: displayName.trim(),
-    username: username.trim().toLowerCase(),
+    username: normalizeRegistrationUsername(username),
   };
 }
