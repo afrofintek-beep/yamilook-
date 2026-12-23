@@ -11,3 +11,48 @@ Entry point is /papos-app/kumosi and the KUMOSI button in the user's profile. iO
 Build validation uses scripts/prepare-kosolola-ios.sh and scripts/prepare-kosolola-android.sh. CI APKs use example.supabase.co and are compile evidence only, not functional test releases. Runtime validation requires authorised backend configuration, an applied AFROFINTEK CARD migration, two real test accounts and physical devices. No server migration or production release is included in this PR. Native system error messages use the app's Portuguese UI fallback. Full localisation and iOS/Android physical interoperability remain release validations.
 
 Physical acceptance must cover both directions (iPhone hosting / Android scanning, then reverse), permission denial, Bluetooth off, cancellation, foreground/background, two-minute timeout, three model variants, wrong person rejection, suspended/revoked card, duplicate request, blocked contact, recipient refusal and acceptance, and successful visibility of the resulting contact on both accounts. A QR scan must resolve to the same profile. This implementation does not claim offline contact creation or automatic NFC phone-to-phone exchange.
+
+## Authorised pilot and tonal identity (December 2026)
+
+The new AccessGate denies access on missing migration, failed status request, pending,
+expired, denied or suspended approval. Administrators manage requests from the KUMOSI
+screen (including when they themselves have no pilot grant). Approval lasts 30 days;
+renewal uses the same approval action. Decisions are audited server-side. Revocation
+is represented by suspension, which removes sessions and blocks new ones. Existing
+contacts are retained. Status refresh runs every 15 seconds; server operations always
+check current grants. Both parties require approval. The server issues a random
+120-second session UUID for Bluetooth instead of broadcasting the durable card token.
+The native 16-byte transport is unchanged. Session lookup, active-card state, blocks,
+expiry and explicit contact submission are checked on the server. Incoming cross
+requests are never auto-accepted. The existing consent/acceptance flow remains.
+
+Ordinary card QR/links remain outside this pilot permission, as do normal contact
+requests. IMPORTANT: earlier native KUMOSI builds broadcast durable card links and
+cannot be retroactively made permission-aware by this migration. Retire the old
+TestFlight/build distribution before a controlled pilot; do not claim universal
+restriction while old builds remain usable. The new Bluetooth protocol intentionally
+does not resolve legacy card tokens. No production migration or release was performed.
+
+The interface uses the approved teal tonal concept, a vector human connection icon,
+Bluetooth and proximity-pin action icons, wrapping buttons and RTL for Arabic. The
+pin is a metaphor; no GPS coordinates are read. Brand names remain unchanged. The
+KOSOLOLA name is a plain-text endorsement, not a newly traced official logo. Production
+brand exports still need the official master. No generated presentation is embedded
+as UI. Native OS controls follow the OS language; the custom iOS Bluetooth permission
+usage description is still Portuguese and needs localized InfoPlist resources before
+a fully multilingual native release. Custom native errors are mapped to translated
+application messages.
+
+All KUMOSI application copy is supplied for the ten enabled languages: pt, en, fr,
+ar, am, sw, ln, yo, sn, zu. Translation presence tests are not linguistic certification;
+native-speaker review, especially am/ln/yo/sn/zu, remains required before release.
+kmb/umb/kg remain unavailable under the application's existing rollout policy.
+
+Local checks: 14 Vitest cases (access gate, exchange, locale coverage) and a PGlite
+integration test with anonymous access, two users and an administrator. Physical
+Bluetooth, assistive technology and on-device typography are not verified by these.
+Apply the migration to staging first, then repeat both directions of the device matrix.
+
+Final local validation: web build and TypeScript passed. The global UI-source coverage
+check reports eight pre-existing dynamic calls in MentorDialogue, PaposProfile and
+AdminMentors; none are in the new KUMOSI files. The KUMOSI tests still pass.
