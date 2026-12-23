@@ -1,0 +1,46 @@
+name: KUMOSI Android and contact exchange
+on:
+  pull_request:
+    paths:
+      - 'src/features/kumosi/**'
+      - 'android/**'
+      - 'scripts/prepare-kosolola-android.sh'
+      - 'capacitor.config.ts'
+      - '.github/workflows/kumosi.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: build-validation-only
+      KOSOLOLA_ANDROID: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0 build-tools;36.0.0'
+      - run: npm ci
+      - run: npx vitest run src/features/kumosi/
+      - run: bash scripts/prepare-kosolola-android.sh
+      - run: ./gradlew --no-daemon :app:assembleDebug
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kosolola-kumosi-compile-preview
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
