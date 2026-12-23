@@ -408,7 +408,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
     <ActiveCallContext.Provider value={contextValue}>
       <GroupConferenceProvider directBusy={isInCall || starting || answering}>
       {children}
-      {import.meta.env.VITE_KOSOLOLA_IOS === 'true' && <CallKitRuntime currentCallId={currentCallId} busy={isInCall || starting || answering || !!webRTC.heldId} incomingId={incomingCall?.id ?? null} onRinging={ids=>setNativeRinging(prev=>prev.join(',')===ids.join(',')?prev:ids)} onAnswer={async call=>{const ok=await joinCall(call.id,call.type,call.initiator_id);if(ok){setIncomingCall(null);navigate(`/call/${call.id}`);}return ok;}} onDecline={async call=>{await declineCall(call.id,call.initiator_id);if(incomingCall?.id===call.id)setIncomingCall(null);}} onEnd={endCurrentCall} muted={webRTCState.isMuted} onMute={toggleMute}/>}
+      <CallKitRuntime currentCallId={currentCallId} busy={isInCall || starting || answering || !!webRTC.heldId} incomingId={incomingCall?.id ?? null} onRinging={ids=>setNativeRinging(prev=>prev.join(',')===ids.join(',')?prev:ids)} onAnswer={async call=>{const ok=await joinCall(call.id,call.type,call.initiator_id);if(ok){setIncomingCall(null);navigate(`/call/${call.id}`);}return ok;}} onDecline={async call=>{await declineCall(call.id,call.initiator_id);if(incomingCall?.id===call.id)setIncomingCall(null);}} onEnd={endCurrentCall} muted={webRTCState.isMuted} onMute={toggleMute}/>
       {webRTC.heldId && <Button className="fixed bottom-24 left-3 z-[100]" disabled={answering || switching} onClick={async () => {
         setSwitching(true);
         try {

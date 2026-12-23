@@ -29,7 +29,7 @@ Deno.serve(async req => {
       if (error) throw error;
       return reply({ ok: true });
     }
-    if (kosolola && (action === 'message-preference' || action === 'voip-token')) {
+    if ((kosolola && action === 'message-preference') || action === 'voip-token') {
       if(body.expectedUserId !== user.id) return reply({ error: 'session_changed' },409);
       if(action==='message-preference' && typeof body.enabled!=='boolean') return reply({error:'preference'},400);
       if(action==='voip-token' && body.token!==null && !deviceToken(body.token)) return reply({error:'token'},400);
@@ -42,7 +42,7 @@ Deno.serve(async req => {
     if (action === 'status') {
       const { data, error } = await db.from('native_call_devices').select('id,message_alerts,voip_token').eq('user_id', user.id).eq('session_id', session).eq('app_bundle_id', topic).gt('expires_at', new Date().toISOString()).maybeSingle();
       if (error) throw error;
-      return reply({ enabled: !!data && !!apnsConfig(topic), configured: !!apnsConfig(topic), ...(kosolola ? { messages: data?.message_alerts === true, voip: !!data?.voip_token } : {}) });
+      return reply({ enabled: !!data && !!apnsConfig(topic), configured: !!apnsConfig(topic), voip: !!data?.voip_token, ...(kosolola ? { messages: data?.message_alerts === true } : {}) });
     }
     if (action === 'subscribe') {
       if (!apnsConfig(topic)) return reply({ error: 'not_configured' }, 503);
@@ -79,9 +79,9 @@ Deno.serve(async req => {
         const { token, topic: claimedTopic } = claimed;
         try {
           // The original locked claim rechecks session, recipient, block and call eligibility.
-          // Fetch the VoIP token after the claim; only KOSOLOLA can have one.
-          if (claimedTopic === 'com.kosolola.app' && !call.is_group_call && deviceToken(claimed.voip_token)) {
-            const voip = await sendVoipAlert(claimed.voip_token, call.id, Date.parse(call.created_at)+90000, call.type==='video');
+          // Fetch the VoIP token after the claim for the recipient's verified bundle.
+          if (appTopic(claimedTopic) && !call.is_group_call && deviceToken(claimed.voip_token)) {
+            const voip = await sendVoipAlert(claimed.voip_token, call.id, Date.parse(call.created_at)+90000, call.type==='video', claimedTopic).catch(() => ({sent:false, expired:false}));
             if(voip.sent) {sent++; continue;}
             if(voip.expired) await db.from('native_call_devices').update({voip_token:null}).eq('id',device.id).eq('voip_token',claimed.voip_token);
           }

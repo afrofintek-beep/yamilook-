@@ -85,7 +85,8 @@ export function NativePushSettings() {
         catch(e){setError(e instanceof Error?e.message:'Não foi possível actualizar.');}
         finally{setBusy(false);}
       }}>{messages ? 'Desactivar notificações de mensagens' : 'Activar notificações de mensagens'}</Button>
-      {callKitSupported() && <>
+    </>}
+    {enabled && callKitSupported() && <>
         <p className="text-sm">CallKit (piloto): apresenta chamadas no ecrã nativo do iPhone. Pode ser necessário desbloquear e abrir a aplicação para ligar o áudio.</p>
         <Button variant="outline" disabled={busy} onClick={async ()=>{
           setBusy(true);setError('');
@@ -94,7 +95,6 @@ export function NativePushSettings() {
           finally{setBusy(false);}
         }}>{callKit ? 'Desactivar CallKit' : 'Activar CallKit (piloto)'}</Button>
         {callKit && <p className="text-xs">{voipRegistered ? 'Registo VoIP confirmado pelo servidor.' : 'A aguardar registo VoIP. Volta às definições para verificar.'}</p>}
-      </>}
     </>}
     {error && <p role="alert">{error}</p>}
   </section>;
