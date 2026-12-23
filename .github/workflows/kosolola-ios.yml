@@ -27,7 +27,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [validate, upload-testflight]
+        options: [validate, upload-testflight, kumosi-staging]
         default: validate
       version:
         type: string
@@ -56,7 +56,30 @@ jobs:
       - run: npm ci
       - run: node --test tests/native-push/*.test.mjs
       - run: npx vitest run src/features/kumosi/ src/features/papos/card-nfc.test.ts src/features/native-push/client.test.ts src/components/calls/ActiveCallProvider.test.tsx
+      - name: Prepare isolated KUMOSI pilot and check native resources
+        if: github.head_ref == 'pilot/kumosi-ios-staging-20261223' || inputs.operation == 'kumosi-staging'
+        env:
+          VITE_SUPABASE_PROJECT_ID: dvagmwmmuvheexhgtbys
+          VITE_SUPABASE_URL: https://dvagmwmmuvheexhgtbys.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Q85L4qYdOu3MYzsPbvbn4A_Nc0b3RO5
+        run: |
+          set -eu
+          bash scripts/prepare-kosolola-ios.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, subprocess
+          root = Path('ios-kosolola/App/App')
+          for lang in 'pt en fr ar am sw ln yo sn zu'.split():
+              file = root / (lang+'.lproj') / 'InfoPlist.strings'
+              subprocess.run(['plutil','-lint',str(file)],check=True)
+              assert 'NSBluetoothAlwaysUsageDescription' in file.read_text()
+          js = [p.read_bytes() for p in (root/'public/assets').glob('*.js')]
+          for name in ['VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY']:
+              assert any(os.environ[name].encode() in data for data in js), name
+          assert not any(b'rfayqekonkovfbkwjjum.supabase.co' in data for data in js), 'Production URL found'
+          PY
       - name: Prepare independent native project
+        if: github.head_ref != 'pilot/kumosi-ios-staging-20261223' && inputs.operation != 'kumosi-staging'
         run: bash scripts/prepare-kosolola-ios.sh
       - name: Compile unsigned iOS app
         run: |
@@ -66,7 +89,7 @@ jobs:
         run: git diff --exit-code
 
   testflight:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'upload-testflight'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.operation == 'upload-testflight' || inputs.operation == 'kumosi-staging')
     runs-on: macos-26
     timeout-minutes: 40
     environment: ios-testflight
@@ -86,7 +109,30 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Prepare isolated KUMOSI pilot and check native resources
+        if: github.head_ref == 'pilot/kumosi-ios-staging-20261223' || inputs.operation == 'kumosi-staging'
+        env:
+          VITE_SUPABASE_PROJECT_ID: dvagmwmmuvheexhgtbys
+          VITE_SUPABASE_URL: https://dvagmwmmuvheexhgtbys.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Q85L4qYdOu3MYzsPbvbn4A_Nc0b3RO5
+        run: |
+          set -eu
+          bash scripts/prepare-kosolola-ios.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, subprocess
+          root = Path('ios-kosolola/App/App')
+          for lang in 'pt en fr ar am sw ln yo sn zu'.split():
+              file = root / (lang+'.lproj') / 'InfoPlist.strings'
+              subprocess.run(['plutil','-lint',str(file)],check=True)
+              assert 'NSBluetoothAlwaysUsageDescription' in file.read_text()
+          js = [p.read_bytes() for p in (root/'public/assets').glob('*.js')]
+          for name in ['VITE_SUPABASE_URL','VITE_SUPABASE_PUBLISHABLE_KEY']:
+              assert any(os.environ[name].encode() in data for data in js), name
+          assert not any(b'rfayqekonkovfbkwjjum.supabase.co' in data for data in js), 'Production URL found'
+          PY
       - name: Build and sync web assets
+        if: inputs.operation == 'upload-testflight'
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
