@@ -38,8 +38,10 @@ Bluetooth and proximity-pin action icons, wrapping buttons and RTL for Arabic. T
 pin is a metaphor; no GPS coordinates are read. Brand names remain unchanged. The
 KOSOLOLA name is a plain-text endorsement, not a newly traced official logo. Production
 brand exports still need the official master. No generated presentation is embedded
-as UI. Native OS permission dialogues follow the OS language; custom native errors
-are mapped to the translated application messages.
+as UI. Native OS controls follow the OS language; the custom iOS Bluetooth permission
+usage description is still Portuguese and needs localized InfoPlist resources before
+a fully multilingual native release. Custom native errors are mapped to translated
+application messages.
 
 All KUMOSI application copy is supplied for the ten enabled languages: pt, en, fr,
 ar, am, sw, ln, yo, sn, zu. Translation presence tests are not linguistic certification;
@@ -50,3 +52,7 @@ Local checks: 14 Vitest cases (access gate, exchange, locale coverage) and a PGl
 integration test with anonymous access, two users and an administrator. Physical
 Bluetooth, assistive technology and on-device typography are not verified by these.
 Apply the migration to staging first, then repeat both directions of the device matrix.
+
+Final local validation: web build and TypeScript passed. The global UI-source coverage
+check reports eight pre-existing dynamic calls in MentorDialogue, PaposProfile and
+AdminMentors; none are in the new KUMOSI files. The KUMOSI tests still pass.
