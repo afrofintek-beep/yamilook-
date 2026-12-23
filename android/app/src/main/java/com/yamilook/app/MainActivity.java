@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(CallCapturePlugin.class);
+        registerPlugin(KumosiPlugin.class);
         registerPlugin(YamilookVibrationPlugin.class);
         super.onCreate(savedInstanceState);
     }

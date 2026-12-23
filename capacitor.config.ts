@@ -21,5 +21,5 @@ const kosolola: CapacitorConfig = {
   server: { appStartPath: '/papos-app/index.html', cleartext: false },
 };
 
-export default process.env.KOSOLOLA_IOS === '1' ? kosolola : config;
+export default (process.env.KOSOLOLA_IOS === '1' || process.env.KOSOLOLA_ANDROID === '1') ? kosolola : config;
 

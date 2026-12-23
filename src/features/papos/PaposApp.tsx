@@ -39,6 +39,7 @@ const Call = lazy(() => import('@/pages/Call'));
 const Status = lazy(() => import('@/pages/Status'));
 const JoinGroup = lazy(() => import('@/pages/JoinGroup'));
 const PaposSettings = lazy(() => import('./PaposSettings'));
+const Kumosi = lazy(() => import('@/features/kumosi/Kumosi'));
 const PaposProfile = lazy(() => import('./PaposProfile'));
 const ActiveCallProvider = lazy(() => import('@/components/calls/ActiveCallProvider').then(module => ({ default: module.ActiveCallProvider })));
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false } } });
@@ -108,6 +109,7 @@ function PaposRuntime() {
       <Route path="/call/:callId" element={<Call />} />
       <Route path="/status" element={<Status />} />
       <Route path="/settings" element={<PaposSettings />} />
+      <Route path="/kumosi" element={<Kumosi />} />
       <Route path="/profile" element={<PaposProfile />} />
       <Route path="/perfil" element={<Navigate to="/profile" replace />} />
       <Route path="/profile/:userId" element={<PaposProfile />} />
