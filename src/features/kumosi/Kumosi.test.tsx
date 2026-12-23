@@ -53,3 +53,19 @@ it('web fallback never attempts native permissions or fake discovery', async () 
  mock.native=false;mount();await screen.findByRole('option',{name:'Pessoal'});
  expect(screen.queryByText('Procurar por perto')).toBeNull();expect(mock.start).not.toHaveBeenCalled();
 });
+it('rejects a suspended card without revealing a peer or sending a request', async () => {
+ mount();await screen.findByRole('option',{name:'Pessoal'});mock.rpc.mockResolvedValue({data:null,error:null});
+ fireEvent.change(screen.getByLabelText('Ligação do cartão'),{target:{value:'https://www.kosolola.com/papos-app/profile?card='+other}});
+ fireEvent.click(screen.getByText('Abrir cartão'));await screen.findByText('Não foi possível verificar o cartão. Verifique a Internet ou tente outro cartão activo.');
+ expect(mock.profile).not.toHaveBeenCalled();expect(mock.send).not.toHaveBeenCalled();
+});
+it('ignores a radio result received after explicit stop', async () => {
+ mount();await screen.findByRole('option',{name:'Pessoal'});fireEvent.click(screen.getByText('Procurar por perto'));
+ await waitFor(() => expect(mock.start).toHaveBeenCalled());fireEvent.click(screen.getByText('Parar'));
+ await waitFor(() => expect(screen.queryByText('Parar')).toBeNull());
+ act(() => mock.listener({kind:'token',token:other}));expect(mock.profile).not.toHaveBeenCalled();expect(mock.send).not.toHaveBeenCalled();
+});
+it('handles denied Bluetooth without claiming discovery or sending contacts', async () => {
+ mock.start.mockRejectedValue(new Error('Permission denied'));mount();await screen.findByRole('option',{name:'Pessoal'});
+ fireEvent.click(screen.getByText('Procurar por perto'));await screen.findByText('Não foi possível iniciar. Verifique Bluetooth, permissões e ligação à Internet.');expect(mock.send).not.toHaveBeenCalled();
+});

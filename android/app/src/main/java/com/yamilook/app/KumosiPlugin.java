@@ -51,6 +51,7 @@ public class KumosiPlugin extends Plugin {
             String mode = call.getString("mode");
             if(!"host".equals(mode) && !"scan".equals(mode)) { call.reject("Invalid mode"); return; }
             pending = call.getCallbackId();
+            if(Build.VERSION.SDK_INT < 31 && "host".equals(mode)) { begin(call); return; }
             String alias = Build.VERSION.SDK_INT >= 31 ? mode : "legacy";
             if(getPermissionState(alias) != PermissionState.GRANTED) requestPermissionForAlias(alias,call,"permissionResult");
             else begin(call);
