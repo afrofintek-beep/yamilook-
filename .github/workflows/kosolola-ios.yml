@@ -57,7 +57,7 @@ jobs:
       - run: node --test tests/native-push/*.test.mjs
       - run: npx vitest run src/features/kumosi/ src/features/papos/card-nfc.test.ts src/features/native-push/client.test.ts src/components/calls/ActiveCallProvider.test.tsx
       - name: Prepare isolated KUMOSI pilot and check native resources
-        if: github.event_name == 'pull_request' || inputs.operation == 'kumosi-staging'
+        if: github.head_ref == 'pilot/kumosi-ios-staging-20261223' || inputs.operation == 'kumosi-staging'
         env:
           VITE_SUPABASE_PROJECT_ID: dvagmwmmuvheexhgtbys
           VITE_SUPABASE_URL: https://dvagmwmmuvheexhgtbys.supabase.co
@@ -79,7 +79,7 @@ jobs:
           assert not any(b'rfayqekonkovfbkwjjum.supabase.co' in data for data in js), 'Production URL found'
           PY
       - name: Prepare independent native project
-        if: github.event_name != 'pull_request' && inputs.operation != 'kumosi-staging'
+        if: github.head_ref != 'pilot/kumosi-ios-staging-20261223' && inputs.operation != 'kumosi-staging'
         run: bash scripts/prepare-kosolola-ios.sh
       - name: Compile unsigned iOS app
         run: |
@@ -110,7 +110,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Prepare isolated KUMOSI pilot and check native resources
-        if: github.event_name == 'pull_request' || inputs.operation == 'kumosi-staging'
+        if: github.head_ref == 'pilot/kumosi-ios-staging-20261223' || inputs.operation == 'kumosi-staging'
         env:
           VITE_SUPABASE_PROJECT_ID: dvagmwmmuvheexhgtbys
           VITE_SUPABASE_URL: https://dvagmwmmuvheexhgtbys.supabase.co
