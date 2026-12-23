@@ -76,6 +76,7 @@ if contents.count('CODE_SIGN_ENTITLEMENTS = App/App.entitlements;') != 2:
 project.write_text(contents)
 PY
 
+python3 scripts/kosolola-ios/permissions.py
 # Use KOSOLOLA's existing brand asset, opaque and 1024x1024 for the app icon.
 icon="ios-kosolola/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"
 sips -s format jpeg -s formatOptions best public/papos-app/kosolola-icon-512.png --out "$temp/icon.jpg" >/dev/null
