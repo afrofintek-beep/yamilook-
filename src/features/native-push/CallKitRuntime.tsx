@@ -17,6 +17,11 @@ type Props = {
  incomingId:string|null;
 };
 export function CallKitRuntime(props:Props) {
+ if (!callKitSupported()) return null;
+ return <NativeCallKitRuntime {...props}/>;
+}
+
+function NativeCallKitRuntime(props:Props) {
  const {user}=useAuth();
  const latest=useRef(props);latest.current=props;
  const accepted=useRef<string|null>(null);

@@ -49,7 +49,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - run: VITE_YAMILOOK_CALLKIT=true npm run build
       - run: npx --no-install cap sync ios
       - run: python3 scripts/yamilook-callkit.py
       - name: Compile unsigned iOS app
@@ -86,7 +86,7 @@ jobs:
         run: |
           : "${VITE_SUPABASE_URL:?Set VITE_SUPABASE_URL in the ios-testflight environment}"
           : "${VITE_SUPABASE_PUBLISHABLE_KEY:?Set the public Supabase key in the ios-testflight environment}"
-          npm run build
+          VITE_YAMILOOK_CALLKIT=true npm run build
           npx --no-install cap sync ios
           python3 scripts/yamilook-callkit.py
       - name: Install Apple distribution signing assets
