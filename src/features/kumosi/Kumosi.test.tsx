@@ -6,6 +6,7 @@ vi.mock('./bridge', async importOriginal => ({ ...(await importOriginal<any>()),
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }));
 vi.mock('@/hooks/useContacts', () => ({ useContacts: () => ({ contacts: [], friendRequests: mock.incoming, sendFriendRequest: mock.send, acceptFriendRequest: mock.accept, rejectFriendRequest: mock.reject }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: mock.rpc, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: mock.profile }) }) }) } }));
+vi.mock('./Access', () => ({ AccessGate: ({children}: any) => children, exchange: async(op:string, ref_id?:string) => {const r=await mock.rpc('kumosi_exchange',{op,ref_id});if(r.error)throw r.error;return r.data;} }));
 import Kumosi from './Kumosi';
 import { validToken, tokenFromLink } from './bridge';
 const token = '11111111-1111-4111-8111-111111111111';
@@ -15,7 +16,7 @@ beforeEach(() => {
  vi.clearAllMocks(); mock.native = true; mock.incoming = []; mock.listener = null;
  mock.start.mockResolvedValue(undefined); mock.stop.mockResolvedValue(undefined); mock.connect.mockResolvedValue(undefined);
  mock.send.mockResolvedValue({ error: null }); mock.accept.mockResolvedValue({ error: null }); mock.reject.mockResolvedValue({ error: null });
- mock.rpc.mockImplementation(async (_: string, args: any) => ({ data: args.op === 'list' ? [{ token, state: 'active', variant: 'personal' }] : args.ref_id === token ? 'alice' : 'bob', error: null }));
+ mock.rpc.mockImplementation(async (_: string, args: any) => ({ data: args.op === 'host' ? token : args.op === 'request' ? true : args.op === 'list' ? [{ token, state: 'active', variant: 'personal' }] : args.ref_id === token ? 'alice' : 'bob', error: null }));
  mock.profile.mockResolvedValue({ data: { id: 'bob', username: 'bob', display_name: 'Bruno' }, error: null });
 });
 it('rejects malformed links without navigating to arbitrary destinations', () => {
@@ -35,13 +36,12 @@ it('does not create contact on discovery or profile resolution; requires explici
  act(() => mock.listener({kind:'found',id:'device'}));fireEvent.click(await screen.findByText('Ver cartão 1'));
  await waitFor(() => expect(mock.connect).toHaveBeenCalledWith({id:'device'}));
  act(() => mock.listener({kind:'token',token:other}));await screen.findByText('Bruno');expect(mock.send).not.toHaveBeenCalled();
- fireEvent.click(screen.getByText('Confirmar e pedir contacto'));await waitFor(() => expect(mock.send).toHaveBeenCalledWith('bob'));
+ fireEvent.click(screen.getByText('Confirmar e pedir contacto'));await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith('kumosi_exchange',{op:'request',ref_id:other}));
 });
 it('revoked cards cannot send contact requests', async () => {
  mount();await screen.findByRole('option',{name:'Pessoal'});
- fireEvent.change(screen.getByLabelText('Ligação do cartão'),{target:{value:'https://www.kosolola.com/papos-app/profile?card='+other}});
- fireEvent.click(screen.getByText('Abrir cartão'));await screen.findByText('Bruno');
- mock.rpc.mockResolvedValue({data:null,error:null});fireEvent.click(screen.getByText('Confirmar e pedir contacto'));
+ fireEvent.click(screen.getByText('Procurar por perto'));await waitFor(()=>expect(mock.start).toHaveBeenCalled());act(()=>mock.listener({kind:'token',token:other}));await screen.findByText('Bruno');
+ mock.rpc.mockResolvedValue({data:null,error:new Error('revoked')});fireEvent.click(screen.getByText('Confirmar e pedir contacto'));
  await screen.findByText('Operação não confirmada. Consulte os pedidos de contacto.');expect(mock.send).not.toHaveBeenCalled();
 });
 it('receiver must explicitly accept an incoming request', async () => {
@@ -54,9 +54,7 @@ it('web fallback never attempts native permissions or fake discovery', async () 
  expect(screen.queryByText('Procurar por perto')).toBeNull();expect(mock.start).not.toHaveBeenCalled();
 });
 it('rejects a suspended card without revealing a peer or sending a request', async () => {
- mount();await screen.findByRole('option',{name:'Pessoal'});mock.rpc.mockResolvedValue({data:null,error:null});
- fireEvent.change(screen.getByLabelText('Ligação do cartão'),{target:{value:'https://www.kosolola.com/papos-app/profile?card='+other}});
- fireEvent.click(screen.getByText('Abrir cartão'));await screen.findByText('Não foi possível verificar o cartão. Verifique a Internet ou tente outro cartão activo.');
+ mount();await screen.findByRole('option',{name:'Pessoal'});fireEvent.click(screen.getByText('Procurar por perto'));await waitFor(()=>expect(mock.start).toHaveBeenCalled());mock.rpc.mockResolvedValue({data:null,error:new Error('suspended')});act(()=>mock.listener({kind:'token',token:other}));await screen.findByText('Não foi possível verificar o cartão. Verifique a Internet ou tente outro cartão activo.');
  expect(mock.profile).not.toHaveBeenCalled();expect(mock.send).not.toHaveBeenCalled();
 });
 it('ignores a radio result received after explicit stop', async () => {

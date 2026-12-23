@@ -1,3 +1,5 @@
+import { AccessGate, exchange } from './Access';
+import { Bluetooth, MapPin } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -18,7 +20,7 @@ async function rpc<T>(op: string, token: string | null = null): Promise<T> {
 }
 export default function Kumosi() {
   const { user } = useAuth();
-  return <KumosiBody key={user?.id || 'signed-out'} />;
+  return <AccessGate key={user?.id || 'signed-out'}><KumosiBody /></AccessGate>;
 }
 function KumosiBody() {
   useUiLocale();
@@ -40,6 +42,7 @@ function KumosiBody() {
   async function stop() {
     epoch.current++; running.current = false; clearTimeout(timer.current);
     if (hasKumosi()) await kumosi.stop().catch(() => undefined);
+    await exchange('stop').catch(() => undefined);
     if (mounted.current) { setMode('idle'); setBusy(false); }
   }
   async function refresh() {
@@ -52,7 +55,7 @@ function KumosiBody() {
     await stop(); const seq = epoch.current;
     setBusy(true); setPeer(null); setSent(false);
     try {
-      const id = await rpc<string | null>('resolve', token);
+      const id = await exchange('resolve', token);
       if (!id || id === user?.id) throw new Error('unavailable');
       const { data, error } = await supabase.from('public_profiles').select('id,display_name,username').eq('id', id).maybeSingle();
       if (error || !data) throw new Error('unavailable');
@@ -83,12 +86,12 @@ function KumosiBody() {
     await stop(); const seq = epoch.current;
     setBusy(true); setDevices([]); setPeer(null); setNotice('A preparar Bluetooth…');
     try {
-      if (next === 'host') {
-        if (!selectedCard || await rpc<string | null>('resolve', selectedCard.token) !== user?.id) throw new Error('inactive');
-      }
+      await exchange('check');
+      const sessionToken = next === 'host' && selectedCard ? await exchange('host', selectedCard.token) : undefined;
+      if (next === 'host' && !sessionToken) throw new Error('inactive');
       if (seq !== epoch.current || !mounted.current) return;
       running.current = true;
-      await kumosi.start({ mode: next, token: next === 'host' ? selectedCard?.token : undefined });
+      await kumosi.start({ mode: next, token: sessionToken });
       if (seq !== epoch.current || !mounted.current) { void kumosi.stop().catch(() => undefined); return; }
       setMode(next); timer.current = setTimeout(() => { void stop(); setNotice('Os dois minutos terminaram.'); }, 120000);
     } catch { if (seq === epoch.current && mounted.current) { void stop(); setNotice('Não foi possível iniciar. Verifique Bluetooth, permissões e ligação à Internet.'); } }
@@ -104,7 +107,7 @@ function KumosiBody() {
   const already = !!peer && contacts.some(c => c.contact_user_id === peer.id);
   return <main className="safe-top safe-bottom mx-auto max-w-lg p-5 space-y-5">
     <Link to="/profile" className="text-sm underline">{uiText('Voltar ao perfil')}</Link>
-    <header><p className="text-xs tracking-widest text-primary">KOSOLOLA</p><h1 className="text-3xl font-bold">KUMOSI</h1><p>{uiText('Ligar por perto')}</p></header>
+
     <p className="text-sm text-muted-foreground">{uiText('Uma pessoa mostra o cartão e a outra procura. Confirmem os perfis e aceitem o contacto nos dois aparelhos. É necessária Internet. Nenhum contacto é adicionado por aproximação automática.')}</p>
     <section className="rounded-2xl border p-4 space-y-3">
       <h2 className="font-semibold">{uiText('O meu cartão')}</h2>
@@ -113,17 +116,16 @@ function KumosiBody() {
         {selectedCard && <div className="bg-white p-3 w-fit mx-auto"><QRCodeSVG value={cardUrl(selectedCard.token)} size={190} includeMargin /></div>}
         <p className="text-xs">{uiText('Quem guardar esta ligação pode consultar o perfil após iniciar sessão. Pode suspender ou revogar o cartão no perfil.')}</p>
       </>}
-      {hasKumosi() ? <div className="grid gap-2"><Button disabled={busy || !selectedCard || mode !== 'idle'} onClick={() => void start('host')}>{uiText('Mostrar por Bluetooth')}</Button><Button variant="outline" disabled={busy || mode !== 'idle'} onClick={() => void start('scan')}>{uiText('Procurar por perto')}</Button></div> : <p>{uiText('Esta versão não tem Bluetooth KUMOSI. Use a câmara do outro telefone para ler o QR ou partilhe a ligação do cartão.')}</p>}
+      {hasKumosi() ? <div className="grid gap-2"><Button disabled={busy || !selectedCard || mode !== 'idle'} onClick={() => void start('host')}><Bluetooth aria-hidden="true"/>{uiText('Mostrar por Bluetooth')}</Button><Button variant="outline" disabled={busy || mode !== 'idle'} onClick={() => void start('scan')}><MapPin aria-hidden="true"/>{uiText('Procurar por perto')}</Button></div> : <p>{uiText('Esta versão não tem Bluetooth KUMOSI. Use a câmara do outro telefone para ler o QR ou partilhe a ligação do cartão.')}</p>}
       {(mode !== 'idle' || running.current) && <Button variant="outline" onClick={() => void stop()}>{uiText('Parar')}</Button>}
     </section>
     <p role="status" className="text-sm">{uiText(notice)}</p>
     {mode === 'scan' && <section className="space-y-2"><h2>{uiText('Aparelhos encontrados')}</h2>{devices.length === 0 && <p>{uiText('À procura… Mantenha os dois aparelhos desbloqueados.')}</p>}{devices.map((id,i) => <Button key={id} disabled={busy} variant="outline" className="w-full" onClick={() => { setBusy(true); setNotice('A ler o cartão…'); void kumosi.connect({ id }).catch(() => { void stop(); setNotice('Não foi possível ler. Tente novamente.'); }); }}>{uiText('Ver cartão')} {i+1}</Button>)}</section>}
     {peer && <section className="rounded-2xl border p-4 space-y-3"><h2 className="font-bold">{peer.display_name}</h2><p>@{peer.username}</p><p>{uiText('É a pessoa com quem quer ligar-se?')}</p>{already ? <p>{uiText('Já são contactos.')}</p> : sent ? <p>{uiText('Pedido enviado. A outra pessoa deve aceitar.')}</p> : <Button disabled={busy} onClick={() => void action(async () => {
-      if (await rpc<string | null>('resolve', peer.token) !== peer.id) throw new Error('inactive');
-      const result = await sendFriendRequest(peer.id); if (!result.error && mounted.current) setSent(true); return result;
+      await exchange('request', peer.token); if (mounted.current) setSent(true); return {error:null};
     }, 'Pedido enviado. Aguarde a aceitação.')}>{uiText('Confirmar e pedir contacto')}</Button>}<Button variant="outline" onClick={() => setPeer(null)}>{uiText('Fechar')}</Button></section>}
     {incoming.length > 0 && <section className="space-y-3"><h2 className="font-semibold">{uiText('Pedidos recebidos')}</h2><p className="text-xs">{uiText('Confirme quem está à sua frente. Esta lista inclui também pedidos recebidos por outras vias.')}</p>{incoming.map(r => <div key={r.id} className="rounded-xl border p-3 space-y-2"><p>{r.sender_profile?.display_name || uiText('Utilizador')} · @{r.sender_profile?.username}</p><div className="flex gap-2"><Button disabled={busy} onClick={() => void action(async () => { const result = await acceptFriendRequest(r.id); if (!result.error) await stop(); return result; }, 'Contacto aceite.')}>{uiText('Aceitar contacto')}</Button><Button variant="outline" disabled={busy} onClick={() => void action(() => rejectFriendRequest(r.id), 'Pedido recusado.')}>{uiText('Recusar')}</Button></div></div>)}</section>}
-    <details><summary>{uiText('Recebi uma ligação')}</summary><label className="block mt-3">{uiText('Ligação do cartão')}<input className="block w-full rounded border bg-background p-2" value={link} onChange={e => setLink(e.target.value)} /></label><Button disabled={busy} onClick={() => { const token = tokenFromLink(link); if (token) void resolve(token); else setNotice('Ligação de cartão inválida.'); }}>{uiText('Abrir cartão')}</Button></details>
+    <details><summary>{uiText('Recebi uma ligação')}</summary><label className="block mt-3">{uiText('Ligação do cartão')}<input className="block w-full rounded border bg-background p-2" value={link} onChange={e => setLink(e.target.value)} /></label><Button disabled={busy} onClick={() => { const token = tokenFromLink(link); if (token) window.location.assign(cardUrl(token)); else setNotice('Ligação de cartão inválida.'); }}>{uiText('Abrir cartão')}</Button></details>
     <Button asChild variant="outline"><Link to="/contacts">{uiText('Ver contactos')}</Link></Button>
   </main>;
 }
