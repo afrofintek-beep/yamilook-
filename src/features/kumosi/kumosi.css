@@ -2,6 +2,6 @@
 .kumosi-theme button{height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere;gap:.5rem;padding:.75rem 1rem;text-align:start}
 .kumosi-theme button svg{flex-shrink:0;width:20px;height:20px}
 .kumosi-theme input,.kumosi-theme select{color:#22282b;background:#fff}
-.kumosi-symbol{width:130px;height:80px;color:#006568;margin-block:1rem}
+.kumosi-symbol{width:130px;height:130px;color:#006568;margin-block:1rem}
 .kumosi-status{display:flex;align-items:center;gap:.5rem;padding:.75rem;border:1px solid #006568;border-radius:1rem;color:#006568;background:#f3f6f6}
 .kumosi-theme a:focus-visible,.kumosi-theme summary:focus-visible{outline:2px solid #006568;outline-offset:4px}

@@ -1,3 +1,4 @@
+import { KumosiSymbol } from './KumosiSymbol';
 import { kumosiCopy } from './copy';
 import { useEffect, useState, type ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -14,7 +15,7 @@ export async function exchange(op: string, ref_id?: string) {
  const {data,error}=await supabase.rpc('kumosi_exchange' as never,{op,ref_id} as never);
  if(error) throw error; return data as any;
 }
-export function KumosiSymbol(){return <svg viewBox="0 0 180 100" aria-hidden="true" className="kumosi-symbol"><g fill="currentColor"><circle cx="35" cy="30" r="17"/><path d="M5 88a30 30 0 0160 0H51a16 16 0 00-32 0Z"/></g><g fill="#397d80"><circle cx="145" cy="30" r="17"/><path d="M115 88a30 30 0 0160 0h-14a16 16 0 00-32 0Z"/></g><path d="M62 17Q90 0 118 17M62 88Q90 105 118 88" stroke="#397d80" strokeWidth="8" fill="none" strokeLinecap="round"/></svg>}
+
 export function AccessGate({children}:{children:ReactNode}) {
  const copy=kumosiCopy(); const locale=useUiLocale(); const [status,setStatus]=useState<any>(null),[error,setError]=useState(false),[busy,setBusy]=useState(false),[rows,setRows]=useState<any[]>([]);
  const refresh=()=>access('status').then(s=>{setStatus(s);setError(false);return s}).catch(()=>{setStatus(null);setError(true);});
