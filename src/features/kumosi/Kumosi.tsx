@@ -1,3 +1,4 @@
+import { kumosiCopy } from './copy';
 import { AccessGate, exchange } from './Access';
 import { Bluetooth, MapPin } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -24,6 +25,7 @@ export default function Kumosi() {
 }
 function KumosiBody() {
   useUiLocale();
+  const copy=kumosiCopy();
   const { user } = useAuth();
   const { friendRequests, contacts, sendFriendRequest, acceptFriendRequest, rejectFriendRequest } = useContacts();
   const [cards, setCards] = useState<Card[]>([]);
@@ -112,14 +114,14 @@ function KumosiBody() {
     <section className="rounded-2xl border p-4 space-y-3">
       <h2 className="font-semibold">{uiText('O meu cartão')}</h2>
       {!loaded ? <Button onClick={() => void refresh().catch(() => setNotice('Não foi possível carregar os cartões.'))}>{uiText('Tentar novamente')}</Button> : activeCards.length === 0 ? <><p>{uiText('Precisa de um cartão activo para partilhar o perfil.')}</p><Button asChild><Link to="/profile">{uiText('Gerir cartões')}</Link></Button></> : <>
-        <select aria-label={uiText('Modelo de cartão')} disabled={mode !== 'idle' || busy} value={selected} onChange={e => setSelected(e.target.value)} className="w-full rounded border bg-background p-3">{activeCards.map(c => <option key={c.token} value={c.token}>{uiText(({ personal: 'Pessoal', business: 'Empresarial', institution: 'Institucional' } as Record<string,string>)[c.variant] || c.variant)}</option>)}</select>
+        <select aria-label={uiText('Modelo de cartão')} disabled={mode !== 'idle' || busy} value={selected} onChange={e => setSelected(e.target.value)} className="w-full rounded border bg-background p-3">{activeCards.map(c => <option key={c.token} value={c.token}>{copy[({ personal: 'Pessoal', business: 'Empresarial', institution: 'Institucional' } as Record<string,string>)[c.variant] || c.variant]}</option>)}</select>
         {selectedCard && <div className="bg-white p-3 w-fit mx-auto"><QRCodeSVG value={cardUrl(selectedCard.token)} size={190} includeMargin /></div>}
         <p className="text-xs">{uiText('Quem guardar esta ligação pode consultar o perfil após iniciar sessão. Pode suspender ou revogar o cartão no perfil.')}</p>
       </>}
       {hasKumosi() ? <div className="grid gap-2"><Button disabled={busy || !selectedCard || mode !== 'idle'} onClick={() => void start('host')}><Bluetooth aria-hidden="true"/>{uiText('Mostrar por Bluetooth')}</Button><Button variant="outline" disabled={busy || mode !== 'idle'} onClick={() => void start('scan')}><MapPin aria-hidden="true"/>{uiText('Procurar por perto')}</Button></div> : <p>{uiText('Esta versão não tem Bluetooth KUMOSI. Use a câmara do outro telefone para ler o QR ou partilhe a ligação do cartão.')}</p>}
       {(mode !== 'idle' || running.current) && <Button variant="outline" onClick={() => void stop()}>{uiText('Parar')}</Button>}
     </section>
-    <p role="status" className="text-sm">{uiText(notice)}</p>
+    <p role="status" className="text-sm">{copy[notice] || notice}</p>
     {mode === 'scan' && <section className="space-y-2"><h2>{uiText('Aparelhos encontrados')}</h2>{devices.length === 0 && <p>{uiText('À procura… Mantenha os dois aparelhos desbloqueados.')}</p>}{devices.map((id,i) => <Button key={id} disabled={busy} variant="outline" className="w-full" onClick={() => { setBusy(true); setNotice('A ler o cartão…'); void kumosi.connect({ id }).catch(() => { void stop(); setNotice('Não foi possível ler. Tente novamente.'); }); }}>{uiText('Ver cartão')} {i+1}</Button>)}</section>}
     {peer && <section className="rounded-2xl border p-4 space-y-3"><h2 className="font-bold">{peer.display_name}</h2><p>@{peer.username}</p><p>{uiText('É a pessoa com quem quer ligar-se?')}</p>{already ? <p>{uiText('Já são contactos.')}</p> : sent ? <p>{uiText('Pedido enviado. A outra pessoa deve aceitar.')}</p> : <Button disabled={busy} onClick={() => void action(async () => {
       await exchange('request', peer.token); if (mounted.current) setSent(true); return {error:null};
