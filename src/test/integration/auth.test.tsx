@@ -218,7 +218,7 @@ describe('Authentication Flow', () => {
       renderWithAuth(<RegisterForm />);
 
       expect(screen.getByPlaceholderText('O teu nome')).toBeInTheDocument();
-      expect(screen.getByPlaceholderText('utilizador')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('ana_manuel')).toBeInTheDocument();
       expect(screen.getByPlaceholderText('nome@exemplo.com')).toBeInTheDocument();
       expect(screen.getByPlaceholderText('••••••••')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /criar conta/i })).toBeInTheDocument();
@@ -268,55 +268,39 @@ describe('Authentication Flow', () => {
     it('validates username format', async () => {
       renderWithAuth(<RegisterForm />);
 
-      const usernameInput = screen.getByPlaceholderText('utilizador');
+      const usernameInput = screen.getByPlaceholderText('ana_manuel');
       fireEvent.change(usernameInput, { target: { value: 'ab' } });
 
       const submitButton = screen.getByRole('button', { name: /criar conta/i });
       fireEvent.click(submitButton);
 
       await waitFor(() => {
-        expect(screen.getByText(/username must be at least 3 characters/i)).toBeInTheDocument();
+        expect(screen.getByText('Usa 3 a 20 letras (A-Z), números ou o traço baixo (_), sem espaços.')).toBeInTheDocument();
       });
     });
 
-    it('checks username availability', async () => {
-      // Mock username check - available
-      mockSupabaseClient.from.mockReturnValueOnce({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        single: vi.fn().mockResolvedValueOnce({ data: null, error: null }),
-      });
-
+    it('accepts a leading @, displays a separate preview and confirms availability', async () => {
+      mockSupabaseClient.rpc.mockImplementation(() => Promise.resolve({ data: null, error: null }));
       renderWithAuth(<RegisterForm />);
-
-      const usernameInput = screen.getByPlaceholderText('utilizador');
-      fireEvent.change(usernameInput, { target: { value: 'newuser123' } });
-
-      // Wait for the availability check to render the green check indicator.
+      const usernameInput = screen.getByPlaceholderText('ana_manuel');
+      fireEvent.change(usernameInput, { target: { value: '@NewUser123' } });
+      expect(usernameInput).toHaveValue('newuser123');
+      expect(screen.getByText('@newuser123')).toBeInTheDocument();
       await waitFor(() => {
-        const checkIcon = usernameInput.parentElement?.querySelector('.text-green-500');
-        expect(checkIcon).not.toBeNull();
+        expect(screen.getByText('Nome disponível')).toBeInTheDocument();
       }, { timeout: 2000 });
+      expect(mockSupabaseClient.rpc).toHaveBeenCalledWith('get_public_profile', { p_username: 'newuser123' });
     });
 
     it('shows taken username error', async () => {
-      // Mock username check - taken
-      mockSupabaseClient.from.mockReturnValueOnce({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        single: vi.fn().mockResolvedValueOnce({
-          data: { username: 'takenuser' },
-          error: null,
-        }),
-      });
-
+      mockSupabaseClient.rpc.mockImplementation((fn: string) => Promise.resolve({
+        data: fn === 'get_public_profile' ? { username: 'takenuser' } : null, error: null,
+      }));
       renderWithAuth(<RegisterForm />);
-
-      const usernameInput = screen.getByPlaceholderText('utilizador');
+      const usernameInput = screen.getByPlaceholderText('ana_manuel');
       fireEvent.change(usernameInput, { target: { value: 'takenuser' } });
-
       await waitFor(() => {
-        expect(screen.getByText(/nome de utilizador já está em uso/i)).toBeInTheDocument();
+        expect(screen.getByText('Este nome já está em uso.')).toBeInTheDocument();
       }, { timeout: 2000 });
     });
 
@@ -352,7 +336,7 @@ describe('Authentication Flow', () => {
       fireEvent.change(screen.getByPlaceholderText('O teu nome'), {
         target: { value: 'Test User' },
       });
-      fireEvent.change(screen.getByPlaceholderText('utilizador'), {
+      fireEvent.change(screen.getByPlaceholderText('ana_manuel'), {
         target: { value: 'testuser' },
       });
       fireEvent.change(screen.getByPlaceholderText('nome@exemplo.com'), {
@@ -410,7 +394,7 @@ describe('Authentication Flow', () => {
       fireEvent.change(screen.getByPlaceholderText('O teu nome'), {
         target: { value: 'Test User' },
       });
-      fireEvent.change(screen.getByPlaceholderText('utilizador'), {
+      fireEvent.change(screen.getByPlaceholderText('ana_manuel'), {
         target: { value: 'testuser' },
       });
       fireEvent.change(screen.getByPlaceholderText('nome@exemplo.com'), {
