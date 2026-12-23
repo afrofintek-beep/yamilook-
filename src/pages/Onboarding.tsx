@@ -40,7 +40,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/useAuth';
 import { captureReferralCode, getReferralCode, clearReferralCode } from '@/lib/referral';
@@ -66,6 +66,24 @@ import { loadOnboardingDraft, saveOnboardingDraft, clearOnboardingDraft } from '
  import tourCallsImg from '@/assets/onboarding/tour-calls.jpg';
  import tourGroupsImg from '@/assets/onboarding/tour-groups.jpg';
  import tourStoriesImg from '@/assets/onboarding/tour-stories.jpg';
+
+function reservationNotice(language: string, deadline: string) {
+  const lang = language.split('-')[0];
+  const time = new Date(deadline).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+  const messages: Record<string, string> = {
+    pt: `A tua vaga está reservada até às ${time}. Se o prazo terminar, volta a abrir o convite.`,
+    en: `Your spot is reserved until ${time}. If it expires, reopen the invitation.`,
+    fr: `Ta place est réservée jusqu’à ${time}. Si le délai expire, rouvre l’invitation.`,
+    ar: `مكانك محجوز حتى ${time}. إذا انتهت المهلة، افتح الدعوة مجددًا.`,
+    am: `ቦታዎ እስከ ${time} ድረስ ተይዟል። ጊዜው ካለፈ ግብዣውን እንደገና ይክፈቱ።`,
+    sw: `Nafasi yako imehifadhiwa hadi ${time}. Muda ukiisha, fungua mwaliko tena.`,
+    ln: `Esika na yo ebatelami tii na ${time}. Soki ntango esili, fungolá lisusu libyangi.`,
+    yo: `A ti fi àyè rẹ pamọ́ títí di ${time}. Bí àkókò bá parí, tún ìkésíni náà ṣí.`,
+    sn: `Nzvimbo yako yakachengetwa kusvika ${time}. Kana nguva yapera, vhura kokero zvakare.`,
+    zu: `Indawo yakho igodliwe kuze kube ngu-${time}. Uma isikhathi siphela, vula isimemo futhi.`,
+  };
+  return messages[lang] ?? messages.pt;
+}
 
 const steps = ['gender', 'birthday', 'banda', 'welcome', 'avatar', 'bio', 'tour', 'register'].map(id => ({ id }));
 
@@ -227,7 +245,17 @@ export default function Onboarding() {
   // Generate year options (13-100 years old)
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 88 }, (_, i) => currentYear - 13 - i);
-  const days = Array.from({ length: 31 }, (_, i) => i + 1);
+  function clearInvalidDay(year: string, month: string) {
+    if (year && month && Number(birthDay) > new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate()) {
+      setBirthDay('');
+    }
+  }
+  const daysInMonth = birthYear && birthMonth
+    ? new Date(Date.UTC(Number(birthYear), Number(birthMonth), 0)).getUTCDate()
+    : 31;
+  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+  const validBirthday = years.includes(Number(birthYear)) &&
+    Number(birthMonth) >= 1 && Number(birthMonth) <= 12 && days.includes(Number(birthDay));
   const months = Array.from({ length: 12 }, (_, index) => ({
     value: String(index + 1),
     label: new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, index, 1))),
@@ -553,7 +581,7 @@ export default function Onboarding() {
           >
             {/* Illustration */}
             <motion.div
-              className="relative w-full aspect-[1.42] mx-auto mb-6 rounded-3xl overflow-hidden shadow-lg"
+              className="relative w-full aspect-[1.42] max-h-[22svh] mx-auto mb-6 rounded-3xl overflow-hidden shadow-lg"
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ delay: 0.1, type: 'spring', stiffness: 200 }}
@@ -578,47 +606,38 @@ export default function Onboarding() {
               {!registeringOwner && <p className="text-muted-foreground mb-6 max-w-sm mx-auto text-sm">{t("onboardingFlow.birthdayHint")}</p>}
             </motion.div>
 
-            <div className="flex gap-2 max-w-xs mx-auto mb-6">
-              <Select value={birthDay} onValueChange={setBirthDay}>
-                <SelectTrigger className="flex-1 h-14 rounded-2xl border-2 text-base">
-                  <SelectValue placeholder={t("onboardingFlow.day")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {days.map((day) => (
-                    <SelectItem key={day} value={String(day)}>
-                      {day}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={birthMonth} onValueChange={setBirthMonth}>
-                <SelectTrigger className="flex-[1.5] h-14 rounded-2xl border-2 text-base">
-                  <SelectValue placeholder={t("onboardingFlow.month")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {months.map((month) => (
-                    <SelectItem key={month.value} value={month.value}>
-                      {month.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={birthYear} onValueChange={setBirthYear}>
-                <SelectTrigger className="flex-1 h-14 rounded-2xl border-2 text-base">
-                  <SelectValue placeholder={t("onboardingFlow.year")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {years.map((year) => (
-                    <SelectItem key={year} value={String(year)}>
-                      {year}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-[1fr_1.5fr_1.1fr] gap-2 max-w-xs mx-auto mb-6">
+              <select
+                aria-label={t("onboardingFlow.day")}
+                autoComplete="bday-day"
+                className="min-w-0 w-full h-14 rounded-2xl border-2 bg-background text-foreground px-1 text-base"
+                value={days.includes(Number(birthDay)) ? String(Number(birthDay)) : ''}
+                onChange={event => setBirthDay(event.currentTarget.value)}
+              >
+                <option value="">{t("onboardingFlow.day")}</option>
+                {days.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
+              <select
+                aria-label={t("onboardingFlow.month")}
+                autoComplete="bday-month"
+                className="min-w-0 w-full h-14 rounded-2xl border-2 bg-background text-foreground px-1 text-base"
+                value={birthMonth ? String(Number(birthMonth)) : ''}
+                onChange={event => { clearInvalidDay(birthYear, event.currentTarget.value); setBirthMonth(event.currentTarget.value); }}
+              >
+                <option value="">{t("onboardingFlow.month")}</option>
+                {months.map(({ value, label }) => <option key={value} value={value}>{label}</option> )}
+              </select>
+              <select
+                aria-label={t("onboardingFlow.year")}
+                autoComplete="bday-year"
+                className="min-w-0 w-full h-14 rounded-2xl border-2 bg-background text-foreground px-1 text-base"
+                value={birthYear ? String(Number(birthYear)) : ''}
+                onChange={event => { clearInvalidDay(event.currentTarget.value, birthMonth); setBirthYear(event.currentTarget.value); }}
+              >
+                <option value="">{t("onboardingFlow.year")}</option>
+                {years.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
             </div>
-
             <div className="flex gap-3 justify-center">
               <Button
                 variant="outline"
@@ -628,7 +647,7 @@ export default function Onboarding() {
                 <ChevronLeft className="rtl:rotate-180 w-5 h-5 me-2" />{t("common.back")}</Button>
               <Button
                 onClick={handleBirthdaySave}
-                disabled={!birthDay || !birthMonth || !birthYear}
+                disabled={!validBirthday}
                 className="h-14 px-8 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-lg shadow-primary/30"
               >{t("onboardingFlow.continue")}<ChevronRight className="rtl:rotate-180 w-5 h-5 ms-2" />
               </Button>
@@ -1189,7 +1208,7 @@ export default function Onboarding() {
     <div dir={i18n.dir()} className="min-h-screen flex flex-col bg-background overflow-x-hidden">
       {registeringOwner && <h1 className="text-center font-semibold py-2">{businessCopy(i18n.language).owner}</h1>}
       {deadline && !isAuthenticated && <p role="status" className="p-3 text-center">
-        A tua vaga está reservada até às {new Date(deadline).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}. Se o prazo terminar, volta a abrir o convite.
+        {reservationNotice(imageLanguage, deadline)}
       </p>}
       {/* Progress bar */}
       <div className="w-full h-1.5 bg-secondary/50">
