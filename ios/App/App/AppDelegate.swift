@@ -1,4 +1,5 @@
 import UIKit
+import AVFoundation
 import AudioToolbox
 import Capacitor
 
@@ -65,14 +66,50 @@ public final class YamilookVibrationPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "YamilookVibrationPlugin"
     public let jsName = "YamilookVibration"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "playTone", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pulse", returnType: CAPPluginReturnPromise)
     ]
 
+    private var tone: AVAudioPlayer?
+
+    @objc func playTone(_ call: CAPPluginCall) {
+        guard let encoded = call.getString("wave"), encoded.utf8.count <= 100000,
+              let data = Data(base64Encoded: encoded) else {
+            call.reject("Invalid notification tone")
+            return
+        }
+        DispatchQueue.main.async {
+            guard UIApplication.shared.applicationState == .active else {
+                call.reject("Application inactive")
+                return
+            }
+            // Keep the existing audio session and route, including during WebRTC calls.
+            guard AVAudioSession.sharedInstance().outputVolume > 0 else {
+                call.reject("Volume is zero")
+                return
+            }
+            do {
+                let player = try AVAudioPlayer(data: data, fileTypeHint: AVFileType.wav.rawValue)
+                self.tone?.stop()
+                self.tone = player
+                guard player.play() else {
+                    call.reject("Playback could not start")
+                    return
+                }
+                call.resolve()
+            } catch {
+                call.reject(error.localizedDescription)
+            }
+        }
+    }
+
     @objc func pulse(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            if UIApplication.shared.applicationState == .active {
-                AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+            guard UIApplication.shared.applicationState == .active else {
+                call.reject("Application inactive")
+                return
             }
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
             call.resolve()
         }
     }

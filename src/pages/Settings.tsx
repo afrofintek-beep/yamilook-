@@ -1,4 +1,4 @@
-import { supportsVibration } from '@/lib/vibration';
+import { supportsVibration, testPulse } from '@/lib/vibration';
 import { NativePushSettings } from '@/features/native-push/NativePush';
 import { PhoneAccess } from '@/features/phone-access/PhoneAccess';
 import { AccountDeletionDialog } from '@/features/account-deletion/AccountDeletionDialog';
@@ -163,21 +163,28 @@ export default function Settings() {
   const [devicesOpen, setDevicesOpen] = useState(false);
   const [blockedUsersOpen, setBlockedUsersOpen] = useState(false);
 
-  const testNotification = useCallback(() => {
-    const soundSetting = (settings?.notification_sound || 'default') as SoundName;
-    const soundType = Object.keys(SOUND_LABELS).includes(soundSetting) ? soundSetting : 'default';
-    playNotificationSound(soundType as SoundName);
-    if (settings?.vibration_enabled) {
-      if (isVibrationSupported) {
-        triggerVibration('message');
-        toast({ title: uiText("🔔 Notificação de teste enviada"), description: uiText("Se ouviste o som e sentiste a vibração, está a funcionar!") });
-      } else {
-        toast({ title: uiText("🔔 Som de notificação enviado"), description: uiText("A vibração não é suportada neste dispositivo (iOS).") });
-      }
-    } else {
-      toast({ title: uiText("🔔 Notificação de teste enviada"), description: uiText("Se ouviste o som, está a funcionar!") });
+  const testNotification = useCallback(async () => {
+    const raw = settings?.notification_sound || 'default';
+    const sound = Object.keys(SOUND_LABELS).includes(raw) ? raw as SoundName : 'default';
+    const vibrate = settings?.vibration_enabled ?? true;
+    if (sound === 'none' && !vibrate) {
+      toast({ title: uiText("O som e a vibração estão desactivados.") });
+      return;
     }
-  }, [settings, playNotificationSound, triggerVibration, toast, isVibrationSupported]);
+    const [audioOK, pulseOK] = await Promise.all([
+      playNotificationSound(sound),
+      vibrate ? testPulse().catch(() => false) : true,
+    ]);
+    const details = [
+      !audioOK && uiText("Não foi possível iniciar o som. Verifica o volume e a saída de áudio."),
+      !pulseOK && uiText("Não foi possível iniciar a vibração."),
+    ].filter(Boolean).join(' ');
+    toast({
+      title: uiText("Testar Notificação"),
+      description: details || (sound === 'none' ? uiText("Sentiste a vibração?") :
+        vibrate ? uiText("Ouviste o som e sentiste a vibração?") : uiText("Ouviste o som?")),
+    });
+  }, [settings, playNotificationSound, toast]);
 
   const handleLanguageChange = async (langCode: string) => {
     try { await changeAppLanguage(langCode); }

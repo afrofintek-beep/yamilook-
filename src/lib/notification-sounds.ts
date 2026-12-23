@@ -16,11 +16,11 @@ export const SOUND_LABELS: Record<SoundName, string> = {
   none: 'Nenhum',
 };
 
-type SoundPlayer = (ctx: AudioContext) => void;
+type SoundPlayer = (ctx: BaseAudioContext) => void;
 
 /** Helper: create an oscillator note with gain envelope */
 function playNote(
-  ctx: AudioContext,
+  ctx: BaseAudioContext,
   freq: number,
   type: OscillatorType,
   startTime: number,

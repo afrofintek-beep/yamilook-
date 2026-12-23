@@ -1,3 +1,5 @@
+import { hasNativeTonePlayer, playNativeWave } from '@/lib/vibration';
+import { notificationWave } from '@/lib/notification-wave';
 import { supportsVibration as isVibrationSupported, playVibration } from '@/lib/vibration';
 import { useCallback, useEffect, useRef } from 'react';
 import { useSettings } from './useSettings';
@@ -84,64 +86,34 @@ export function useMessageNotification() {
     };
   }, [initAudioContext]);
 
-  const playNotificationSound = useCallback((soundType: SoundName = 'default') => {
-    console.log('[MessageNotification] 🎵 playNotificationSound called:', soundType, 'isPlaying:', isPlayingRef.current);
-
-    if (isPlayingRef.current) {
-      console.log('[MessageNotification] ⏭️ Skipping — already playing');
-      return;
-    }
-    if (soundType === 'none') return;
-
+  const playNotificationSound = useCallback(async (soundType: SoundName = 'default') => {
+    if (soundType === 'none') return true;
+    if (isPlayingRef.current) return false;
     const player = SOUND_PLAYERS[soundType];
-    if (!player) {
-      console.warn('[MessageNotification] ❌ No player for sound type:', soundType);
-      return;
-    }
-
-    const doPlay = (ctx: AudioContext) => {
-      console.log('[MessageNotification] ▶️ Playing sound, AudioContext state:', ctx.state);
-      isPlayingRef.current = true;
-      try {
-        player(ctx);
-      } catch (error) {
-        console.warn('[MessageNotification] Error in player:', error);
-      }
-      setTimeout(() => { isPlayingRef.current = false; }, 600);
-    };
-
+    if (!player) return false;
+    isPlayingRef.current = true;
     try {
-      // Create a fresh AudioContext each time for mobile compatibility
-      // iOS Safari sometimes leaves contexts in unusable states
-      let ctx = initAudioContext();
-
-      const attemptPlay = () => {
-        console.log('[MessageNotification] AudioContext state before play:', ctx.state);
-        if (ctx.state === 'running') {
-          doPlay(ctx);
-        } else if (ctx.state === 'suspended') {
-          ctx.resume().then(() => {
-            console.log('[MessageNotification] AudioContext resumed, state:', ctx.state);
-            if (ctx.state === 'running') {
-              doPlay(ctx);
-            } else {
-              console.warn('[MessageNotification] AudioContext still not running after resume:', ctx.state);
-            }
-          }).catch((err) => {
-            console.warn('[MessageNotification] Resume failed:', err);
-          });
-        } else {
-          // closed — create new
-          console.log('[MessageNotification] AudioContext closed, creating new one');
-          audioContextRef.current = null;
-          ctx = initAudioContext();
-          ctx.resume().then(() => doPlay(ctx)).catch(() => undefined);
+      if (hasNativeTonePlayer()) {
+        try {
+          const renderer = new OfflineAudioContext(1, 33075, 22050);
+          player(renderer);
+          const buffer = await renderer.startRendering();
+          await playNativeWave(notificationWave(buffer.getChannelData(0), buffer.sampleRate));
+          return true;
+        } catch (error) {
+          // Older iOS shells only implement pulse.
+          if ((error as { code?: string })?.code !== 'UNIMPLEMENTED') throw error;
         }
-      };
-
-      attemptPlay();
+      }
+      const ctx = initAudioContext();
+      if (ctx.state !== 'running') await ctx.resume();
+      if (ctx.state !== 'running') return false;
+      player(ctx);
+      return true;
     } catch (error) {
-      console.warn('[MessageNotification] Error initializing audio:', error);
+      console.warn('Notification playback failed', error);
+      return false;
+    } finally {
       isPlayingRef.current = false;
     }
   }, [initAudioContext]);

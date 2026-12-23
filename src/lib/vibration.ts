@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
-const native = registerPlugin<{ pulse(): Promise<void> }>('YamilookVibration');
+const native = registerPlugin<{ pulse(): Promise<void>; playTone(options: { wave: string }): Promise<void> }>('YamilookVibration');
 
 function hasNativeVibration() {
   return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('YamilookVibration');
@@ -19,4 +19,21 @@ export function playVibration(pattern: number | number[]) {
     return true;
   }
   return supportsVibration() && navigator.vibrate(pattern);
+}
+
+
+export function hasNativeTonePlayer() {
+  return Capacitor.getPlatform() === 'ios' && hasNativeVibration();
+}
+
+export async function testPulse() {
+  if (hasNativeVibration()) {
+    await native.pulse();
+    return true;
+  }
+  return playVibration(150);
+}
+
+export function playNativeWave(wave: string) {
+  return native.playTone({ wave });
 }
