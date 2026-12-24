@@ -36,7 +36,7 @@ export function IncomingCallOverlay({
   } | null>(null);
   const { t } = useTranslation();
   
-  const { startRingtone, stopRingtone } = useRingtone({ waiting });
+  const { startRingtone, stopRingtone } = useRingtone(waiting ? { waiting } : { waiting, incoming: true });
 
   // Fetch caller info
   useEffect(() => {
@@ -65,7 +65,7 @@ export function IncomingCallOverlay({
     return () => {
       stopRingtone();
     };
-  }, [startRingtone, stopRingtone]);
+  }, [callId, startRingtone, stopRingtone]);
 
   // Handle answer with ringtone stop
   const handleAnswer = useCallback(() => {

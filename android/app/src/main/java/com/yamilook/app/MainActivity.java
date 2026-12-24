@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CallCapturePlugin.class);
         registerPlugin(KumosiPlugin.class);
         registerPlugin(YamilookVibrationPlugin.class);
+        registerPlugin(IncomingRingPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

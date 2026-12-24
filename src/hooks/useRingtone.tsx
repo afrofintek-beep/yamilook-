@@ -1,3 +1,4 @@
+import { androidIncomingRing } from '@/lib/android-incoming-ring';
 import { supportsVibration as isVibrationSupported, playVibration } from '@/lib/vibration';
 import { useEffect, useRef, useCallback } from 'react';
 import { useSettings } from './useSettings';
@@ -125,6 +126,7 @@ const stopVibration = (): void => {
 };
 
 export interface RingtoneOptions {
+  incoming?: boolean;
   waiting?: boolean;
   volume?: number;
   pattern?: keyof typeof RINGTONE_PATTERNS;
@@ -137,6 +139,7 @@ export function useRingtone(options?: RingtoneOptions) {
   const audioContextRef = useRef<AudioContext | null>(null);
   const oscillatorsRef = useRef<OscillatorNode[]>([]);
   const gainNodeRef = useRef<GainNode | null>(null);
+  const stopNative = useRef<null | (()=>void)>(null);
   const isPlayingRef = useRef(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const vibrationIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -318,7 +321,15 @@ export function useRingtone(options?: RingtoneOptions) {
 
     // Play audio immediately (if enabled)
     if (effectiveSettings.ringtoneEnabled) {
-      void createRing();
+      const generation = generationRef.current;
+      if (options?.incoming && !options.waiting && effectiveSettings.pattern !== 'silent' && effectiveSettings.volume > 0) {
+        stopNative.current = androidIncomingRing(effectiveSettings.volume, () => {
+          if (generation !== generationRef.current || !isPlayingRef.current) return;
+          stopNative.current = null;
+          void createRing();
+        });
+      }
+      if (!stopNative.current) void createRing();
     }
 
     // Start vibration (if enabled)
@@ -331,16 +342,18 @@ export function useRingtone(options?: RingtoneOptions) {
     const totalCycle = patternConfig.ringDuration + patternConfig.silenceDuration;
     
     intervalRef.current = setInterval(() => {
-      if (isPlayingRef.current && effectiveSettings.ringtoneEnabled) {
+      if (!stopNative.current && isPlayingRef.current && effectiveSettings.ringtoneEnabled) {
         void createRing();
       }
     }, totalCycle);
-  }, [createRing, startVibration, getEffectiveSettings]);
+  }, [createRing, startVibration, getEffectiveSettings, options?.incoming, options?.waiting]);
 
   // Stop the ringtone
   const stopRingtone = useCallback(() => {
     console.log('[Ringtone] Stopping ringtone and vibration');
     isPlayingRef.current = false;
+    stopNative.current?.();
+    stopNative.current = null;
     generationRef.current += 1;
     if (ringTimeoutRef.current) clearTimeout(ringTimeoutRef.current);
     ringTimeoutRef.current = null;
