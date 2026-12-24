@@ -36,7 +36,7 @@ it('requires preview and a second user tap, sends only the branded file and revo
   expect(screen.queryByText('Confirmar e escolher aplicação')).not.toBeInTheDocument();
   expect(sharePreparedVideo).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Outros' })); expect(sharePreparedVideo).toHaveBeenCalledWith(file);
-  await screen.findByText(/Cópia entregue/); expect(shared).toHaveBeenCalledOnce();
+  await screen.findByText(/Confirma o envio na aplicação escolhida/); expect(shared).toHaveBeenCalledOnce();
   view.unmount(); expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
 });
 it('supports text-only posts and offers each page without truncating to the first', async () => {
@@ -153,4 +153,33 @@ it('opens native saving with the prepared file and keeps the export dialog open'
   expect(shared).not.toHaveBeenCalled();
   expect(screen.getByRole('link', { name: 'Abrir LinkedIn' })).not.toHaveAttribute('target');
   expect(screen.getByRole('img')).toBeInTheDocument();
+});
+
+const chat = vi.hoisted(() => ({ insert: vi.fn(), upload: vi.fn() }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'owner' } }) }));
+vi.mock('@/hooks/useContacts', () => ({ useContacts: () => ({ contacts: [] }) }));
+vi.mock('@/hooks/useChat', () => ({ useConversations: () => ({
+  conversations: [{ id: 'room', type: 'group', name: 'Equipa' }]
+}) }));
+vi.mock('@/hooks/useMediaUpload', () => ({ useMediaUpload: () => ({ uploadMedia: chat.upload }) }));
+vi.mock('@/lib/chat-conversations', () => ({ createChatConversation: vi.fn() }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ insert: chat.insert }) } }));
+
+it('waits for confirmation and sends the prepared private copy without a public link', async () => {
+  const shared = vi.fn();
+  chat.upload.mockResolvedValue({ url: 'private/room/media' });
+  chat.insert.mockResolvedValue({ error: null });
+  render(<BrandedPostExport id="id" mediaUrls={['https://example.test/photo.jpg']} onShared={shared} />);
+  fireEvent.click(screen.getByText('Preparar cópia com marca'));
+  fireEvent.click(await screen.findByText('Confirmar e escolher aplicação'));
+  fireEvent.click(screen.getByRole('button', { name: 'Kosolola' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Equipa/ }));
+  expect(chat.upload).not.toHaveBeenCalled();
+  expect(shared).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: /Enviar/ }));
+  await screen.findByText('Enviado na Kosolola.');
+  expect(chat.upload).toHaveBeenCalledWith(file, expect.any(String), expect.objectContaining({ conversationId: 'room' }));
+  expect(chat.insert).toHaveBeenCalledWith(expect.objectContaining({ conversation_id: 'room', media_url: 'private/room/media' }));
+  expect(shared).toHaveBeenCalledOnce();
+  expect(sharePreparedVideo).not.toHaveBeenCalled();
 });

@@ -2,6 +2,7 @@ import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import FileApplicationPicker from './FileApplicationPicker';
 import { prepareOwnedVideoExport } from '@/lib/owned-video-export';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+const KosololaFileSend = lazy(() => import('./KosololaFileSend'));
 const DirectLinkedInPublish = lazy(() => import('./DirectLinkedInPublish'));
 const LinkedInConnection = lazy(() => import('./DirectLinkedInPublish').then(m => ({ default: m.LinkedInConnection })));
 const directLinkedInEnabled = import.meta.env.VITE_LINKEDIN_DIRECT_PUBLISH === 'true';
@@ -96,7 +97,7 @@ function ExportAction({ id, index, kind, onShared }: { id: string; index: number
     setSharing(true);
     try {
       const result = await sharePreparedVideo(file);
-      if (result === 'shared') { setStatus(saving ? uiText("Menu fechado. Confirma que a cópia está nas Fotografias ou em Ficheiros antes de abrir o LinkedIn.") : uiText("Cópia entregue à aplicação. Conclui o envio lá.")); if (!saving) onShared?.(); }
+      if (result === 'shared') { setStatus(saving ? uiText("Menu fechado. Confirma que a cópia está nas Fotografias ou em Ficheiros antes de abrir o LinkedIn.") : uiText("Menu fechado. Confirma o envio na aplicação escolhida.")); if (!saving) onShared?.(); }
       else setStatus(result === 'cancelled' ? uiText("Partilha cancelada. A pré-visualização continua disponível.") : uiText("Guarda a cópia e anexa-a na aplicação de destino."));
     } catch { setStatus(uiText("Não foi possível abrir a partilha. Guarda a cópia e anexa-a na aplicação.")); }
     finally { setSharing(false); }
@@ -111,11 +112,11 @@ function ExportAction({ id, index, kind, onShared }: { id: string; index: number
     {busy && <Button variant="outline" className="w-full" onClick={cancel}>{uiText("Cancelar exportação")}</Button>}
     {file && preview && <>
       <h4 className="font-medium">{uiText("Pré-visualização da cópia")}</h4>
-      {files.length > 1 && <label className="block text-sm">{uiText("Cartão a enviar")}<select aria-label={uiText("Cartão a enviar")} value={page} onChange={event => setPage(Number(event.target.value))} className="ml-2 rounded border bg-background p-2">{files.map((_, i) => <option key={i} value={i}>{uiText("{{value1}} de {{value2}}", { value1: i + 1, value2: (files.length) ?? "" })}</option>)}</select></label>}
+      {files.length > 1 && <label className="block text-sm">{uiText("Cartão a enviar")}<select disabled={sharing} aria-label={uiText("Cartão a enviar")} value={page} onChange={event => setPage(Number(event.target.value))} className="ml-2 rounded border bg-background p-2">{files.map((_, i) => <option key={i} value={i}>{uiText("{{value1}} de {{value2}}", { value1: i + 1, value2: (files.length) ?? "" })}</option>)}</select></label>}
       {file.type.startsWith('video/') ? <video key={preview} src={preview} controls playsInline preload="auto" onError={() => setStatus(uiText("Não foi possível reproduzir a pré-visualização. Guarda a cópia para a verificar ou prepara novamente."))} className="max-h-[50svh] w-full rounded-lg bg-black" aria-label={uiText("Pré-visualização do vídeo exportado")} /> : <img src={preview} alt={uiText("Cópia com o logótipo Yamilook e identificação do autor")} className="max-h-[50svh] w-full rounded-lg object-contain" />}
       <p className="text-xs text-muted-foreground">{file.type.startsWith('video/') ? uiText("Reproduz para confirmar também o áudio. ") : ''}{file.name} · {(file.size / 1048576).toFixed(1)} MB</p>
       {!choosing && <Button className="w-full" disabled={sharing} onClick={() => setChoosing(true)}>{uiText("Confirmar e escolher aplicação")}</Button>}
-      {choosing && <FileApplicationPicker linkedInPublisher={directLinkedInEnabled ? <Suspense fallback={<p>{uiText("A carregar LinkedIn…")}</p>}><DirectLinkedInPublish key={preview} file={file} postId={id} /></Suspense> : undefined} downloadUrl={preview} filename={file.name} disabled={sharing} nativeShareAvailable={canShareVideo(file)} onShare={() => void share()} onSave={() => void share(true)} />}
+      {choosing && <FileApplicationPicker onSelect={() => setStatus('')} kosolola={<Suspense fallback={<p>{uiText("A carregar…")}</p>}><KosololaFileSend key={preview} file={file} setBusy={setSharing} onSent={() => onShared?.()} /></Suspense>} linkedInPublisher={directLinkedInEnabled ? <Suspense fallback={<p>{uiText("A carregar LinkedIn…")}</p>}><DirectLinkedInPublish key={preview} file={file} postId={id} /></Suspense> : undefined} downloadUrl={preview} filename={file.name} disabled={sharing} nativeShareAvailable={canShareVideo(file)} onShare={() => void share()} onSave={() => void share(true)} />}
       <Button asChild variant="outline" className="w-full"><a href={preview} download={file.name}>{uiText("Guardar cópia com marca")}</a></Button>
       <Button variant="ghost" className="w-full" disabled={sharing} onClick={() => { setFiles([]); setStatus(''); setChoosing(false); }}>{uiText("Preparar novamente")}</Button>
     </>}
