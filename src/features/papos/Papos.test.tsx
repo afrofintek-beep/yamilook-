@@ -49,6 +49,12 @@ describe('Papos password sign-in', () => {
   function login() { return render(<MemoryRouter basename="/papos-app" initialEntries={[{pathname:'/papos-app/login',state:{from:'/chat/real-chat'}}]}><Routes><Route path="/login" element={<PaposLogin />} /><Route path="/chat/:id" element={<Destination />} /></Routes></MemoryRouter>); }
   function submit() { fireEvent.change(screen.getByLabelText('E-mail ou nome de utilizador'),{target:{value:'same@example.com'}}); fireEvent.change(screen.getByLabelText('Palavra-passe'),{target:{value:'private-password'}}); fireEvent.click(screen.getByRole('button',{name:'Entrar na KOSOLOLA'})); }
   it('signs into the shared identity service and returns to the requested conversation', async () => { auth.signIn.mockResolvedValue({error:null}); login(); submit(); await waitFor(()=>expect(screen.getByTestId('location')).toHaveTextContent('/chat/real-chat')); expect(auth.signIn).toHaveBeenCalledExactlyOnceWith('same@example.com','private-password'); });
+  it('does not blame credentials for an unavailable authentication service', async () => {
+    auth.signIn.mockResolvedValue({error:{message:'Unable to sign in', status:503}});
+    login();
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível ligar.');
+  });
   it('reports a failed login without losing credentials or opening protected content', async () => { auth.signIn.mockResolvedValue({error:{message:'Invalid credentials'}}); login(); submit(); expect(await screen.findByRole('alert')).toHaveTextContent('Dados de acesso incorrectos. Verifica e tenta novamente.'); expect(screen.getByLabelText('E-mail ou nome de utilizador')).toHaveValue('same@example.com'); expect(screen.queryByTestId('location')).not.toBeInTheDocument(); });
 });
 describe('Papos installation', () => {

@@ -30,7 +30,14 @@ export default function PaposLogin() {
     setBusy(true); setError('');
     try {
       const result = await signIn(email.trim(), password);
-      if (result.error) { setError(result.error.code === 'rate_limited' || result.error.status === 429 ? accountCopy.rateLimited : result.error.code === 'invalid_credentials' || result.error.message === 'Invalid login credentials' ? accountCopy.invalidCredentials : copy.networkError); return; }
+      if (result.error) {
+        const { code, status, message } = result.error;
+        if (code === 'rate_limited' || status === 429) setError(accountCopy.rateLimited);
+        else if (code === 'invalid_credentials' || message === 'Invalid login credentials' || message === 'Invalid credentials') {
+          setError(accountCopy.invalidCredentials);
+        } else setError(copy.networkError);
+        return;
+      }
       navigate(destination, { replace: true });
     } catch { setError(copy.networkError); }
     finally { setBusy(false); }
