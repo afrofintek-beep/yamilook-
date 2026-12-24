@@ -10,6 +10,7 @@ fi
 [[ ! -e ios-kosolola && ! -e dist-kosolola ]] || { echo 'Generated KOSOLOLA directories already exist; remove them explicitly before rebuilding.' >&2; exit 1; }
 
 # Build the existing KOSOLOLA entry with its own local asset directory. No deployment.
+export VITE_KUMOSI_PILOT="${KUMOSI_PILOT:-0}"
 VITE_KOSOLOLA_IOS=true npm run build -- --outDir dist-kosolola
 # Copy ONLY the committed iOS template, never an existing signed or locally modified build.
 temp="$(mktemp -d)"
@@ -96,3 +97,7 @@ assert (p/'public/index.html').read_bytes() == (p/'public/papos-app/index.html')
 assert not (p/'public/papos-app/sw.js').exists()
 PY
 echo 'KOSOLOLA native iOS project generated. Yamilook iOS sources are unchanged.'
+
+if [[ "${KUMOSI_PILOT:-0}" == 1 ]]; then
+  python3 scripts/kosolola-ios/identity.py prepare
+fi
