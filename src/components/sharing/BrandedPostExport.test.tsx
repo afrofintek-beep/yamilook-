@@ -36,7 +36,7 @@ it('requires preview and a second user tap, sends only the branded file and revo
   expect(screen.queryByText('Confirmar e escolher aplicação')).not.toBeInTheDocument();
   expect(sharePreparedVideo).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Outros' })); expect(sharePreparedVideo).toHaveBeenCalledWith(file);
-  await screen.findByText(/Cópia entregue/); expect(shared).toHaveBeenCalledOnce();
+  await screen.findByText(/Confirma o envio na aplicação escolhida/); expect(shared).toHaveBeenCalledOnce();
   view.unmount(); expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
 });
 it('supports text-only posts and offers each page without truncating to the first', async () => {

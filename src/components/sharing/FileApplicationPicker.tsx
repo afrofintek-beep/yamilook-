@@ -8,7 +8,7 @@ import { shareApplications } from '../../../shared/share-destinations.mjs';
 const icons = [KosololaLogo, MessageCircle, Linkedin, Music2, Youtube, Facebook, Instagram, MoreHorizontal];
 
 /** Keep the prepared File in the parent; choosing a destination never re-exports it. */
-export default function FileApplicationPicker({ onShare, onSave, linkedInPublisher, disabled = false, nativeShareAvailable = true, downloadUrl, filename }: { onShare: () => void; onSave?: () => void; linkedInPublisher?: ReactNode; disabled?: boolean; nativeShareAvailable?: boolean; downloadUrl?: string; filename?: string }) {
+export default function FileApplicationPicker({ kosolola, onSelect, onShare, onSave, linkedInPublisher, disabled = false, nativeShareAvailable = true, downloadUrl, filename }: { kosolola?: ReactNode; onSelect?: () => void; onShare: () => void; onSave?: () => void; linkedInPublisher?: ReactNode; disabled?: boolean; nativeShareAvailable?: boolean; downloadUrl?: string; filename?: string }) {
   useUiLocale();
   const linkedInPanel = useRef<HTMLElement>(null);
   const [selected, setSelected] = useState('');
@@ -16,7 +16,7 @@ export default function FileApplicationPicker({ onShare, onSave, linkedInPublish
     <p className="text-sm text-muted-foreground">{uiText("Escolhe onde publicar. Para LinkedIn, guarda a cópia e abre a aplicação nos passos abaixo.")}</p>
     <div className="grid grid-cols-2 gap-2">
       {shareApplications.map((label, index) => { const Icon = icons[index]; return <Button key={label} variant="outline" className="min-h-12" disabled={disabled} aria-pressed={selected === label} onClick={() => {
-        setSelected(label);
+        setSelected(label); onSelect?.();
         if (label === 'LinkedIn') requestAnimationFrame(() => {
           linkedInPanel.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
           linkedInPanel.current?.focus({ preventScroll: true });
@@ -25,7 +25,7 @@ export default function FileApplicationPicker({ onShare, onSave, linkedInPublish
         if (label !== 'Kosolola' && label !== 'LinkedIn' && nativeShareAvailable) onShare();
       }}><Icon className="mr-2 h-5 w-5 shrink-0" aria-hidden="true" />{label}</Button>; })}
     </div>
-    {selected && selected !== 'Outros' && <>
+    {selected === 'Kosolola' && kosolola ? kosolola : selected && selected !== 'Outros' && <>
       {selected !== 'LinkedIn' && <p role="note" className="text-sm text-muted-foreground">{selected === 'Kosolola'
         ? uiText("Guarda a cópia com marca e anexa-a na conversa ou grupo da Kosolola.")
         : uiText("Escolhe {{value1}} nas opções do telemóvel. Se não aparecer, guarda a cópia e anexa-a nessa aplicação.", { value1: (selected) ?? "" })}</p>}
@@ -44,6 +44,6 @@ export default function FileApplicationPicker({ onShare, onSave, linkedInPublish
         {nativeShareAvailable && <Button variant="ghost" className="min-h-12 w-full whitespace-normal" disabled={disabled} onClick={onShare}>{uiText("Tentar partilha pelo menu do telemóvel")}</Button>}
       </section>}
     </>}
-    {selected && selected !== 'LinkedIn' && !nativeShareAvailable && <p role="status" className="text-sm">{uiText("Este navegador não permite enviar ficheiros diretamente. Guarda a cópia e anexa-a na aplicação.")}</p>}
+    {selected && selected !== 'LinkedIn' && !(selected === 'Kosolola' && kosolola) && !nativeShareAvailable && <p role="status" className="text-sm">{uiText("Este navegador não permite enviar ficheiros diretamente. Guarda a cópia e anexa-a na aplicação.")}</p>}
   </div>;
 }
