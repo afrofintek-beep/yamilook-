@@ -55,6 +55,7 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0 build-tools;36.0.0'
       - run: npm ci
+      - run: npx vitest run src/hooks/useRingtone.test.tsx src/components/calls/IncomingCallOverlay.test.tsx
       - name: Build and sync web assets
         env:
           RELEASE: ${{ inputs.artifact == 'signed-aab' }}

@@ -5,6 +5,8 @@ import { useRingtone, useRingtonePreview } from './useRingtone';
 const { audio, prefs } = vi.hoisted(() => ({ prefs: { ringtone_pattern: 'default', ringtone_enabled: true, ringtone_volume: 0.5 }, audio: {
   state: 'running', currentTime: 0, destination: {}, resume: vi.fn(), createGain: vi.fn(), createOscillator: vi.fn(),
 } }));
+const nativeRing = vi.hoisted(()=>vi.fn());
+vi.mock('@/lib/android-incoming-ring',()=>({androidIncomingRing:nativeRing}));
 vi.mock('@/lib/audio-context', () => ({ getSharedAudioContext: () => audio }));
 vi.mock('./useSettings', () => ({ useSettings: () => ({ settings: prefs }) }));
 beforeEach(() => {
@@ -23,6 +25,22 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe('call ringtone lifecycle', () => {
+  it('starts a separate Android ringtone for consecutive direct calls and stops each one',async()=>{
+    const first=vi.fn(),second=vi.fn();
+    nativeRing.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    const {result,unmount}=renderHook(()=>useRingtone({incoming:true}));
+    act(()=>result.current.startRingtone());
+    act(()=>vi.advanceTimersByTime(6500));
+    act(()=>result.current.stopRingtone());
+    act(()=>result.current.startRingtone());
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
+    expect(nativeRing).toHaveBeenCalledTimes(2);
+    expect(audio.createGain).not.toHaveBeenCalled();
+    unmount();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
   it('uses a short quiet waiting pulse without continuous ringing', async () => {
     const {result}=renderHook(()=>useRingtone({waiting:true}));
     await act(async()=>result.current.startRingtone());
