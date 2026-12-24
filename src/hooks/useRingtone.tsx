@@ -182,11 +182,18 @@ export function useRingtone(options?: RingtoneOptions) {
     // Without this, oscillators created while context is 'suspended' produce no sound
     if (audioContext.state !== 'running') {
       pendingRingRef.current = generation;
+      // WebKit can leave resume pending after a voice session. Release the
+      // guard before the next ring cycle, even without a user gesture.
+      let deadline: ReturnType<typeof setTimeout> | undefined;
       try {
-        await audioContext.resume();
+        await Promise.race([
+          audioContext.resume(),
+          new Promise<void>(resolve => { deadline = setTimeout(resolve, 1200); }),
+        ]);
       } catch {
         return;
       } finally {
+        clearTimeout(deadline);
         if (pendingRingRef.current === generation) pendingRingRef.current = null;
       }
     }
