@@ -2,6 +2,9 @@
 set -euo pipefail
 
 bundle_id=com.kosolola.app
+if [[ "${KUMOSI_PILOT:-0}" == 1 ]]; then
+  bundle_id=com.kosolola.kumosi.pilot
+fi
 project=ios-kosolola/App/App.xcodeproj
 runner_temp="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 archive="$runner_temp/Kosolola.xcarchive"
@@ -34,7 +37,10 @@ case "${1:-}" in
     keychain_password="$(openssl rand -hex 32)"
 
     printf '%s' "$IOS_DISTRIBUTION_P12_BASE64" | base64 -D > "$signing_dir/distribution.p12"
-    if ! REVIEW_OPERATION=download-profile KOSOLOLA_PROFILE=1 PROFILE_PATH="$signing_dir/profile.mobileprovision" node scripts/ios-app-review.mjs; then
+    if [[ "${KUMOSI_PILOT:-0}" == 1 ]]; then
+      require KUMOSI_APP_STORE_PROFILE_BASE64
+      printf '%s' "$KUMOSI_APP_STORE_PROFILE_BASE64" | base64 -D > "$signing_dir/profile.mobileprovision"
+    elif ! REVIEW_OPERATION=download-profile KOSOLOLA_PROFILE=1 PROFILE_PATH="$signing_dir/profile.mobileprovision" node scripts/ios-app-review.mjs; then
       echo 'Cannot fetch the active profile from Apple. Checking the stored profile instead.' >&2
       require KOSOLOLA_APP_STORE_PROFILE_BASE64
       printf '%s' "$KOSOLOLA_APP_STORE_PROFILE_BASE64" | base64 -D > "$signing_dir/profile.mobileprovision"
@@ -145,7 +151,7 @@ p = pathlib.Path(app)
 with (p/'Info.plist').open('rb') as f:
     meta = plistlib.load(f)
 assert meta['CFBundleIdentifier'] == bundle
-assert meta['CFBundleDisplayName'] == 'KOSOLOLA'
+assert meta['CFBundleDisplayName'] == ('KUMOSI Piloto' if bundle == 'com.kosolola.kumosi.pilot' else 'KOSOLOLA')
 assert meta['CFBundleShortVersionString'] == version
 assert meta['CFBundleVersion'] == build
 with open(ent_path,'rb') as f:
@@ -163,9 +169,10 @@ PY
     key="$private_keys/AuthKey_$ASC_KEY_ID.p8"
     trap 'rm -f "$key"' EXIT
     printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
+    python3 scripts/kosolola-ios/identity.py "${ipas[0]}"
     xcrun altool --upload-app --type ios --file "${ipas[0]}" \
       --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-    printf 'Apple accepted upload of KOSOLOLA %s (%s). Check TestFlight for processing status.\n' \
+    printf 'Apple accepted upload of iOS build %s (%s). Check TestFlight for processing status.\n' \
       "$RELEASE_VERSION" "$BUILD_NUMBER" >> "$GITHUB_STEP_SUMMARY"
     ;;
   *)

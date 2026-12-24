@@ -54,11 +54,13 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: python3 scripts/kosolola-ios/test_identity.py
       - run: node --test tests/native-push/*.test.mjs
       - run: npx vitest run src/features/kumosi/ src/features/papos/card-nfc.test.ts src/features/native-push/client.test.ts src/components/calls/ActiveCallProvider.test.tsx
       - name: Prepare isolated KUMOSI pilot and check native resources
-        if: github.head_ref == 'pilot/kumosi-ios-staging-20261223' || inputs.operation == 'kumosi-staging'
+        if: github.event_name == 'pull_request'
         env:
+          KUMOSI_PILOT: "1"
           VITE_SUPABASE_PROJECT_ID: dvagmwmmuvheexhgtbys
           VITE_SUPABASE_URL: https://dvagmwmmuvheexhgtbys.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Q85L4qYdOu3MYzsPbvbn4A_Nc0b3RO5
@@ -79,7 +81,7 @@ jobs:
           assert not any(b'rfayqekonkovfbkwjjum.supabase.co' in data for data in js), 'Production URL found'
           PY
       - name: Prepare independent native project
-        if: github.head_ref != 'pilot/kumosi-ios-staging-20261223' && inputs.operation != 'kumosi-staging'
+        if: github.event_name != 'pull_request'
         run: bash scripts/prepare-kosolola-ios.sh
       - name: Compile unsigned iOS app
         run: |
@@ -97,6 +99,7 @@ jobs:
       group: kosolola-testflight
       cancel-in-progress: false
     env:
+      KUMOSI_PILOT: ${{ inputs.operation == 'kumosi-staging' && '1' || '0' }}
       RELEASE_VERSION: ${{ inputs.version }}
       BUILD_NUMBER: ${{ inputs.build }}
     steps:
@@ -110,8 +113,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Prepare isolated KUMOSI pilot and check native resources
-        if: github.head_ref == 'pilot/kumosi-ios-staging-20261223' || inputs.operation == 'kumosi-staging'
+        if: inputs.operation == 'kumosi-staging'
         env:
+          KUMOSI_PILOT: "1"
           VITE_SUPABASE_PROJECT_ID: dvagmwmmuvheexhgtbys
           VITE_SUPABASE_URL: https://dvagmwmmuvheexhgtbys.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Q85L4qYdOu3MYzsPbvbn4A_Nc0b3RO5
@@ -141,6 +145,7 @@ jobs:
           : "${VITE_SUPABASE_URL:?Set VITE_SUPABASE_URL in the ios-testflight environment}"
           : "${VITE_SUPABASE_PUBLISHABLE_KEY:?Set the public Supabase key in the ios-testflight environment}"
           bash scripts/prepare-kosolola-ios.sh
+          python3 scripts/kosolola-ios/identity.py check
       - name: Install Apple distribution signing assets
         env:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -149,6 +154,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          KUMOSI_APP_STORE_PROFILE_BASE64: ${{ secrets.KUMOSI_APP_STORE_PROFILE_BASE64 }}
           KOSOLOLA_APP_STORE_PROFILE_BASE64: ${{ secrets.KOSOLOLA_APP_STORE_PROFILE_BASE64 }}
         run: bash scripts/kosolola-testflight.sh sign
       - name: Archive and export signed IPA
