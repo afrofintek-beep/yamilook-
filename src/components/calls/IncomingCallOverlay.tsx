@@ -36,7 +36,7 @@ export function IncomingCallOverlay({
   } | null>(null);
   const { t } = useTranslation();
   
-  const { startRingtone, stopRingtone } = useRingtone({ waiting, incoming: true });
+  const { startRingtone, stopRingtone } = useRingtone(waiting ? { waiting } : { waiting, incoming: true });
 
   // Fetch caller info
   useEffect(() => {
