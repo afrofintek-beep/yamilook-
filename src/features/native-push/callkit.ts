@@ -9,11 +9,11 @@ type Bridge = {
  finish(arg:{callId:string;failed?:boolean}):Promise<void>;
  addListener(name:'changed',callback:()=>void):Promise<PluginListenerHandle>;
 };
-export const callKitSupported = () => import.meta.env.VITE_KOSOLOLA_IOS==='true' && Capacitor.getPlatform()==='ios' && Capacitor.isPluginAvailable('KosololaCallKit');
+export const callKitSupported = () => Capacitor.getPlatform()==='ios' && Capacitor.isPluginAvailable('KosololaCallKit');
 // Lazy bridge construction so existing web/YAMILOOK clients and mocks are unaffected.
 let bridge: Bridge | undefined;
 export const callKitBridge = () => bridge ??= registerPlugin<Bridge>('KosololaCallKit');
-const ownerKey='kosolola-callkit-owner';
+const ownerKey=import.meta.env.VITE_KOSOLOLA_IOS==='true'?'kosolola-callkit-owner':'yamilook-callkit-owner';
 export const wantsCallKit=(userId:string)=>localStorage.getItem(ownerKey)===userId;
 export async function setCallKitToken(userId:string,token:string|null) {
  const {data}=await supabase.auth.getSession();

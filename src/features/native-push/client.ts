@@ -63,7 +63,7 @@ export async function enableNativePush(userId: string) {
 export async function disableNativePush() {
   generation++;
   localStorage.removeItem(OWNER);
-  if (kosolola && Capacitor.isPluginAvailable('KosololaCallKit')) {
+  if (Capacitor.isPluginAvailable('KosololaCallKit')) {
     const { disableCallKitLocal } = await import('./callkit');
     await disableCallKitLocal().catch(() => {});
   }
