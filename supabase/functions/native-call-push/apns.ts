@@ -64,8 +64,10 @@ async function sendNativePush(token: string, payload: object, pushType: 'alert' 
 export function sendMessageAlert(token: string, messageId: string, conversationId: string) {
   return sendNativePush(token, messagePayload(messageId, conversationId), 'alert', messageId, Math.floor((Date.now()+120000)/1000));
 }
-export function sendVoipAlert(token: string, callId: string, expiresAt: number, video: boolean, topic: AppTopic = 'com.kosolola.app') {
+export function sendVoipAlert(token: string, callId: string, expiresAt: number, video: boolean, topic: AppTopic = 'com.kosolola.app', ringTicket?: string) {
   if (expiresAt <= Date.now()) return Promise.resolve({ sent: false, expired: false });
   // Never store-and-forward a ringing invitation. Only real calls use PushKit.
-  return sendNativePush(token, voipPayload(callId, expiresAt, video), 'voip', callId, 0, topic);
+  const payload = voipPayload(callId, expiresAt, video);
+  const invite = topic === 'com.kosolola.app' && ringTicket ? { ...payload, ringTicket } : payload;
+  return sendNativePush(token, invite, 'voip', callId, 0, topic);
 }
