@@ -115,16 +115,14 @@ export default function Calls() {
     return `${hours}h ${mins}m`;
   };
 
-  const formatCallTime = (dateStr: string | null) => {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    if (!Number.isFinite(date.getTime())) return '';
-    if (isToday(date)) {
-      return format(date, 'h:mm a');
-    } else if (isYesterday(date)) {
-      return t('chat.yesterday');
-    }
-    return format(date, 'MMM d');
+  const historyTime = (call: CallHistory) =>
+    [call.started_at, call.created_at, call.ended_at].find(
+      value => value && Number.isFinite(new Date(value).getTime())
+    );
+
+  const formatCallTime = (call: CallHistory) => {
+    const value = historyTime(call);
+    return value ? format(new Date(value), 'HH:mm') : '—';
   };
 
   const getCallIcon = (call: CallHistory, userId: string) => {
@@ -154,7 +152,7 @@ export default function Calls() {
   });
 
   const groupedCalls = filteredHistory.reduce((groups, call) => {
-    const date = call.started_at || call.ended_at;
+    const date = historyTime(call);
     if (!date || !Number.isFinite(new Date(date).getTime())) {
       (groups['Data indisponível'] ??= []).push(call);
       return groups;
@@ -336,8 +334,8 @@ export default function Calls() {
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs text-muted-foreground">
-                              {formatCallTime(call.started_at)}
+                            <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                              {formatCallTime(call)}
                             </span>
                             {/* Voicemail button for missed calls */}
                             {(call.status === 'missed' || call.end_reason === 'no_answer' || call.status === 'declined') && call.participants[0] && (
