@@ -45,6 +45,7 @@ base = Path('ios-kosolola/App/App')
 plist = base/'Info.plist'
 with plist.open('rb') as f:
     metadata = plistlib.load(f)
+metadata['VoiceBaseURL'] = os.environ['VITE_SUPABASE_URL'].rstrip('/')
 metadata['RingStatusURL'] = os.environ['VITE_SUPABASE_URL'].rstrip('/') + '/rest/v1/rpc/kosolola_still_ringing'
 metadata['RingPublicKey'] = os.environ['VITE_SUPABASE_PUBLISHABLE_KEY']
 metadata['CFBundleDisplayName'] = 'KOSOLOLA'
@@ -55,7 +56,7 @@ source = app_delegate.read_text()
 assert 'controller.bridge?.registerPluginInstance(YamilookVibrationPlugin())' in source
 source = source.replace('controller.bridge?.registerPluginInstance(YamilookVibrationPlugin())', 'controller.bridge?.registerPluginInstance(YamilookVibrationPlugin())\n            controller.bridge?.registerPluginInstance(KosololaCallKitPlugin())\n            controller.bridge?.registerPluginInstance(KosololaNFCPlugin())\n            controller.bridge?.registerPluginInstance(KosololaKumosiPlugin())')
 source = source.replace('        return true\n    }', '        KosololaCallCoordinator.shared.restore()\n        return true\n    }', 1)
-app_delegate.write_text(source + '\n' + Path('scripts/kosolola-ios/CallKitBridge.swift').read_text() + '\n' + Path('scripts/kosolola-ios/NFCBridge.swift').read_text() + '\n' + Path('scripts/kosolola-ios/KumosiBridge.swift').read_text())
+app_delegate.write_text(source + '\n' + Path('scripts/kosolola-ios/CallKitBridge.swift').read_text() + '\n' + Path('scripts/kosolola-ios/LockedVoice.swift').read_text() + '\n' + Path('scripts/kosolola-ios/NFCBridge.swift').read_text() + '\n' + Path('scripts/kosolola-ios/KumosiBridge.swift').read_text())
 metadata['NSBluetoothAlwaysUsageDescription'] = 'Encontrar outra pessoa próxima para trocar contactos KOSOLOLA, após confirmação.'
 metadata['NFCReaderUsageDescription'] = 'Gravar e verificar o seu cartão KOSOLOLA numa etiqueta NFC.'
 entitlements = base/'App.entitlements'
@@ -89,6 +90,13 @@ KOSOLOLA_IOS=1 npx --no-install cap sync ios
 python3 - <<'PY'
 from pathlib import Path
 import json
+manifest = Path('ios-kosolola/App/CapApp-SPM/Package.swift')
+package = manifest.read_text()
+assert package.count('dependencies: [') == 2
+package = package.replace('dependencies: [', 'dependencies: [\n        .package(url: "https://github.com/livekit/client-sdk-swift.git", exact: "2.21.0"),', 1)
+package = package.replace('.product(name: "Capacitor",', '.product(name: "LiveKit", package: "client-sdk-swift"),\n                .product(name: "Capacitor",')
+assert '.product(name: "LiveKit"' in package
+manifest.write_text(package)
 p = Path('ios-kosolola/App/App')
 cfg = json.loads((p/'capacitor.config.json').read_text())
 assert cfg['appId'] == 'com.kosolola.app'

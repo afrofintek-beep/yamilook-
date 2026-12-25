@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { callKitBridge, callKitSupported, disableCallKitLocal, safeCallId, setCallKitToken, wantsCallKit } from './callkit';
+import { callKitBridge, callKitSupported, disableCallKitLocal, safeCallId, setCallKitToken, syncVoiceSession, wantsCallKit } from './callkit';
 import { wantsNativePush } from './client';
 
 type Incoming = {id:string;type:'voice'|'video';initiator_id:string};
@@ -58,7 +58,7 @@ function NativeCallKitRuntime(props:Props) {
     }
     if(!state.enabled)await plugin.start();
     const ids=state.ringing.filter(safeCallId);
-    latest.current.onRinging(ids);
+    latest.current.onRinging(safeCallId(state.nativeVoice) ? [...ids,state.nativeVoice] : ids);
     for(const event of state.events){
      if(disposed || !safeCallId(event.callId))continue;
      const id=event.callId;
@@ -109,6 +109,12 @@ function NativeCallKitRuntime(props:Props) {
    }catch { /* retry on the next visible wake; existing in-app calling stays available */ }
    finally {running=false;}
   };
+  const sync=()=>{if(!disposed)void syncVoiceSession(user.id).catch(()=>{});};
+  const auth=import.meta.env.VITE_KOSOLOLA_IOS==='true' ? supabase.auth.onAuthStateChange((event,session)=>{
+   if(event==='SIGNED_OUT')void plugin.voiceSession({}).catch(()=>{});
+   else if(session?.user.id===user.id)window.setTimeout(sync,0);
+  }).data.subscription : undefined;
+  sync();
   void plugin.addListener('changed',()=>void tick()).then(h=>{if(disposed)void h.remove();else handle=h;}).catch(()=>{});
   const resync=(event:Event)=>{
    if((event as CustomEvent).detail!==user.id)return;
@@ -119,7 +125,7 @@ function NativeCallKitRuntime(props:Props) {
   window.addEventListener('kosolola:push-registered',resync);
   const timer=window.setInterval(()=>void tick(),1200);
   void tick();
-  return()=>{disposed=true;window.removeEventListener('kosolola:push-registered',resync);window.clearInterval(timer);void handle?.remove();};
+  return()=>{disposed=true;auth?.unsubscribe();window.removeEventListener('kosolola:push-registered',resync);window.clearInterval(timer);void handle?.remove();};
  },[user?.id]);
  return null;
 }
