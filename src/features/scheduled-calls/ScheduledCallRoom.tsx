@@ -34,7 +34,6 @@ export default function ScheduledCallRoom() {
   const video=useScheduledVideo(sessionId);
   const [camera,setCamera]=useState(false);const [microphone,setMicrophone]=useState(false);
   const [saving,setSaving]=useState(false);
-  const invite=session?.invitees.find(i=>i.user_id===user?.id);
   const reply=async(status:string)=>{
     if(!session || saving)return;
     setSaving(true);
@@ -55,6 +54,7 @@ export default function ScheduledCallRoom() {
     queryKey:['scheduled-detail',sessionId,user?.id],enabled:!!sessionId,refetchInterval:5000,
     queryFn:()=>scheduledAction<ScheduledCall & {invitees:Invitee[]}>('detail',sessionId!),
   });
+  const invite=session?.invitees.find(i=>i.user_id===user?.id);
   const isHost=!!user && session?.organizer_id===user.id;
   const opensAt=new Date(new Date(session?.scheduled_at || '').getTime()-15*60*1000);
   const tooEarly=isHost && session?.status==='scheduled' && opensAt.getTime()>Math.max(Date.now(),dataUpdatedAt);
