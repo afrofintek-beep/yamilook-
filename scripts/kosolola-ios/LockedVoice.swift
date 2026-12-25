@@ -58,13 +58,24 @@ private final class LockedVoice {
     var connected = false
     var active = false
     var muted = false
+    private var time: UIBackgroundTaskIdentifier = .invalid
+    func beginSetup() {
+        time = UIApplication.shared.beginBackgroundTask(withName:"KOSOLOLA voice setup") { [weak self] in
+            self?.releaseSetup()
+        }
+    }
+    func releaseSetup() {
+        guard time != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(time)
+        time = .invalid
+    }
     var work: Task<Void,Never>?
     var identifier: String { id.uuidString.lowercased() }
     init(_ id: UUID, _ session: VoiceSession) { self.id = id; self.session = session }
     func check() throws {
         guard !stopped, !Task.isCancelled else { throw CancellationError() }
     }
-    func finishServer() async {
+    @MainActor func finishServer() async {
         guard claimed else { return }
         claimed = false
         _ = try? await session.request("/rest/v1/rpc/finish_direct_call","POST",
@@ -73,10 +84,11 @@ private final class LockedVoice {
     func stop() {
         guard !stopped else { return }
         stopped = true
+        releaseSetup()
         if claimed { work?.cancel() }
         try? AudioManager.shared.setEngineAvailability(.none)
         Task { await self.room.disconnect() }
-        Task { await self.finishServer() }
+        Task { @MainActor in await self.finishServer() }
     }
     func route(_ enabled: Bool) throws {
         guard !stopped else { return }
@@ -84,6 +96,8 @@ private final class LockedVoice {
         try AudioManager.shared.setEngineAvailability(enabled ? .default : .none)
     }
     @MainActor func join() async throws {
+        try check()
+        guard active else { throw URLError(.cannotConnectToHost) }
         struct Grant: Decodable { let token: String; let url: String; let roomName: String }
         let base = "/rest/v1/"
         let call = "calls?id=eq." + identifier
@@ -107,7 +121,8 @@ private final class LockedVoice {
         if stopped { await room.disconnect(); throw CancellationError() }
         try check()
         guard active else { throw URLError(.cannotConnectToHost) }
-        try await room.localParticipant.setMicrophone(enabled:!muted)
+        let initialMute = muted
+        try await room.localParticipant.setMicrophone(enabled:!initialMute)
         try check()
         let now = ISO8601DateFormatter().string(from:Date())
         let accepted = try await session.request(base + call + "&status=eq.connecting&select=id","PATCH",
@@ -119,6 +134,10 @@ private final class LockedVoice {
         guard try JSONDecoder().decode([[String:String]].self, from:joined).count == 1 else { throw URLError(.cancelled) }
         try check()
         connected = true
+        releaseSetup()
+        if muted != initialMute {
+            try await room.localParticipant.setMicrophone(enabled:!muted)
+        }
         var misses = 0
         while !stopped {
             try await Task.sleep(nanoseconds:2_000_000_000)
