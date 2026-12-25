@@ -30,6 +30,7 @@ function NativeCallKitRuntime(props:Props) {
  useEffect(()=>{
   if(!user || !callKitSupported()) return;
   const plugin=callKitBridge();
+  let registrationRevision=0;
   let disposed=false, running=false;
   let handle:{remove:()=>Promise<void>}|undefined;
   registered.current=null;accepted.current=null;previousCurrent.current=null;
@@ -46,6 +47,7 @@ function NativeCallKitRuntime(props:Props) {
   const tick=async()=>{
    if(disposed||running)return;
    running=true;
+   const revision=registrationRevision;
    try{
     const state=await plugin.snapshot();
     if(disposed)return;
@@ -86,13 +88,6 @@ function NativeCallKitRuntime(props:Props) {
       else {const call=await lookup(id);if(call&&!disposed)await latest.current.onDecline(call);}
      }
     }
-    if(state.token!==registered.current){
-     if(state.token && !/^[0-9a-f]{64,200}$/.test(state.token))return;
-     await setCallKitToken(user.id,state.token||null);
-     // If consent was withdrawn while the registration was in flight, clear it.
-     if(!wantsCallKit(user.id)||!wantsNativePush(user.id)){await setCallKitToken(user.id,null).catch(()=>{});return;}
-     registered.current=state.token;
-    }
     for(const id of ids){
      if(accepted.current===id)continue;
      if(latest.current.currentCallId===id) await plugin.finish({callId:id});
@@ -103,13 +98,28 @@ function NativeCallKitRuntime(props:Props) {
      await plugin.finish({callId:previousCurrent.current});accepted.current=null;
     }
     previousCurrent.current=current;
+    if(state.token!==registered.current){
+     if(state.token && !/^[0-9a-f]{64,200}$/.test(state.token))return;
+     await setCallKitToken(user.id,state.token||null);
+     // If consent was withdrawn while the registration was in flight, clear it.
+     if(!wantsCallKit(user.id)||!wantsNativePush(user.id)){await setCallKitToken(user.id,null).catch(()=>{});return;}
+     if (!disposed && revision === registrationRevision) registered.current=state.token;
+    }
+
    }catch { /* retry on the next visible wake; existing in-app calling stays available */ }
    finally {running=false;}
   };
   void plugin.addListener('changed',()=>void tick()).then(h=>{if(disposed)void h.remove();else handle=h;}).catch(()=>{});
+  const resync=(event:Event)=>{
+   if((event as CustomEvent).detail!==user.id)return;
+   registrationRevision++;
+   registered.current=null;
+   void tick();
+  };
+  window.addEventListener('kosolola:push-registered',resync);
   const timer=window.setInterval(()=>void tick(),1200);
   void tick();
-  return()=>{disposed=true;window.clearInterval(timer);void handle?.remove();};
+  return()=>{disposed=true;window.removeEventListener('kosolola:push-registered',resync);window.clearInterval(timer);void handle?.remove();};
  },[user?.id]);
  return null;
 }
