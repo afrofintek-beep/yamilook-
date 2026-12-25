@@ -16,3 +16,28 @@ it('reports interruption, retries from a tap, and clears on hardware recovery', 
   expect(report).toHaveBeenLastCalledWith(false);
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+it('allows iOS routing to settle and repairs persistent loss before prompting', async () => {
+  vi.useFakeTimers();
+  const track = Object.assign(new EventTarget(), { muted: true, readyState: 'live' });
+  const stream = { getAudioTracks: () => [track] } as unknown as MediaStream;
+  const recover = vi.fn().mockResolvedValue(undefined);
+  const view = render(<AudioInterruption autoRecover stream={stream} muted={false} recover={recover} />);
+  try {
+    expect(view.queryByRole('button')).toBeNull();
+    act(() => { track.muted = false; track.dispatchEvent(new Event('unmute')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(recover).not.toHaveBeenCalled();
+    act(() => { track.muted = true; track.dispatchEvent(new Event('mute')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(recover).toHaveBeenCalledOnce();
+    expect(view.queryByRole('button')).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(view.queryByRole('button')).not.toBeNull();
+    view.rerender(<AudioInterruption autoRecover stream={stream} muted recover={recover} />);
+    expect(view.queryByRole('button')).toBeNull();
+  } finally {
+    view.unmount();
+    vi.useRealTimers();
+  }
+});
