@@ -1,3 +1,4 @@
+import AdminKumosi from '@/features/kumosi/AdminKumosi';
 import { Executive, OperationsMenu } from '@/features/admin-areas/Executive';
 import { AccessDashboardLink } from '@/features/access-dashboard/AccessDashboardLink';
 import { accessDashboardCopy } from '@/features/access-dashboard/copy';
@@ -368,6 +369,7 @@ export default function Admin() {
         {section==='overview'&&<Executive/>}
         {section==='menu'&&<OperationsMenu/>}
         {section==='audit'&&<Executive audit/>}
+        {section==='kumosi'&&<AdminKumosi/>}
         {section==='content'&&<>{socialInitiativesEnabled&&<InitiativeAdmin/>}<TopicSuggestionsManager/><TopicPostManager/></>}
         {section==='candidates'&&<MvpCandidatesManager/>}
         {section==='live'&&<LiveSessionsManager/>}
