@@ -47,6 +47,7 @@ export interface CallParticipant {
 }
 
 export interface CallHistory {
+  created_at?: string | null;
   id: string;
   type: 'voice' | 'video';
   status: string;
@@ -174,7 +175,7 @@ export function useCalls({ loadHistory = true }: { loadHistory?: boolean } = {})
         .select(`
           call_id,
           calls (
-            id, type, status, started_at, ended_at, duration_seconds,
+            id, type, status, created_at, started_at, ended_at, duration_seconds,
             is_group_call, caller_id, callee_id, initiator_id, end_reason
           )
         `)
