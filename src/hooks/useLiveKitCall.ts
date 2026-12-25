@@ -536,6 +536,12 @@ export function useLiveKitCall() {
   const recoverAudio = async () => {
     const room = roomRef.current;
     if (!room || parked.current) return;
+    // Keep the user gesture for the actual remote HTML audio sinks.
+    if (import.meta.env.VITE_KOSOLOLA_IOS === 'true') {
+      for (const [key, stream] of streams.current) {
+        if (key.startsWith('remote:')) stream.dispatchEvent(new Event('call-resume-audio'));
+      }
+    }
     // Playback can require a gesture. Do not let that block capture repair.
     const playback = Promise.resolve().then(() => {
       if (roomRef.current === room && !parked.current) return room.startAudio();

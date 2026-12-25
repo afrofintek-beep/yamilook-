@@ -47,3 +47,25 @@ it('attaches replacement audio and clears it when the remote microphone is muted
   rerender(<CallRemoteMedia stream={make([])} showVideo={false} />);
   expect(element.srcObject).toBeNull();
 });
+
+it('resumes the paused remote sink but skips held, ended and detached audio', async () => {
+  vi.stubGlobal('MediaStream', class { constructor(public tracks: unknown[]) {} });
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const track = { enabled: true, readyState: 'live' };
+  const stream = Object.assign(new EventTarget(), { getAudioTracks: () => [track] }) as unknown as MediaStream;
+  const view = render(<CallRemoteMedia stream={stream} showVideo={false} />);
+  const resume = () => stream.dispatchEvent(new Event('call-resume-audio'));
+  expect(play).toHaveBeenCalledTimes(1);
+  resume();
+  expect(play).toHaveBeenCalledTimes(2);
+  track.enabled = false;
+  resume();
+  track.enabled = true;
+  track.readyState = 'ended';
+  resume();
+  track.readyState = 'live';
+  view.unmount();
+  resume();
+  expect(play).toHaveBeenCalledTimes(2);
+});

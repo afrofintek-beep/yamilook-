@@ -25,7 +25,7 @@ export function CallRemoteMedia({ stream, showVideo }: { stream: MediaStream; sh
   const audioGeneration = useRef(0);
   const [blocked, setBlocked] = useState(false);
   const playAudio = useCallback(async () => {
-    const epoch = audioGeneration.current;
+    const epoch = ++audioGeneration.current;
     try { await audioRef.current?.play(); if (epoch === audioGeneration.current) setBlocked(false); }
     catch { if (epoch === audioGeneration.current) setBlocked(true); }
   }, []);
@@ -53,6 +53,34 @@ export function CallRemoteMedia({ stream, showVideo }: { stream: MediaStream; sh
       audioTracks.current = [];
     };
   }, []);
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    let lastPause = -Infinity;
+    const resume = (event: Event) => {
+      if (document.hidden || !audio.srcObject || !audio.paused) return;
+      if (!audioTracks.current.some(t => t.enabled && t.readyState === 'live')) return;
+      if (event.type === 'pause') {
+        if (Date.now() - lastPause < 3000) return;
+        lastPause = Date.now();
+      }
+      void playAudio();
+    };
+    // The audio element owns a separate stream and is not attached via LiveKit.
+    stream.addEventListener?.('call-resume-audio', resume);
+    const ios = import.meta.env.VITE_KOSOLOLA_IOS === 'true';
+    if (ios) {
+      document.addEventListener('visibilitychange', resume);
+      window.addEventListener('focus', resume);
+      audio.addEventListener('pause', resume);
+    }
+    return () => {
+      stream.removeEventListener?.('call-resume-audio', resume);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('focus', resume);
+      audio.removeEventListener('pause', resume);
+    };
+  }, [stream, playAudio]);
   return <>
     <audio ref={audioRef} autoPlay />
     {showVideo && <CallVideoOnly stream={stream} />}
