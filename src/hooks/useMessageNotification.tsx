@@ -45,7 +45,10 @@ const ALL_SOUND_NAMES: SoundName[] = ['default', 'chime', 'pop', 'marimba', 'whi
 export function useMessageNotification() {
   const { settings } = useSettings();
   const audioContextRef = useRef<AudioContext | null>(null);
-  const isPlayingRef = useRef(false);
+  const tail = useRef<Promise<boolean> | null>(null);
+  const pending = useRef(0);
+  const currentSettings = useRef(settings);
+  useEffect(() => { currentSettings.current = settings; }, [settings]);
   const hasAttemptedUnlockRef = useRef(false);
 
   const initAudioContext = useCallback(() => {
@@ -86,12 +89,10 @@ export function useMessageNotification() {
     };
   }, [initAudioContext]);
 
-  const playNotificationSound = useCallback(async (soundType: SoundName = 'default') => {
+  const renderSound = useCallback(async (soundType: SoundName = 'default') => {
     if (soundType === 'none') return true;
-    if (isPlayingRef.current) return false;
     const player = SOUND_PLAYERS[soundType];
     if (!player) return false;
-    isPlayingRef.current = true;
     try {
       if (hasNativeTonePlayer()) {
         try {
@@ -113,10 +114,24 @@ export function useMessageNotification() {
     } catch (error) {
       console.warn('Notification playback failed', error);
       return false;
-    } finally {
-      isPlayingRef.current = false;
+
     }
   }, [initAudioContext]);
+
+  // Serialise short bursts while native playback is pending. Bound the
+  // backlog so a busy chat cannot leave minutes of alerts behind.
+  const playNotificationSound = useCallback((soundType: SoundName = 'default') => {
+    if (pending.current >= 8) return Promise.resolve(false);
+    pending.current++;
+    const previous = tail.current;
+    const task = previous ? previous.then(() => renderSound(soundType)) : renderSound(soundType);
+    tail.current = task;
+    void task.finally(() => {
+      pending.current--;
+      if (tail.current === task) tail.current = null;
+    });
+    return task;
+  }, [renderSound]);
 
   const triggerVibration = useCallback((pattern: keyof typeof VIBRATION_PATTERNS = 'message') => {
     if (!isVibrationSupported()) return false;
@@ -130,6 +145,8 @@ export function useMessageNotification() {
   }, []);
 
   const notify = useCallback((type: 'message' | 'reaction' | 'mention' = 'message') => {
+    // Realtime subscriptions may outlive the initial settings fetch.
+    const settings = currentSettings.current;
     if (!settings?.notifications_enabled) {
       console.log('[MessageNotification] Notifications disabled');
       return;
@@ -154,7 +171,7 @@ export function useMessageNotification() {
     if (settings.vibration_enabled) {
       triggerVibration(type);
     }
-  }, [settings, playNotificationSound, triggerVibration]);
+  }, [playNotificationSound, triggerVibration]);
 
   const notifyMessage = useCallback(() => notify('message'), [notify]);
   const notifyReaction = useCallback(() => notify('reaction'), [notify]);
