@@ -65,7 +65,7 @@ export function OperationsMenu(){
  ...(allowed.admin_campaigns?[['Actualizações e testes','/admin/actualizacoes'],['Campanhas','/admin/campanhas'],['Convites','/admin/convites']]:[]),
  ...(allowed.admin_trusted_invites?[['Convites de confiança','/admin/convites-confianca']]:[])]],
  ['Serviços e negócios',[['Sessões em directo','#live'],['Academia · Mentores','/admin/mentors'],['Planos e facturação','/admin/billing'],['Áreas de gestão','/admin/areas']]],
- ['Segurança e sistema',[['Acessos e grupos','/admin/acessos'],['Histórico de operações','#audit'],['Actividade','#activity'],...(allowed.admin_test_data?[['Ferramentas técnicas','/admin/ferramentas']]:[])]]
+ ['Segurança e sistema',[['Acessos e grupos','/admin/acessos'],['Gestão KUMOSI','#kumosi'],['Histórico de operações','#audit'],['Actividade','#activity'],...(allowed.admin_test_data?[['Ferramentas técnicas','/admin/ferramentas']]:[])]]
  ];
  return <>{groups.map(([heading,items])=>items.length>0&&<section key={heading} className="space-y-2"><h2 className="font-semibold">{heading}</h2><div className="grid gap-2 sm:grid-cols-2">{items.map(([label,to])=><Link className={action} key={to} to={to}>{label}<ArrowUpRight size={16} className="shrink-0 text-primary"/></Link>)}</div></section>)}</>;
 }
