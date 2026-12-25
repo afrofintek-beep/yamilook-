@@ -33,6 +33,22 @@ export default function ScheduledCallRoom() {
   const navigate=useNavigate();const {user}=useAuth();
   const video=useScheduledVideo(sessionId);
   const [camera,setCamera]=useState(false);const [microphone,setMicrophone]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const invite=session?.invitees.find(i=>i.user_id===user?.id);
+  const reply=async(status:string)=>{
+    if(!session || saving)return;
+    setSaving(true);
+    setEndError('');
+    try {
+      await scheduledAction('rsvp',session.id,{status});
+      if(status==='declined' && video.loading)video.leave();
+      const result=await refetch();
+      if(result.error || result.data?.invitees.find(i=>i.user_id===user?.id)?.rsvp_status!==status)
+        setEndError('Não foi possível confirmar a resposta. Tenta novamente.');
+    } catch(e) {
+      setEndError(e instanceof Error?e.message:'Não foi possível responder.');
+    } finally { setSaving(false); }
+  };
   const [editing,setEditing]=useState(false);
   const [text,setText]=useState('');const [ending,setEnding]=useState(false);const [endError,setEndError]=useState('');
   const {data:session,isLoading,error,refetch,dataUpdatedAt}=useQuery({
@@ -65,9 +81,14 @@ export default function ScheduledCallRoom() {
       {closed ? <div className="space-y-3"><p>{uiText("A sessão foi encerrada.")}</p><Button onClick={exit}>{uiText("Voltar às chamadas")}</Button></div> : !video.room ? <div className="max-w-lg mx-auto space-y-5">
         <h2 className="text-lg font-semibold">{isHost?uiText("Iniciar chamada"):uiText("Entrar na chamada")}</h2>
         <p className="text-sm text-muted-foreground">{isHost?(tooEarly?uiText("Esta sala abre em {{value1}}. Podes entrar 15 minutos antes da hora marcada.", { value1: (opensAt.toLocaleString(uiLocale(),{dateStyle:'short',timeStyle:'short'})) ?? "" }):uiText("Podes abrir a sala 15 minutos antes da hora marcada.")):uiText("A entrada está disponível após o organizador iniciar a sessão, para quem tem um convite.")}</p>
-        <label className="flex items-center gap-3"><input disabled={session.call_type==='voice'} type="checkbox" checked={camera} onChange={e=>setCamera(e.target.checked)} />{uiText("Entrar com câmara")}</label>
+        {session.call_type==='video' ? (
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" className="size-5" disabled={video.loading} checked={camera} onChange={e=>setCamera(e.target.checked)} />
+            {uiText("Entrar com câmara")}
+          </label>
+        ) : <p className="text-sm">{uiText("Chamada apenas de voz. A câmara não está disponível.")}</p>}
         <label className="flex items-center gap-3"><input type="checkbox" checked={microphone} onChange={e=>setMicrophone(e.target.checked)} />{uiText("Entrar com microfone")}</label>
-        <Button className="w-full" disabled={video.loading||tooEarly} onClick={()=>void video.join(isHost,session.call_type==='video'&&camera,microphone)}>{video.loading?(video.waiting||uiText("A ligar…")):isHost?uiText("Iniciar / entrar"):uiText("Entrar na sala")}</Button>
+        <Button className="w-full" disabled={video.loading||tooEarly||saving||invite?.rsvp_status==='declined'} onClick={()=>void video.join(isHost,session.call_type==='video'&&camera,microphone)}>{video.loading?(video.waiting||uiText("A ligar…")):isHost?uiText("Iniciar / entrar"):uiText("Entrar na sala")}</Button>
         {video.loading && <div role="status" className="space-y-3">
           <p>{video.waiting || uiText("A estabelecer ligação à sala…")}</p>
           <Button variant="outline" onClick={video.leave}>{uiText("Cancelar entrada")}</Button>
@@ -85,12 +106,28 @@ export default function ScheduledCallRoom() {
         </section>
       </>}
       {isHost && session.invitees.length>0 && <section className="space-y-2"><h2>{uiText("Convidados")}</h2>{session.invitees.map(i=><div key={i.user_id} className="flex items-center justify-between gap-2 border rounded p-2"><span>{i.display_name || uiText("Participante")} · {({accepted:'Aceitou',declined:'Recusou',maybe:'Talvez',pending:'Pendente'} as Record<string,string>)[i.rsvp_status]}</span>{i.waiting&&<Button onClick={async()=>{try{await scheduledAction('admit',session.id,{user_id:i.user_id});await refetch();}catch{setEndError('Não foi possível admitir. Tenta novamente.');}}}>{uiText("Admitir")}</Button>}</div>)}</section>}
-      {!isHost && session.status==='scheduled' && <div className="flex flex-wrap gap-2">{['accepted','maybe','declined'].map((status,i)=><Button key={status} onClick={async()=>{try{await scheduledAction('rsvp',session.id,{status});setEndError('');await refetch();}catch(e){setEndError(e instanceof Error?e.message:'Não foi possível responder.');}}}>{['Aceitar','Talvez','Recusar'][i]}</Button>)}</div>}
+      {!isHost && invite && !closed && session.status==='scheduled' && <section className="space-y-2">
+        <p role="status" className="text-sm">{saving ? uiText("A guardar…") :
+          invite.rsvp_status==='accepted' ? uiText("Convite aceite.") :
+          invite.rsvp_status==='maybe' ? uiText("Respondeste «Talvez».") :
+          invite.rsvp_status==='declined' ? uiText("Convite recusado. Altera a resposta para entrar.") :
+          uiText("Responde ao convite.")}</p>
+        <div className="flex flex-wrap gap-2">
+          {['accepted','maybe','declined'].map((status,i)=>{
+            const selected=invite.rsvp_status===status;
+            return <Button key={status} type="button" className="min-h-11" disabled={saving}
+              aria-pressed={selected} variant={selected?'default':'outline'}
+              onClick={()=>void reply(status)}>
+              {selected && '✓ '}{[uiText("Aceitar"),uiText("Talvez"),uiText("Recusar")][i]}
+            </Button>;
+          })}
+        </div>
+      </section>}
       {isHost&&session.status==='scheduled'&&<Button onClick={()=>setEditing(true)}>{uiText("Editar agendamento")}</Button>}
       <ScheduleCallSheet open={editing} onOpenChange={setEditing} existingCall={session}/>
     </section>
     {(!closed || !!endError) && <footer className="shrink-0 border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] flex flex-wrap justify-center gap-2">
-      {video.room && <><Button disabled={session.call_type==='voice'} variant="outline" aria-pressed={video.room.localParticipant.isCameraEnabled} onClick={()=>void video.toggle('camera')}><Camera className="h-4 w-4 mr-2" />{uiText("Câmara")}</Button><Button variant="outline" aria-pressed={video.room.localParticipant.isMicrophoneEnabled} onClick={()=>void video.toggle('microphone')}><Mic className="h-4 w-4 mr-2" />{uiText("Microfone")}</Button><Button variant="outline" onClick={video.leave}><PhoneOff className="h-4 w-4 mr-2" />{uiText("Desligar")}</Button></>}
+      {video.room && <>{session.call_type==='video' && <Button variant="outline" aria-pressed={video.room.localParticipant.isCameraEnabled} onClick={()=>void video.toggle('camera')}><Camera className="h-4 w-4 mr-2" />{uiText("Câmara")}</Button>}<Button variant="outline" aria-pressed={video.room.localParticipant.isMicrophoneEnabled} onClick={()=>void video.toggle('microphone')}><Mic className="h-4 w-4 mr-2" />{uiText("Microfone")}</Button><Button variant="outline" onClick={video.leave}><PhoneOff className="h-4 w-4 mr-2" />{uiText("Desligar")}</Button></>}
       {isHost&&(session.status==='started'||!!endError)&&<Button variant="destructive" disabled={ending} onClick={()=>void end()}>{ending?uiText("A encerrar…"):uiText("Encerrar para todos")}</Button>}
     </footer>}
   </main>;
