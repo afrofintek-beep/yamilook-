@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 const mock = vi.hoisted(() => ({ invoke: vi.fn(), session: vi.fn(), permissions: vi.fn(), register: vi.fn(), unregister: vi.fn(), remove: vi.fn(), listeners: new Map<string, (data: any) => void>(), add: vi.fn() }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => 'ios', isPluginAvailable: () => true } }));
-vi.mock('@capacitor/push-notifications', () => ({ PushNotifications: { requestPermissions: mock.permissions, addListener: mock.add, register: mock.register, unregister: mock.unregister, removeAllDeliveredNotifications: vi.fn() } }));
+vi.mock('@capacitor/push-notifications', () => ({ PushNotifications: { checkPermissions: mock.permissions, requestPermissions: mock.permissions, addListener: mock.add, register: mock.register, unregister: mock.unregister, removeAllDeliveredNotifications: vi.fn() } }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: mock.invoke }, auth: { getSession: mock.session } } }));
 import { disableNativePush, enableNativePush, validCallAlert, wantsNativePush } from './client';
 beforeEach(() => {
@@ -61,4 +61,29 @@ it('uses separate KOSOLOLA actions and storage for an independent native build',
    await native.disableNativePush();
    expect(mock.invoke).toHaveBeenCalledWith('native-call-push', expect.objectContaining({ body: {action:'kosolola-remove'} }));
  } finally { vi.unstubAllEnvs(); vi.resetModules(); }
+});
+
+it('repairs a lost KOSOLOLA subscription and refreshes VoIP only for the opted-in owner', async () => {
+ vi.stubEnv('VITE_KOSOLOLA_IOS','true');
+ vi.resetModules();
+ const resync = vi.fn();
+ window.addEventListener('kosolola:push-registered',resync);
+ try {
+   const native = await import('./client');
+   await native.repairNativePush('alice');
+   expect(mock.invoke).not.toHaveBeenCalled();
+   localStorage.setItem('kosolola-native-push-owner','alice');
+   mock.invoke.mockResolvedValueOnce({data:{configured:true,enabled:false}});
+   await native.repairNativePush('alice');
+   expect(mock.register).toHaveBeenCalledOnce();
+   expect(resync).toHaveBeenCalledOnce();
+   mock.invoke.mockResolvedValueOnce({data:{configured:true,enabled:true,voip:false}});
+   await native.repairNativePush('alice');
+   expect(resync).toHaveBeenCalledTimes(2);
+   await native.repairNativePush('bob');
+   mock.permissions.mockResolvedValueOnce({receive:'denied'});
+   await native.repairNativePush('alice');
+   expect(mock.register).toHaveBeenCalledOnce();
+   expect(mock.invoke).toHaveBeenCalledTimes(3);
+ } finally { window.removeEventListener('kosolola:push-registered',resync); vi.unstubAllEnvs(); vi.resetModules(); }
 });

@@ -46,6 +46,7 @@ export function registerNativePush(userId: string): Promise<void> {
       const current = await supabase.auth.getSession();
       if (current.data.session?.user.id !== userId) throw new Error('Sessão alterada.');
       localStorage.setItem(OWNER, userId);
+      if (kosolola) window.dispatchEvent(new CustomEvent('kosolola:push-registered', { detail: userId }));
     } finally {
       finished = true;
       clearTimeout(timer);
@@ -78,4 +79,18 @@ export function validCallAlert(data: unknown): boolean {
   return value?.type === 'incoming-call' && typeof value.callId === 'string' &&
     /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value.callId) &&
     typeof value.expiresAt === 'number' && value.expiresAt > Date.now() && value.expiresAt <= Date.now() + 90000;
+}
+
+// Recreate a missing subscription only for the account that opted in on this phone.
+export async function repairNativePush(userId: string) {
+  if (!kosolola || !wantsNativePush(userId)) return;
+  const attempt = generation;
+  const permission = await PushNotifications.checkPermissions();
+  if (permission.receive !== 'granted' || attempt !== generation || !wantsNativePush(userId)) return;
+  const { data } = await supabase.auth.getSession();
+  if (data.session?.user.id !== userId || attempt !== generation) return;
+  const status = await nativeApi({ action: 'status' }, data.session.access_token);
+  if (attempt !== generation || !wantsNativePush(userId) || !status.configured) return;
+  if (!status.enabled) await registerNativePush(userId);
+  else if (!status.voip) window.dispatchEvent(new CustomEvent('kosolola:push-registered', { detail: userId }));
 }

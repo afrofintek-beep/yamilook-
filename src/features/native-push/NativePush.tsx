@@ -5,7 +5,7 @@ import { callKitSupported, enableCallKit, disableCallKit, wantsCallKit, safeCall
 import { PushNotifications } from '@capacitor/push-notifications';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { disableNativePush, enableNativePush, isNativePush, nativeApi, nativePushBrand, registerNativePush, validCallAlert, wantsNativePush } from './client';
+import { disableNativePush, enableNativePush, isNativePush, nativeApi, nativePushBrand, registerNativePush, repairNativePush, validCallAlert, wantsNativePush } from './client';
 
 export function NativePushRuntime() {
   const { user } = useAuth();
@@ -39,12 +39,17 @@ export function NativePushRuntime() {
     const refresh = () => {
       if (document.visibilityState === 'visible' && wantsNativePush(user.id)) {
         void PushNotifications.checkPermissions().then(p => {
-          if (!disposed && p.receive === 'granted') return registerNativePush(user.id);
+          if (!disposed && p.receive === 'granted' && wantsNativePush(user.id)) return registerNativePush(user.id);
         }).catch(() => {});
       }
     };
+    const repair = () => {
+      if (!disposed && document.visibilityState === 'visible') void repairNativePush(user.id).catch(() => {});
+    };
+    const timer = nativePushBrand === 'KOSOLOLA' ? window.setInterval(repair, 60000) : undefined;
+    window.addEventListener('online', repair);
     refresh(); document.addEventListener('visibilitychange', refresh);
-    return () => { disposed = true; document.removeEventListener('visibilitychange', refresh); handles.forEach(h => void h.remove()); };
+    return () => { disposed = true; window.clearInterval(timer); window.removeEventListener("online", repair); document.removeEventListener('visibilitychange', refresh); handles.forEach(h => void h.remove()); };
   }, [user?.id, navigate]);
   return null;
 }
