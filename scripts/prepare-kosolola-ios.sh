@@ -20,6 +20,7 @@ mv "$temp/ios" ios-kosolola
 
 python3 - <<'PY'
 from pathlib import Path
+import os
 import plistlib
 import re
 
@@ -44,6 +45,8 @@ base = Path('ios-kosolola/App/App')
 plist = base/'Info.plist'
 with plist.open('rb') as f:
     metadata = plistlib.load(f)
+metadata['RingStatusURL'] = os.environ['VITE_SUPABASE_URL'].rstrip('/') + '/rest/v1/rpc/kosolola_still_ringing'
+metadata['RingPublicKey'] = os.environ['VITE_SUPABASE_PUBLISHABLE_KEY']
 metadata['CFBundleDisplayName'] = 'KOSOLOLA'
 # VoIP only for actual incoming-call PushKit invites; media is the existing call transport.
 metadata['UIBackgroundModes'] = sorted(set(metadata.get('UIBackgroundModes', [])) | {'voip', 'audio'})

@@ -81,7 +81,7 @@ Deno.serve(async req => {
           // The original locked claim rechecks session, recipient, block and call eligibility.
           // Fetch the VoIP token after the claim for the recipient's verified bundle.
           if (appTopic(claimedTopic) && !call.is_group_call && deviceToken(claimed.voip_token)) {
-            const voip = await sendVoipAlert(claimed.voip_token, call.id, Date.parse(call.created_at)+90000, call.type==='video', claimedTopic).catch(() => ({sent:false, expired:false}));
+            const voip = await sendVoipAlert(claimed.voip_token, call.id, Date.parse(call.created_at)+90000, call.type==='video', claimedTopic, claimed.ring_ticket).catch(() => ({sent:false, expired:false}));
             if(voip.sent) {sent++; continue;}
             if(voip.expired) await db.from('native_call_devices').update({voip_token:null}).eq('id',device.id).eq('voip_token',claimed.voip_token);
           }

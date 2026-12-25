@@ -1,4 +1,5 @@
 // Copied only to the generated KOSOLOLA target; never linked into YAMILOOK.
+import UIKit
 import PushKit
 import CallKit
 import AVFoundation
@@ -74,6 +75,7 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
     func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload, for type: PKPushType, completion: @escaping () -> Void) {
         guard type == .voIP else { completion(); return }
         let data = payload.dictionaryPayload
+        let ticket = (data["ringTicket"] as? String).flatMap(UUID.init(uuidString:))
         let parsedId = (data["callId"] as? String).flatMap(UUID.init(uuidString:))
         let id = parsedId ?? UUID()
         let expiry = Date(timeIntervalSince1970: (data["expiresAt"] as? Double ?? 0) / 1000)
@@ -101,6 +103,9 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
                 } else if error != nil {
                     if !duplicate && !self.answered.contains(id) { self.calls.removeValue(forKey:id) }
                 } else {
+                    if !duplicate, let ticket = ticket {
+                        self.watchRing(id, ticket: ticket, expiry: expiry)
+                    }
                     self.changed()
                     DispatchQueue.main.asyncAfter(deadline: .now() + max(0, expiry.timeIntervalSinceNow)) { [weak self] in
                         guard let self = self, !self.answered.contains(id), self.calls[id] != nil else { return }
@@ -111,11 +116,54 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
             }
         }
     }
+    // Keep checking during the finite background time granted by iOS, even
+    // when WebKit's JS timers are suspended. Only the packaged URL is trusted.
+    private var ringTasks: [UUID: UIBackgroundTaskIdentifier] = [:]
+    private func releaseTime(_ id: UUID) {
+        if let task = ringTasks.removeValue(forKey: id), task != .invalid {
+            UIApplication.shared.endBackgroundTask(task)
+        }
+    }
+    private func watchRing(_ id: UUID, ticket: UUID, expiry: Date) {
+        guard calls[id] == expiry, !answered.contains(id),
+              let raw = Bundle.main.object(forInfoDictionaryKey: "RingStatusURL") as? String,
+              let url = URL(string: raw), url.scheme == "https",
+              let key = Bundle.main.object(forInfoDictionaryKey: "RingPublicKey") as? String else { return }
+        ringTasks[id] = UIApplication.shared.beginBackgroundTask(withName: "RingStatus") { [weak self] in
+            self?.releaseTime(id)
+        }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+        request.httpMethod = "POST"
+        request.setValue(key, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONEncoder().encode(["p_call": id, "p_ticket": ticket])
+        checkRing(id, request: request, expiry: expiry)
+    }
+    private func checkRing(_ id: UUID, request: URLRequest, expiry: Date) {
+        guard calls[id] == expiry, !answered.contains(id), expiry > Date() else {
+            releaseTime(id)
+            return
+        }
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            let stopped = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
+                && data.flatMap { try? JSONDecoder().decode(Bool.self, from: $0) } == false
+            DispatchQueue.main.async {
+                guard let self = self, self.calls[id] == expiry, !self.answered.contains(id) else { return }
+                if stopped {
+                    self.finish(id, reason: .remoteEnded)
+                    return
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                    self?.checkRing(id, request: request, expiry: expiry)
+                }
+            }
+        }.resume()
+    }
     func providerDidReset(_ provider: CXProvider) {
         let ids = Array(calls.keys)
         pending.values.forEach { $0.fail() }
         pending.removeAll(); calls.removeAll(); answered.removeAll()
-        for id in ids { enqueue("end", id) }
+        for id in ids { releaseTime(id); enqueue("end", id) }
         changed()
     }
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
@@ -138,6 +186,7 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
         } catch {
             action.fail(); finish(id, reason: .failed); return false
         }
+        releaseTime(id)
         answered.insert(id)
         action.fulfill()
         changed()
@@ -147,6 +196,7 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
         let id = action.callUUID
         pending.removeValue(forKey:id)?.fail()
         calls.removeValue(forKey:id)
+        releaseTime(id)
         answered.remove(id)
         enqueue("end", id)
         action.fulfill()
@@ -163,6 +213,7 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
     func finish(_ id: UUID, reason: CXCallEndedReason) {
         pending.removeValue(forKey:id)?.fail()
         if calls.removeValue(forKey:id) != nil { provider.reportCall(with:id, endedAt:Date(), reason:reason) }
+        releaseTime(id)
         answered.remove(id)
         changed()
     }
