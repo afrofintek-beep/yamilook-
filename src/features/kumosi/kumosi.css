@@ -5,3 +5,6 @@
 .kumosi-symbol{width:130px;height:130px;color:#006568;margin-block:1rem}
 .kumosi-status{display:flex;align-items:center;gap:.5rem;padding:.75rem;border:1px solid #006568;border-radius:1rem;color:#006568;background:#f3f6f6}
 .kumosi-theme a:focus-visible,.kumosi-theme summary:focus-visible{outline:2px solid #006568;outline-offset:4px}
+
+/* The standalone KOSOLOLA route has no safe-area wrapper. */
+.kumosi-theme{box-sizing:border-box;min-height:100vh;min-height:100dvh;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}

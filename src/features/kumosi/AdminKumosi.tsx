@@ -23,13 +23,14 @@ export default function AdminKumosi() {
  const [loaded, setLoaded] = useState(false);
  async function refresh() {
   const status = await access('status');
-  if (!status?.admin) throw new Error('admin_required');
+  if (status?.admin !== true) throw new Error('admin_required');
   const [entries, history] = await Promise.all([access('list'), access('audit')]);
+  if (!Array.isArray(entries) || !Array.isArray(history)) throw new Error('invalid_admin_response');
   setRows(entries); setAudit(history); setLoaded(true);
  }
  async function run(task: () => Promise<void>) {
   setBusy(true); setError(false);
-  try { await task(); } catch { setError(true); setLoaded(false); setRows([]); setAudit([]); }
+  try { await task(); } catch { setError(true); setLoaded(false); setRows([]); setAudit([]); setConfirm(null); }
   finally { setBusy(false); }
  }
  useEffect(() => { void run(refresh); }, []);
