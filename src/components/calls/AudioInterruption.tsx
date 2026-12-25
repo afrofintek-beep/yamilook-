@@ -10,10 +10,8 @@ export function AudioInterruption({ stream, muted, recover, report, autoRecover 
   const actions = useRef({ recover, report });
   actions.current = { recover, report };
   const recovering = useRef(false);
-  const attempted = useRef(false);
   const retry = async () => {
     if (recovering.current) return;
-    attempted.current = true;
     recovering.current = true;
     try { await actions.current.recover(); setFailed(false); }
     catch { setFailed(true); }
@@ -21,37 +19,63 @@ export function AudioInterruption({ stream, muted, recover, report, autoRecover 
   };
   useEffect(() => {
     actions.current.report?.(interrupted);
-    if (!interrupted) { attempted.current = false; setFailed(false); return; }
-    const resume = () => {
-      if (!document.hidden) void retry();
-    };
-    // A short mute during audio routing often clears on its own.
-    const timer = autoRecover ? window.setTimeout(() => {
-      if (!attempted.current) resume();
-    }, 1500) : undefined;
-    document.addEventListener('visibilitychange', resume);
-    window.addEventListener('focus', resume);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', resume);
-      window.removeEventListener('focus', resume);
-    };
-  }, [interrupted, autoRecover]);
+    if (!interrupted) setFailed(false);
+  }, [interrupted]);
   const track = stream?.getAudioTracks()[0];
+  const lastRepair = useRef(-Infinity);
   useEffect(() => {
-    const check = () => setInterrupted(!!track && !muted && (track.muted || track.readyState === 'ended'));
+    let timer: number | undefined;
+    let pending = false;
+    const blocked = () => !!track && !muted && (track.muted || track.readyState === 'ended');
+    const check = () => {
+      if (!blocked()) {
+        window.clearTimeout(timer);
+        pending = false;
+        setInterrupted(false);
+        return;
+      }
+      if (!autoRecover) { setInterrupted(true); return; }
+      if (pending || document.hidden) return;
+      pending = true;
+      // Let iOS finish routing audio before replacing the microphone.
+      timer = window.setTimeout(() => {
+        if (document.hidden) { pending = false; return; }
+        if (!blocked()) { check(); return; }
+        // Bound automatic restarts even when each restart creates a muted track.
+        if (!recovering.current && Date.now() - lastRepair.current >= 10000) {
+          lastRepair.current = Date.now();
+          void retry();
+        }
+        timer = window.setTimeout(() => {
+          if (blocked()) setInterrupted(true);
+          else check();
+        }, 1500);
+      }, 1500);
+    };
+    const resume = () => {
+      if (document.hidden || !blocked()) { check(); return; }
+      if (!autoRecover) void retry();
+      else {
+        window.clearTimeout(timer);
+        pending = false;
+        check();
+      }
+    };
     check();
     track?.addEventListener('mute', check);
     track?.addEventListener('unmute', check);
     track?.addEventListener('ended', check);
-    document.addEventListener('visibilitychange', check);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('focus', resume);
     return () => {
       track?.removeEventListener('mute', check);
       track?.removeEventListener('unmute', check);
       track?.removeEventListener('ended', check);
-      document.removeEventListener('visibilitychange', check);
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('focus', resume);
     };
-  }, [track, muted]);
+  }, [track, muted, autoRecover]);
   if (!interrupted) return null;
   return <button className="fixed top-24 left-3 z-[100] rounded-xl border bg-background p-3" onClick={retry}>{failed ? uiText("Microfone indisponível. Tentar novamente") : uiText("Áudio interrompido · Retomar chamada")}</button>;
 }
