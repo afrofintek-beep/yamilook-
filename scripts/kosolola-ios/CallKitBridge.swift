@@ -16,6 +16,51 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
     private var events: [[String: Any]] = []
     private weak var plugin: KosololaCallKitPlugin?
 
+#if canImport(LiveKit)
+    private var voice: LockedVoice?
+    private var videoCalls = Set<UUID>()
+    func updateSession(_ call: CAPPluginCall) {
+        guard let user = call.getString("user"), UUID(uuidString:user) != nil,
+              let access = call.getString("access"), !access.isEmpty,
+              let expires = call.getDouble("expires"), expires > Date().timeIntervalSince1970,
+              UserDefaults.standard.bool(forKey:preference)
+        else { VoiceSession.clear(); call.resolve(); return }
+        if let current = voice, current.session.user != user { finish(current.id, reason:.failed) }
+        let value = VoiceSession(user:user,access:access,expires:expires)
+        if value.save() { call.resolve() } else { call.reject("Session unavailable") }
+    }
+    private func stopVoice(_ id: UUID) {
+        videoCalls.remove(id)
+        if let current = voice, current.id == id {
+            voice = nil
+            current.stop()
+        }
+    }
+    private func beginVoice(_ id: UUID, _ session: VoiceSession) {
+        guard voice == nil else { finish(id, reason:.failed); return }
+        let current = LockedVoice(id,session)
+        voice = current
+        AudioManager.shared.audioSession.isAutomaticConfigurationEnabled = false
+        do { try current.route(false) } catch { finish(id, reason:.failed); return }
+        guard resolveAnswer(id,allowed:true) else { stopVoice(id); return }
+        DispatchQueue.main.asyncAfter(deadline:.now()+20) { [weak self, weak current] in
+            guard let self = self, let current = current, self.voice === current, !current.connected else { return }
+            self.finish(id,reason:.failed)
+        }
+    }
+    private func activateVoice(_ current: LockedVoice) {
+        do { try current.route(true) } catch { finish(current.id, reason:.failed); return }
+        guard current.work == nil else { return }
+        current.work = Task { @MainActor [weak self, weak current] in
+            guard let current = current else { return }
+            do { try await current.join() } catch {
+                if self?.voice === current { self?.finish(current.id,reason:.failed) }
+                return
+            }
+            if self?.voice === current { self?.finish(current.id,reason:.remoteEnded) }
+        }
+    }
+#endif
     override init() {
         super.init()
         let configuration = CXProviderConfiguration(localizedName: "KOSOLOLA")
@@ -38,6 +83,10 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
         value.desiredPushTypes = [.voIP]
     }
     func stop() {
+#if canImport(LiveKit)
+        VoiceSession.clear()
+#endif
+
         UserDefaults.standard.removeObject(forKey: preference)
         registry?.desiredPushTypes = []
         registry?.delegate = nil
@@ -48,11 +97,14 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
         changed()
     }
     func snapshot() -> [String: Any] {
-        let result: [String: Any] = [
+        var result: [String: Any] = [
             "token": token ?? "", "enabled": UserDefaults.standard.bool(forKey: preference),
             "ringing": calls.keys.filter { !answered.contains($0) }.map { $0.uuidString.lowercased() },
             "events": events
         ]
+#if canImport(LiveKit)
+        if let current = voice { result["nativeVoice"] = current.id.uuidString.lowercased() }
+#endif
         events.removeAll()
         return result
     }
@@ -95,6 +147,10 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
         // that arrived late. Invalid/expired invitations are ended immediately.
         let duplicate = calls[id] != nil
         if valid && !duplicate { calls[id] = expiry }
+#if canImport(LiveKit)
+        if valid && !duplicate && update.hasVideo { videoCalls.insert(id) }
+#endif
+
         provider.reportNewIncomingCall(with: id, update: update) { [weak self] error in
             DispatchQueue.main.async {
                 guard let self = self else { completion(); return }
@@ -161,6 +217,9 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
     }
     func providerDidReset(_ provider: CXProvider) {
         let ids = Array(calls.keys)
+#if canImport(LiveKit)
+        for id in ids { stopVoice(id) }
+#endif
         pending.values.forEach { $0.fail() }
         pending.removeAll(); calls.removeAll(); answered.removeAll()
         for id in ids { releaseTime(id); enqueue("end", id) }
@@ -170,6 +229,13 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
         let id = action.callUUID
         guard let expiry = calls[id], expiry > Date(), pending[id] == nil else { action.fail(); return }
         pending[id] = action
+#if canImport(LiveKit)
+        if !videoCalls.contains(id), AVAudioSession.sharedInstance().recordPermission == .granted,
+           let session = VoiceSession.load() {
+            beginVoice(id,session)
+            return
+        }
+#endif
         enqueue("answer", id)
         // Do not keep an unanswered system action hanging if the WebView is suspended.
         DispatchQueue.main.asyncAfter(deadline: .now()+8) { [weak self] in
@@ -181,7 +247,7 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
         guard let action = pending.removeValue(forKey: id), calls[id] != nil else { return false }
         if !allowed { action.fail(); finish(id, reason: .failed); return false }
         do {
-            // CallKit controls activation; WebRTC continues to own actual media.
+            // CallKit controls activation.
             try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth])
         } catch {
             action.fail(); finish(id, reason: .failed); return false
@@ -198,10 +264,32 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
         calls.removeValue(forKey:id)
         releaseTime(id)
         answered.remove(id)
+#if canImport(LiveKit)
+        if voice?.id == id {
+            stopVoice(id)
+            action.fulfill()
+            changed()
+            return
+        }
+        videoCalls.remove(id)
+#endif
         enqueue("end", id)
         action.fulfill()
     }
     func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
+#if canImport(LiveKit)
+        if let current = voice, current.id == action.callUUID {
+            current.muted = action.isMuted
+            if !current.connected { action.fulfill(); return }
+            Task { @MainActor in
+                do {
+                    try await current.room.localParticipant.setMicrophone(enabled:!action.isMuted)
+                    action.fulfill()
+                } catch { action.fail() }
+            }
+            return
+        }
+#endif
         if answered.contains(action.callUUID) {
             events.append(["kind":"mute", "callId":action.callUUID.uuidString.lowercased(), "muted":action.isMuted])
             changed(); action.fulfill()
@@ -210,15 +298,35 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
     func provider(_ provider: CXProvider, timedOutPerforming action: CXAction) {
         if let answer = action as? CXAnswerCallAction { finish(answer.callUUID, reason: .failed) }
     }
+    func finishWeb(_ id: UUID, reason: CXCallEndedReason) {
+#if canImport(LiveKit)
+        if voice?.id == id { return }
+#endif
+        finish(id,reason:reason)
+    }
     func finish(_ id: UUID, reason: CXCallEndedReason) {
+#if canImport(LiveKit)
+        stopVoice(id)
+#endif
+
         pending.removeValue(forKey:id)?.fail()
         if calls.removeValue(forKey:id) != nil { provider.reportCall(with:id, endedAt:Date(), reason:reason) }
         releaseTime(id)
         answered.remove(id)
         changed()
     }
-    func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) { changed() }
-    func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) { changed() }
+    func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
+#if canImport(LiveKit)
+        if let current = voice { activateVoice(current) }
+#endif
+        changed()
+    }
+    func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
+#if canImport(LiveKit)
+        try? voice?.route(false)
+#endif
+        changed()
+    }
 }
 
 @objc(KosololaCallKitPlugin)
@@ -226,6 +334,7 @@ public final class KosololaCallKitPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "KosololaCallKitPlugin"
     public let jsName = "KosololaCallKit"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "voiceSession", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise),
@@ -234,6 +343,13 @@ public final class KosololaCallKitPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
     public override func load() { DispatchQueue.main.async { KosololaCallCoordinator.shared.attach(self) } }
     func signalChange() { notifyListeners("changed", data: [:]) }
+    @objc func voiceSession(_ call: CAPPluginCall) {
+#if canImport(LiveKit)
+        DispatchQueue.main.async { KosololaCallCoordinator.shared.updateSession(call) }
+#else
+        call.resolve()
+#endif
+    }
     @objc func start(_ call: CAPPluginCall) { DispatchQueue.main.async { KosololaCallCoordinator.shared.start(); call.resolve() } }
     @objc func stop(_ call: CAPPluginCall) { DispatchQueue.main.async { KosololaCallCoordinator.shared.stop(); call.resolve() } }
     @objc func snapshot(_ call: CAPPluginCall) { DispatchQueue.main.async { call.resolve(KosololaCallCoordinator.shared.snapshot()) } }
@@ -243,6 +359,6 @@ public final class KosololaCallKitPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     @objc func finish(_ call: CAPPluginCall) {
         guard let id = call.getString("callId").flatMap(UUID.init(uuidString:)) else { call.reject("Invalid call"); return }
-        DispatchQueue.main.async { KosololaCallCoordinator.shared.finish(id, reason: call.getBool("failed")==true ? .failed : .remoteEnded); call.resolve() }
+        DispatchQueue.main.async { KosololaCallCoordinator.shared.finishWeb(id, reason: call.getBool("failed")==true ? .failed : .remoteEnded); call.resolve() }
     }
 }
