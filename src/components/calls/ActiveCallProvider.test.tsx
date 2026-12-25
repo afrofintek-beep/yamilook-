@@ -1,3 +1,5 @@
+import { AudioInterruption } from './AudioInterruption';
+import pt from '@/i18n/interface/pt.json';
 vi.mock('@/features/group-calls/GroupConferenceProvider', () => ({ GroupConferenceProvider: ({children}: {children: React.ReactNode}) => <>{children}</> }));
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -180,4 +182,29 @@ it('restores the same outgoing attempt before and after it obtains a call ID', a
   expect(screen.queryByText('Voltar à chamada')).toBeNull();
   expect(mocks.start).toHaveBeenCalledOnce();
   expect(mocks.end).not.toHaveBeenCalled();
+});
+
+it('allows a brief route change and retries a persistent interruption only once', async () => {
+  vi.useFakeTimers();
+  const track = Object.assign(new EventTarget(), { muted: true, readyState: 'live' });
+  const stream = { getAudioTracks: () => [track] } as unknown as MediaStream;
+  const recover = vi.fn().mockResolvedValue(undefined);
+  const props = { stream, recover, muted: false, autoRecover: true };
+  const view = render(<AudioInterruption {...props} />);
+  try {
+    act(() => { track.muted = false; track.dispatchEvent(new Event('unmute')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(recover).not.toHaveBeenCalled();
+    act(() => { track.muted = true; track.dispatchEvent(new Event('mute')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(recover).toHaveBeenCalledOnce();
+    view.rerender(<AudioInterruption {...props} muted />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(recover).toHaveBeenCalledOnce();
+  } finally { view.unmount(); vi.useRealTimers(); }
+});
+
+it('distinguishes interrupted audio from an occupied phone in Portuguese', () => {
+  expect(pt['Áudio do outro participante interrompido']).toMatch(/áudio/i);
+  expect(pt['Termina a chamada no outro dispositivo antes de iniciar uma nova.']).not.toMatch(/outro dispositivo/);
 });

@@ -419,7 +419,7 @@ export function ActiveCallProvider({ children }: ActiveCallProviderProps) {
       }}>{isInCall ? uiText("Alternar chamada") : uiText("Retomar chamada em espera")}</Button>}
       {webRTCState.peerAudioInterrupted && <p role="status" className="fixed left-3 top-24 z-[90] rounded-xl bg-background p-2">{uiText("Áudio do outro participante interrompido")}</p>}
       {webRTCState.peerOnHold && <p role="status" className="fixed left-3 top-16 z-[90] rounded-xl bg-background p-2">{uiText("Em espera")}</p>}
-      {webRTC.recoverAudio && currentCallId && <AudioInterruption key={currentCallId} report={webRTC.reportInterruption} stream={webRTCState.localStream} muted={webRTCState.isMuted} recover={webRTC.recoverAudio} />}
+      {webRTC.recoverAudio && currentCallId && <AudioInterruption autoRecover={import.meta.env.VITE_KOSOLOLA_IOS === 'true'} key={currentCallId} report={webRTC.reportInterruption} stream={webRTCState.localStream} muted={webRTCState.isMuted} recover={webRTC.recoverAudio} />}
       {((starting && setupMinimized) || (currentCallId && isInCall && location.pathname !== `/call/${currentCallId}`)) && <aside className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-3 z-[150] max-w-48 rounded-xl border bg-background p-2 shadow-lg">
         {Array.from(webRTCState.remoteStreams ?? [], ([peer, stream]) => <div key={peer} className="relative max-h-24 overflow-hidden"><CallRemoteMedia stream={stream} showVideo={hasCallVideo(stream)} /></div>)}
         <p className="px-2 text-sm font-medium">{callIndicator}</p>

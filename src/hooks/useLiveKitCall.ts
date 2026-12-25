@@ -537,10 +537,11 @@ export function useLiveKitCall() {
     const room = roomRef.current;
     if (!room || parked.current) return;
     await room.startAudio();
+    if (roomRef.current !== room || parked.current || !room.localParticipant.isMicrophoneEnabled) return;
     const mic = room.localParticipant.getTrackPublication(sdkRef.current!.Track.Source.Microphone)?.audioTrack;
     if (mic && !mic.isMuted && (mic.mediaStreamTrack.muted || mic.mediaStreamTrack.readyState === 'ended')) {
       await mic.restartTrack();
-      refresh(room);
+      if (roomRef.current === room) refresh(room);
     }
   };
 
