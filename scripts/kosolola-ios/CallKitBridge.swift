@@ -40,6 +40,7 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
         guard voice == nil else { finish(id, reason:.failed); return }
         let current = LockedVoice(id,session)
         voice = current
+        current.beginSetup()
         AudioManager.shared.audioSession.isAutomaticConfigurationEnabled = false
         do { try current.route(false) } catch { finish(id, reason:.failed); return }
         guard resolveAnswer(id,allowed:true) else { stopVoice(id); return }
@@ -157,7 +158,12 @@ final class KosololaCallCoordinator: NSObject, PKPushRegistryDelegate, CXProvide
                 if !valid {
                     if error == nil { self.provider.reportCall(with:id, endedAt: Date(), reason: .failed) }
                 } else if error != nil {
-                    if !duplicate && !self.answered.contains(id) { self.calls.removeValue(forKey:id) }
+                    if !duplicate && !self.answered.contains(id) {
+                        self.calls.removeValue(forKey:id)
+#if canImport(LiveKit)
+                        self.videoCalls.remove(id)
+#endif
+                    }
                 } else {
                     if !duplicate, let ticket = ticket {
                         self.watchRing(id, ticket: ticket, expiry: expiry)
