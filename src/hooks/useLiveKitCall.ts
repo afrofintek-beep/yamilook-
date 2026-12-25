@@ -536,13 +536,21 @@ export function useLiveKitCall() {
   const recoverAudio = async () => {
     const room = roomRef.current;
     if (!room || parked.current) return;
-    await room.startAudio();
-    if (roomRef.current !== room || parked.current || !room.localParticipant.isMicrophoneEnabled) return;
-    const mic = room.localParticipant.getTrackPublication(sdkRef.current!.Track.Source.Microphone)?.audioTrack;
-    if (mic && !mic.isMuted && (mic.mediaStreamTrack.muted || mic.mediaStreamTrack.readyState === 'ended')) {
-      await mic.restartTrack();
-      if (roomRef.current === room) refresh(room);
-    }
+    // Playback can require a gesture. Do not let that block capture repair.
+    const playback = Promise.resolve().then(() => {
+      if (roomRef.current === room && !parked.current) return room.startAudio();
+    });
+    const capture = async () => {
+      if (roomRef.current !== room || parked.current || !room.localParticipant.isMicrophoneEnabled) return;
+      const mic = room.localParticipant.getTrackPublication(sdkRef.current!.Track.Source.Microphone)?.audioTrack;
+      if (mic && !mic.isMuted && (mic.mediaStreamTrack.muted || mic.mediaStreamTrack.readyState === 'ended')) {
+        await mic.restartTrack();
+      }
+      // LiveKit may already have replaced the track during audio routing.
+      if (roomRef.current === room && !parked.current) refresh(room);
+    };
+    const results = await Promise.allSettled([playback, capture()]);
+    for (const result of results) if (result.status === 'rejected') throw result.reason;
   };
 
   return {
