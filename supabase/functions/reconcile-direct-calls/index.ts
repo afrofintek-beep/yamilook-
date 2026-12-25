@@ -42,6 +42,8 @@ serve(async req => {
         headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({room}),signal:AbortSignal.timeout(5000)});
     };
     const cutoff=new Date(Date.now()-90_000).toISOString();
+    // Observe established rooms early. Never shorten invitation or setup timeouts.
+    const ongoingCutoff=new Date(Date.now()-15_000).toISOString();
     const fields='id,caller_id,callee_id,status,created_at,updated_at,started_at';
     let query=admin.from('calls').select(fields).eq('is_group_call',false).eq('sdp_offer->>transport','livekit-v1');
     if(body.callId) {
@@ -50,7 +52,7 @@ serve(async req => {
       const accounts=[user.id,...(body.calleeId?[body.calleeId]:[])];
       // No rows or participant identities are returned to the client. Actual
       // server presence is checked before clearing any target's stale busy row.
-      query=query.in('status',['ringing','connecting','ongoing']).lt('updated_at',cutoff)
+      query=query.in('status',['ringing','connecting','ongoing']).lt('updated_at',ongoingCutoff)
         .or(accounts.flatMap(id=>[`caller_id.eq.${id}`,`callee_id.eq.${id}`]).join(','));
     }
     const {data:calls,error}=await query.limit(10);
@@ -64,7 +66,7 @@ serve(async req => {
         await admin.from('direct_call_recovery_observations').delete().eq('call_id',call.id);
         continue;
       }
-      if(call.updated_at>=cutoff)continue;
+      if(call.updated_at>=(call.status==='ongoing'?ongoingCutoff:cutoff))continue;
       const result=await roomApi('ListParticipants',room);
       if(!result.ok&&result.status!==404)throw new Error('presence_unavailable');
       const participants=result.status===404?[]:((await result.json()).participants??[]);
