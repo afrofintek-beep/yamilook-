@@ -43,6 +43,10 @@ android {
             }
         }
     }
+    if (isKosolola && !isKumosiPilot) {
+        sourceSets.debug.manifest.srcFile('src/kosolola/AndroidManifest.xml')
+        sourceSets.release.manifest.srcFile('src/kosolola/AndroidManifest.xml')
+    }
     buildTypes {
         debug {
             applicationIdSuffix '.preview'

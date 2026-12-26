@@ -39,7 +39,7 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0 build-tools;36.0.0'
       - run: npm ci
       - run: node --test tests/kumosi/*.test.mjs
-      - run: npx vitest run src/features/kumosi/
+      - run: npx vitest run src/features/kumosi/ src/features/papos/card-nfc.test.ts src/features/native-push/client.test.ts
       - name: Prepare full KOSOLOLA on staging
         env:
           VITE_SUPABASE_URL: https://dvagmwmmuvheexhgtbys.supabase.co
@@ -55,6 +55,8 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
           grep -F "package: name='com.kosolola.app.preview'" "$RUNNER_TEMP/badging"
           grep -F 'android.permission.BLUETOOTH_SCAN' "$RUNNER_TEMP/badging"
+          grep -F 'android.permission.NFC' "$RUNNER_TEMP/badging"
+          if grep -F "uses-feature: name='android.hardware.nfc'" "$RUNNER_TEMP/badging"; then exit 1; fi
           unzip -p "$apk" assets/capacitor.config.json | jq -e '.appId=="com.kosolola.app" and .server.url==null'
           unzip -p "$apk" assets/public/index.html | grep -F 'data-brand="kosolola"' >/dev/null
           unzip -tq app/build/outputs/bundle/release/app-release.aab

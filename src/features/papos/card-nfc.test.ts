@@ -24,3 +24,13 @@ it('uses the same real resolver for NFC, sharing and QR and refuses malformed ID
   expect(cardUrl(id)).toBe('https://www.kosolola.com/papos-app/profile?card=' + id);
   for (const value of ['', id + '&redirect=elsewhere', 'javascript:alert(1)', '../profile', id+'\n']) expect(cardUrl(value)).toBe('');
 });
+
+it('checks Android NFC capability before exposing the writer', async () => {
+  mock.platform = 'android';
+  mock.available.mockResolvedValueOnce({ available: true }).mockResolvedValueOnce({ available: false });
+  expect(await hasNativeCardNFC()).toBe(true);
+  expect(await hasNativeCardNFC()).toBe(false);
+  mock.installed = false;
+  expect(await hasNativeCardNFC()).toBe(false);
+  expect(mock.available).toHaveBeenCalledTimes(2);
+});

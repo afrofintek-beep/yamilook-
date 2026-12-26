@@ -9,10 +9,10 @@ import { clearLegacyPrivateCache } from '@/lib/private-cache';
 import PaposApp from './features/papos/PaposApp';
 import { trackAssetLoadErrors } from '@/lib/asset-load-error';
 trackAssetLoadErrors();
-if (import.meta.env.VITE_KOSOLOLA_IOS !== 'true') captureAppInstallPrompt();
+if (import.meta.env.VITE_KOSOLOLA_IOS !== 'true' && import.meta.env.VITE_KOSOLOLA_ANDROID !== 'true') captureAppInstallPrompt();
 void clearLegacyPrivateCache();
 
-if (import.meta.env.VITE_KOSOLOLA_IOS !== 'true' && 'serviceWorker' in navigator && import.meta.env.PROD && window.self === window.top) {
+if (import.meta.env.VITE_KOSOLOLA_IOS !== 'true' && import.meta.env.VITE_KOSOLOLA_ANDROID !== 'true' && 'serviceWorker' in navigator && import.meta.env.PROD && window.self === window.top) {
   const alreadyPapos = navigator.serviceWorker.controller?.scriptURL.includes('/papos-app/sw.js');
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (alreadyPapos) window.dispatchEvent(new Event('papos:update-ready')); });
   void navigator.serviceWorker.register('/papos-app/sw.js', { scope: '/papos-app/' }).then(registration => {
