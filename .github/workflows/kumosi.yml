@@ -11,6 +11,8 @@ on:
       - 'capacitor.config.ts'
       - '.github/workflows/kumosi.yml'
   workflow_dispatch:
+  push:
+    branches: ['fix/kumosi-android-staging-only']
 permissions:
   contents: read
 jobs:
@@ -21,6 +23,8 @@ jobs:
       VITE_SUPABASE_URL: https://example.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: build-validation-only
       KOSOLOLA_ANDROID: '1'
+      KUMOSI_ANDROID_PILOT: '1'
+      VITE_KUMOSI_PILOT: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,11 +44,16 @@ jobs:
       - run: npm ci
       - run: node --test tests/kumosi/*.test.mjs
       - run: npx vitest run src/features/kumosi/
-      - run: bash scripts/prepare-kosolola-android.sh
+      - name: Prepare isolated staging APK
+        env:
+          VITE_SUPABASE_URL: https://dvagmwmmuvheexhgtbys.supabase.co
+          VITE_SUPABASE_PROJECT_ID: dvagmwmmuvheexhgtbys
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Q85L4qYdOu3MYzsPbvbn4A_Nc0b3RO5
+        run: bash scripts/prepare-kosolola-android.sh
       - run: ./gradlew --no-daemon :app:assembleDebug
         working-directory: android
       - uses: actions/upload-artifact@v4
         with:
-          name: kosolola-kumosi-compile-preview
+          name: kumosi-android-staging-pilot
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
