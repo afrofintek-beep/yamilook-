@@ -1,3 +1,4 @@
+import CallChecks from './CallChecks';
 import i18n from '@/i18n';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
@@ -54,6 +55,12 @@ export default function CallRingtoneSettings() {
       <Button variant="ghost" onClick={stopRingtone}>{t('kosolola.stopTest')}</Button>
     </div>
     {(!enabled || volume === 0 || pattern === 'silent') && <p role="status" className="text-sm">{t('kosolola.silentTone')}</p>}
+    <label className="flex items-center justify-between gap-3">
+      {t('settings.callVibration')}
+      <Switch checked={settings?.call_vibration_enabled ?? true} disabled={loading || saving || !settings}
+        onCheckedChange={value => void save({ call_vibration_enabled: value })} />
+    </label>
+    <CallChecks settings={settings} beforeTest={stopRingtone} />
     {loading && <p role="status" className="text-sm">{t('kosolola.loadingTones')}</p>}
     {!loading && !settings && <p role="alert" className="text-sm">{i18n.t('settingsScreen.text12')}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
