@@ -1,3 +1,4 @@
+import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -58,6 +59,7 @@ export function Executive({audit=false}:{audit?:boolean}){
  </section>;
 }
 export function OperationsMenu(){
+ useUiLocale();
  const {allowed}=useAdminAreas();
  const groups:[string,string[][]][]=[
  ['Comunidade',[['Utilizadores e funções','#users'],['Moderação','/moderation'],['Candidaturas','#candidates'],['Conteúdos e iniciativas','#content']]],
@@ -67,5 +69,5 @@ export function OperationsMenu(){
  ['Serviços e negócios',[['Sessões em directo','#live'],['Academia · Mentores','/admin/mentors'],['Planos e facturação','/admin/billing'],['Áreas de gestão','/admin/areas']]],
  ['Segurança e sistema',[['Acessos e grupos','/admin/acessos'],['Gestão KUMOSI','#kumosi'],['Histórico de operações','#audit'],['Actividade','#activity'],...(allowed.admin_test_data?[['Ferramentas técnicas','/admin/ferramentas']]:[])]]
  ];
- return <>{groups.map(([heading,items])=>items.length>0&&<section key={heading} className="space-y-2"><h2 className="font-semibold">{heading}</h2><div className="grid gap-2 sm:grid-cols-2">{items.map(([label,to])=><Link className={action} key={to} to={to}>{label}<ArrowUpRight size={16} className="shrink-0 text-primary"/></Link>)}</div></section>)}</>;
+ return <>{groups.map(([heading,items])=>items.length>0&&<section key={heading} className="space-y-2"><h2 className="font-semibold">{heading==='Segurança e sistema'?uiText('Segurança e sistema'):heading}</h2><div className="grid gap-2 sm:grid-cols-2">{items.map(([label,to])=><Link className={action} key={to} to={to}>{to==='#kumosi'?uiText('Gestão KUMOSI'):label}<ArrowUpRight size={16} className="shrink-0 text-primary"/></Link>)}</div></section>)}</>;
 }

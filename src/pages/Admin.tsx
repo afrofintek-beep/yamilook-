@@ -357,7 +357,7 @@ export default function Admin() {
             </Button>
             <div className="flex items-center gap-2">
               <Shield className="w-5 h-5 text-primary" />
-              <h1 className="text-lg font-bold">{"Administração"}</h1>
+              <h1 className="text-lg font-bold">{uiText("Administração")}</h1>
             </div>
           </div>
           <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20">{uiText("Admin")}</Badge>
@@ -365,7 +365,7 @@ export default function Admin() {
       </div>
 
       <div className="mx-auto max-w-5xl p-4 space-y-4 pb-28">
-        <nav className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1">{[['overview','Visão executiva'],['menu','Gestão']].map(([id,label])=><button key={id} className="min-h-11 rounded-lg font-medium text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={section===id} onClick={()=>navigate('#'+id)}>{label}</button>)}</nav>
+        <nav className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1">{[['overview','Visão executiva'],['menu','Gestão']].map(([id,label])=><button key={id} className="min-h-11 rounded-lg font-medium text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={section===id} onClick={()=>navigate('#'+id)}>{id==='menu'?uiText('Gestão'):label}</button>)}</nav>
         {section==='overview'&&<Executive/>}
         {section==='menu'&&<OperationsMenu/>}
         {section==='audit'&&<Executive audit/>}
