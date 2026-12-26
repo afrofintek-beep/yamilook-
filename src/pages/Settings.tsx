@@ -1,3 +1,4 @@
+import CallChecks from '@/features/papos/CallChecks';
 import { supportsVibration, testPulse } from '@/lib/vibration';
 import { NativePushSettings } from '@/features/native-push/NativePush';
 import { PhoneAccess } from '@/features/phone-access/PhoneAccess';
@@ -285,14 +286,14 @@ export default function Settings() {
 
         <div className="min-w-0 overflow-hidden pr-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-medium truncate min-w-0">{label}</span>
+            <span className="font-medium break-words min-w-0">{label}</span>
             {badge && (
               <Badge variant="secondary" className="text-xs px-1.5 py-0 shrink-0">
                 {badge}
               </Badge>
             )}
           </div>
-          {description && <span className="text-sm text-muted-foreground block truncate">{description}</span>}
+          {description && <span className="text-sm text-muted-foreground block break-words">{description}</span>}
         </div>
 
         {(rightElement || onClick) && (
@@ -894,7 +895,7 @@ export default function Settings() {
                   <>
                     <SettingItem
                       icon={Volume2}
-                      label={t('settings.ringtoneVolume') || 'Volume do toque'}
+                      label={`${t('settings.ringtoneVolume')} · ${Math.round((settings?.ringtone_volume ?? 0.5)*100)}%`}
                       rightElement={
                         <div className="w-24">
                           <Slider
@@ -946,6 +947,7 @@ export default function Settings() {
                     />
                   }
                 />
+                <CallChecks settings={settings} />
               </div>
 
               <Separator />
