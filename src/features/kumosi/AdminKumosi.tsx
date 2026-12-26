@@ -47,14 +47,14 @@ export default function AdminKumosi() {
    <input className="w-full rounded-lg border bg-background p-3" aria-label={uiText('Pesquisar utilizadores')} placeholder={uiText('Pesquisar utilizadores')} value={search} onChange={e=>setSearch(e.target.value)}/>
    {visible.length===0 && <p>{uiText('Nenhum utilizador corresponde aos filtros e à pesquisa.')}</p>}
    {visible.map(row=><article key={row.user_id} className="space-y-2 rounded-xl border p-3">
-    <p className="font-medium">{row.display_name || row.user_id} {row.username && '@'+row.username}</p>
+    <p className="font-medium"><bdi>{row.display_name || row.user_id}</bdi> <bdi>{row.username && '@'+row.username}</bdi></p>
     <p>{copy[stateOf(row)==='expired'?'Acesso expirado':labels[row.state]]}</p>
-    {row.expires_at && <time dateTime={row.expires_at}>{new Date(row.expires_at).toLocaleString(locale)}</time>}
+    {row.expires_at && <time dateTime={row.expires_at}>{new Date(row.expires_at).toLocaleString(locale,{timeZone:'Africa/Luanda'})}</time>}
     <div className="flex flex-wrap gap-2">{actions.map(([decision,label])=><Button key={decision} variant={decision==='approved'?'default':'outline'} disabled={busy||!!confirm} onClick={()=>setConfirm({row,decision,label})}>{copy[label]}</Button>)}</div>
    </article>)}
    {confirm && <div role="group" className="rounded-xl border p-3 space-y-2"><p>{copy[confirm.label]} · {confirm.row.display_name || confirm.row.user_id}</p><div className="flex gap-2"><Button disabled={busy} onClick={()=>{const target=confirm;setConfirm(null);void run(async()=>{await access('decide',target.row.user_id,target.decision);await refresh();});}}>{uiText('Confirmar')}</Button><Button variant="outline" onClick={()=>setConfirm(null)}>{uiText('Cancelar')}</Button></div></div>}
    <h3 className="font-semibold">{uiText('Histórico de operações')}</h3>
-   {audit.map(item=><article key={item.id} className="rounded-xl border p-3 text-sm"><p>{name(item.actor)} → {name(item.subject)}</p><p>{copy[labels[item.state]]}</p><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString(locale)}</time></article>)}
+   {audit.map(item=><article key={item.id} className="rounded-xl border p-3 text-sm"><p><bdi>{name(item.actor)}</bdi> {locale==='ar'?'←':'→'} <bdi>{name(item.subject)}</bdi></p><p>{copy[labels[item.state]]}</p><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString(locale,{timeZone:'Africa/Luanda'})}</time></article>)}
   </>}
  </section>;
 }
