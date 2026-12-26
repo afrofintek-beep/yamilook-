@@ -46,11 +46,31 @@ jobs:
           VITE_SUPABASE_PROJECT_ID: dvagmwmmuvheexhgtbys
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_Q85L4qYdOu3MYzsPbvbn4A_Nc0b3RO5
         run: bash scripts/prepare-kosolola-android.sh
+      - name: Configure Firebase for preview only
+        if: github.event_name == 'push'
+        working-directory: android
+        env:
+          KOSOLOLA_FIREBASE_JSON: ${{ secrets.KOSOLOLA_FIREBASE_JSON }}
+        run: |
+          umask 077
+          if [[ -z "$KOSOLOLA_FIREBASE_JSON" ]]; then
+            echo "::warning::Firebase missing. No push-enabled APK will be published."
+            exit 0
+          fi
+          python3 ../scripts/kosolola-android/firebase-preview.py
+          echo 'FIREBASE_PREVIEW=1' >> "$GITHUB_ENV"
       - name: Build and inspect preview
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleDebug :app:bundleRelease
+          ./gradlew --no-daemon :app:assembleDebug
+          if [[ "${FIREBASE_PREVIEW:-}" == 1 ]]; then
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/preview-res"
+            grep -Fq '1:660705452373:android:bf2cadfc7779e4fa004fdc' "$RUNNER_TEMP/preview-res"
+            rm -f app/src/debug/google-services.json "$RUNNER_TEMP/preview-res"
+            unset FIREBASE_PREVIEW
+          fi
+          ./gradlew --no-daemon :app:bundleRelease
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
           grep -F "package: name='com.kosolola.app.preview'" "$RUNNER_TEMP/badging"
@@ -62,7 +82,7 @@ jobs:
           unzip -tq app/build/outputs/bundle/release/app-release.aab
       - uses: actions/upload-artifact@v4
         with:
-          name: kosolola-android-staging-preview
+          name: kosolola-android-staging-${{ env.FIREBASE_PREVIEW == '1' && 'firebase' || 'preview' }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
