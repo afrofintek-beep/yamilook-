@@ -54,8 +54,8 @@ jobs:
         run: |
           umask 077
           if [[ -z "$KOSOLOLA_FIREBASE_JSON" ]]; then
-            echo "::warning::Firebase missing. No push-enabled APK will be published."
-            exit 0
+            echo "::error::Firebase config required for staging preview."
+            exit 1
           fi
           python3 ../scripts/kosolola-android/firebase-preview.py
           echo 'FIREBASE_PREVIEW=1' >> "$GITHUB_ENV"
@@ -65,7 +65,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleDebug
           if [[ "${FIREBASE_PREVIEW:-}" == 1 ]]; then
-            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/preview-res"
+            "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump resources app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/preview-res"
             grep -Fq '1:660705452373:android:bf2cadfc7779e4fa004fdc' "$RUNNER_TEMP/preview-res"
             rm -f app/src/debug/google-services.json "$RUNNER_TEMP/preview-res"
             unset FIREBASE_PREVIEW
