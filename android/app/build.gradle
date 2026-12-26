@@ -2,6 +2,8 @@ apply plugin: 'com.android.application'
 
 def isKosolola = providers.environmentVariable('KOSOLOLA_ANDROID').getOrElse('0') == '1'
 
+def isKumosiPilot = providers.environmentVariable('KUMOSI_ANDROID_PILOT').getOrElse('0') == '1'
+
 def uploadKeystore = providers.environmentVariable('ANDROID_UPLOAD_KEYSTORE').orNull
 def uploadProperties = new Properties()
 def uploadPropertiesFile = rootProject.file('keystore.properties')
@@ -13,7 +15,7 @@ android {
     namespace = "com.yamilook.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId isKosolola ? "com.kosolola.app" : "com.yamilook.app"
+        applicationId isKumosiPilot ? "com.kosolola.kumosi.pilot" : (isKosolola ? "com.kosolola.app" : "com.yamilook.app")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode providers.gradleProperty('yamilookVersionCode').getOrElse('1').toInteger()
@@ -45,7 +47,7 @@ android {
         debug {
             applicationIdSuffix '.preview'
             versionNameSuffix '-preview'
-            manifestPlaceholders = [appLabel: isKosolola ? 'KOSOLOLA (Teste)' : 'Yamilook (Teste)', appIcon: isKosolola ? '@drawable/kosolola_launcher' : '@drawable/yamilook_launcher']
+            manifestPlaceholders = [appLabel: isKumosiPilot ? 'KUMOSI Piloto' : (isKosolola ? 'KOSOLOLA (Teste)' : 'Yamilook (Teste)'), appIcon: isKosolola ? '@drawable/kosolola_launcher' : '@drawable/yamilook_launcher']
         }
         release {
             minifyEnabled false
