@@ -10,6 +10,17 @@ on:
         description: Version code for internal testing
         required: true
         type: string
+      target:
+        description: Package for internal testing
+        type: choice
+        required: true
+        options:
+          - firebase-bundle
+          - kumosi-apk-without-fcm
+      recipient:
+        description: Public certificate for the tester (base64 DER, RSA)
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -25,6 +36,14 @@ jobs:
       VITE_SUPABASE_URL: https://rfayqekonkovfbkwjjum.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: build-validation-only
     steps:
+      - name: Validate the public recipient certificate
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RECIPIENT: ${{ inputs.recipient }}
+        run: |
+          printf '%s' "$RECIPIENT" | base64 -d | openssl x509 -inform DER -out "$RUNNER_TEMP/recipient.pem"
+          openssl x509 -in "$RUNNER_TEMP/recipient.pem" -checkend 3600 -noout
+          openssl x509 -in "$RUNNER_TEMP/recipient.pem" -pubkey -noout | openssl rsa -pubin -text -noout | grep -Eq 'Public-Key: \((3072|4096) bit\)'
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -73,22 +92,26 @@ jobs:
           grep -F 'android.permission.BLUETOOTH_ADVERTISE' "$RUNNER_TEMP/badging"
           unzip -p "$apk" assets/capacitor.config.json | jq -e '.appId=="com.kosolola.app" and .server.url==null'
           unzip -tq app/build/outputs/bundle/release/app-release.aab
-      - name: Configure production Firebase for signed builds only
-        if: github.event_name == 'workflow_dispatch'
+      - name: Configure production Firebase for the internal bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.target == 'firebase-bundle'
         env:
           CONFIG: ${{ secrets.KOSOLOLA_FIREBASE_PRODUCTION_JSON }}
         run: |
           python3 - <<'PY'
           import os, json, pathlib
           cfg = json.loads(os.environ['CONFIG'])
-          assert cfg['project_info']['project_id'] != 'kosolola-android-staging'
-          assert any(c['client_info']['android_client_info']['package_name']=='com.kosolola.app' for c in cfg['client'])
+          assert cfg['project_info']['project_id']=='kosolola-android-production'
+          assert str(cfg['project_info']['project_number'])=='432207291695'
+          client, = [c for c in cfg['client'] if c['client_info']['android_client_info']['package_name']=='com.kosolola.app']
+          assert client['client_info']['mobilesdk_app_id']=='1:432207291695:android:fe2525cdab9b8053b62dda'
+          assert any(key.get('current_key') for key in client['api_key'])
           pathlib.Path('android/app/google-services.json').write_text(json.dumps(cfg))
           PY
       - name: Sign internal candidate without publishing
         if: github.event_name == 'workflow_dispatch'
         working-directory: android
         env:
+          TARGET: ${{ inputs.target }}
           VERSION_NAME: '1.0'
           VERSION_CODE: ${{ inputs.build }}
           ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
@@ -108,12 +131,37 @@ jobs:
           trap 'rm -f app/google-services.json "$ANDROID_UPLOAD_KEYSTORE"' EXIT
           printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_UPLOAD_KEYSTORE"
           unset ANDROID_UPLOAD_KEYSTORE_BASE64
-          ./gradlew --no-daemon :app:clean :app:bundleRelease -PyamilookVersionName="$VERSION_NAME" -PyamilookVersionCode="$VERSION_CODE"
-          jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep -Fx 'jar verified.'
+          case "$TARGET" in
+            firebase-bundle)
+              test -s app/google-services.json
+              task=bundleRelease
+              file=app/build/outputs/bundle/release/app-release.aab
+              ;;
+            kumosi-apk-without-fcm)
+              test ! -e app/google-services.json
+              task=assembleRelease
+              file=app/build/outputs/apk/release/app-release.apk
+              ;;
+            *) exit 1 ;;
+          esac
+          ./gradlew --no-daemon :app:clean ":app:$task" -PyamilookVersionName="$VERSION_NAME" -PyamilookVersionCode="$VERSION_CODE"
+          if [[ "$TARGET" == firebase-bundle ]]; then
+            jarsigner -verify "$file" | grep -Fx 'jar verified.'
+            grep -RFq '1:432207291695:android:fe2525cdab9b8053b62dda' app/build/generated/res
+          else
+            tools="$ANDROID_HOME/build-tools/36.0.0"
+            "$tools/apksigner" verify "$file"
+            "$tools/aapt" dump badging "$file" > "$RUNNER_TEMP/release"
+            grep -F "package: name='com.kosolola.app' versionCode='$VERSION_CODE'" "$RUNNER_TEMP/release"
+            grep -F 'android.permission.BLUETOOTH_ADVERTISE' "$RUNNER_TEMP/release"
+            grep -F 'android.permission.BLUETOOTH_SCAN' "$RUNNER_TEMP/release"
+          fi
+          sha256sum "$file"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$file" -outform DER -out "$RUNNER_TEMP/kosolola.cms" -recip "$RUNNER_TEMP/recipient.pem" -keyopt rsa_padding_mode:oaep
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
-          name: kosolola-play-candidate-${{ inputs.build }}
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          name: kosolola-${{ inputs.target }}-${{ inputs.build }}
+          path: ${{ runner.temp }}/kosolola.cms
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
