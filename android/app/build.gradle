@@ -15,7 +15,7 @@ android {
     namespace = "com.yamilook.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId isKumosiPilot ? "com.kosolola.kumosi.pilot" : (isKosolola ? "com.kosolola.app" : "com.yamilook.app")
+        applicationId isKumosiPilot ? "com.kosolola.kumosi.pilot.redmi" : (isKosolola ? "com.kosolola.app" : "com.yamilook.app")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode providers.gradleProperty('yamilookVersionCode').getOrElse('1').toInteger()
@@ -51,7 +51,7 @@ android {
         debug {
             applicationIdSuffix '.preview'
             versionNameSuffix '-preview'
-            manifestPlaceholders = [appLabel: isKumosiPilot ? 'KUMOSI Piloto' : (isKosolola ? 'KOSOLOLA (Teste)' : 'Yamilook (Teste)'), appIcon: isKosolola ? '@drawable/kosolola_launcher' : '@drawable/yamilook_launcher']
+            manifestPlaceholders = [appLabel: isKumosiPilot ? 'KUMOSI Piloto 2' : (isKosolola ? 'KOSOLOLA (Teste)' : 'Yamilook (Teste)'), appIcon: isKosolola ? '@drawable/kosolola_launcher' : '@drawable/yamilook_launcher']
         }
         release {
             minifyEnabled false
