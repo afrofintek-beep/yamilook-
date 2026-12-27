@@ -2,7 +2,10 @@
 set -euo pipefail
 
 bundle_id=com.kosolola.app
-if [[ "${KUMOSI_PILOT:-0}" == 1 ]]; then
+if [[ "${MASSA_TAP_PILOT:-0}" == 1 ]]; then
+  [[ "${KUMOSI_PILOT:-0}" == 0 ]]
+  bundle_id=com.kosolola.massa.pilot
+elif [[ "${KUMOSI_PILOT:-0}" == 1 ]]; then
   bundle_id=com.kosolola.kumosi.pilot
 fi
 project=ios-kosolola/App/App.xcodeproj
@@ -37,7 +40,10 @@ case "${1:-}" in
     keychain_password="$(openssl rand -hex 32)"
 
     printf '%s' "$IOS_DISTRIBUTION_P12_BASE64" | base64 -D > "$signing_dir/distribution.p12"
-    if [[ "${KUMOSI_PILOT:-0}" == 1 ]]; then
+    if [[ "$bundle_id" == com.kosolola.massa.pilot ]]; then
+      [[ "$APPLE_TEAM_ID" == 78LT9HWP7D ]]
+      REVIEW_OPERATION=download-profile PROFILE_PATH="$signing_dir/profile.mobileprovision" node scripts/ios-app-review.mjs
+    elif [[ "${KUMOSI_PILOT:-0}" == 1 ]]; then
       require KUMOSI_APP_STORE_PROFILE_BASE64
       printf '%s' "$KUMOSI_APP_STORE_PROFILE_BASE64" | base64 -D > "$signing_dir/profile.mobileprovision"
     elif ! REVIEW_OPERATION=download-profile KOSOLOLA_PROFILE=1 PROFILE_PATH="$signing_dir/profile.mobileprovision" node scripts/ios-app-review.mjs; then
@@ -65,7 +71,10 @@ if (team_id not in profile['TeamIdentifier'] or
 if (profile.get('ProvisionedDevices') or profile.get('ProvisionsAllDevices') or
         entitlements.get('get-task-allow') is not False):
     sys.exit('Use an App Store distribution provisioning profile.')
-if entitlements.get('aps-environment') != 'production':
+if bundle_id == 'com.kosolola.massa.pilot':
+    if profile.get('Name') != 'MASSA TAP Piloto App Store' or team_id != '78LT9HWP7D':
+        sys.exit('Unexpected MASSA TAP distribution profile')
+elif entitlements.get('aps-environment') != 'production':
     sys.exit('Enable Push Notifications on com.kosolola.app and renew KOSOLOLA_APP_STORE_PROFILE_BASE64 for production APNs.')
 if 'TAG' not in entitlements.get('com.apple.developer.nfc.readersession.formats', []):
     sys.exit('Enable NFC Tag Reading on com.kosolola.app and renew the KOSOLOLA App Store provisioning profile.')
@@ -151,12 +160,17 @@ p = pathlib.Path(app)
 with (p/'Info.plist').open('rb') as f:
     meta = plistlib.load(f)
 assert meta['CFBundleIdentifier'] == bundle
-assert meta['CFBundleDisplayName'] == ('KUMOSI Piloto' if bundle == 'com.kosolola.kumosi.pilot' else 'KOSOLOLA')
+assert meta['CFBundleDisplayName'] == ('MASSA TAP Piloto' if bundle == 'com.kosolola.massa.pilot' else 'KUMOSI Piloto' if bundle == 'com.kosolola.kumosi.pilot' else 'KOSOLOLA')
 assert meta['CFBundleShortVersionString'] == version
 assert meta['CFBundleVersion'] == build
 with open(ent_path,'rb') as f:
     ent = plistlib.load(f)
-assert ent['aps-environment'] == 'production'
+if bundle == 'com.kosolola.massa.pilot':
+    assert 'aps-environment' not in ent
+    assert 'TAG' in ent['com.apple.developer.nfc.readersession.formats']
+    assert ent['com.apple.developer.team-identifier'] == '78LT9HWP7D'
+else:
+    assert ent['aps-environment'] == 'production'
 assert ent['application-identifier'].split('.',1)[-1] == bundle
 cfg = json.loads((p/'capacitor.config.json').read_text())
 assert cfg['appId'] == bundle and not cfg.get('server',{}).get('url')
@@ -169,7 +183,11 @@ PY
     key="$private_keys/AuthKey_$ASC_KEY_ID.p8"
     trap 'rm -f "$key"' EXIT
     printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
-    python3 scripts/kosolola-ios/identity.py "${ipas[0]}"
+    if [[ "$bundle_id" == com.kosolola.massa.pilot ]]; then
+      python3 scripts/massa-devices/apple.py "${ipas[0]}"
+    else
+      python3 scripts/kosolola-ios/identity.py "${ipas[0]}"
+    fi
     xcrun altool --upload-app --type ios --file "${ipas[0]}" \
       --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
     printf 'Apple accepted upload of iOS build %s (%s). Check TestFlight for processing status.\n' \
