@@ -1,4 +1,5 @@
 {
+  "ota": {"title": "Sasisho linapatikana", "hint": "Hifadhi kazi yako kabla ya kupakia upya YAMILOOK.", "later": "Baadaye", "apply": "Sasisha"},
   "brandTagline": "Maisha kama yalivyo.",
   "common": {
     "loading": "Inapakia...",
@@ -108,6 +109,19 @@
     "palco": "Palco"
   },
   "settings": {
+    "accountDeletion": {
+      "scope": "Omba akaunti yako ya YAMILOOK na data binafsi inayohusiana nayo ifutwe kabisa. Tunahifadhi rekodi ambazo sheria inataka zihifadhiwe.",
+      "loading": "Inakagua hali ya ombi lako…",
+      "unavailable": "Maombi ya kufuta akaunti hayapatikani kwa muda. Jaribu tena baadaye.",
+      "estimate_one": "Uchakataji unaweza kuchukua hadi siku {{count}} ya kalenda. Tutathibitisha ufutaji utakapokamilika.",
+      "estimate_other": "Uchakataji unaweza kuchukua hadi siku {{count}} za kalenda. Tutathibitisha ufutaji utakapokamilika.",
+      "request": "Omba kufutwa kabisa",
+      "sending": "Inatuma ombi…",
+      "received_one": "Ombi limepokelewa. Tutathibitisha ufutaji utakapokamilika. Inaweza kuchukua hadi siku {{count}} ya kalenda kuanzia tarehe ya ombi.",
+      "received_other": "Ombi limepokelewa. Tutathibitisha ufutaji utakapokamilika. Inaweza kuchukua hadi siku {{count}} za kalenda kuanzia tarehe ya ombi.",
+      "reference": "Kumbukumbu ya ombi: {{reference}}",
+      "submitError": "Hatukuweza kuthibitisha kupokelewa. Jaribu tena ili kukagua au kutuma ombi lako."
+    },
     "title": "Mipangilio",
     "appearance": "Muonekano",
     "theme": "Mandhari",

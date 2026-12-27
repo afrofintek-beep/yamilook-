@@ -1,4 +1,5 @@
 {
+  "ota": {"title": "Mise à jour ezali", "hint": "Bombá mosala na yo liboso ya kofungola YAMILOOK lisusu.", "later": "Nsima", "apply": "Kobongisa"},
   "brandTagline": "Bomoi ndenge ezali.",
   "common": {
     "loading": "Kozela...",
@@ -108,6 +109,19 @@
     "palco": "Palco"
   },
   "settings": {
+    "accountDeletion": {
+      "scope": "Sɛngá ete compte na yo ya YAMILOOK mpe makambo na yo moko oyo ekangami na yango elongolama mpo na libela. Tobombaka makambo oyo mobeko esɛngi ete ebombama.",
+      "loading": "Kotala esika lisɛngi na yo ekomi…",
+      "unavailable": "Masɛngi ya kolongola compte ezali te mpo na ntango moke. Meká lisusu nsima.",
+      "estimate_one": "Mosala ekoki kozwa kino mokolo {{count}} ya manáka. Tokoyebisa yo ntango kolongola ekosila.",
+      "estimate_other": "Mosala ekoki kozwa kino mikolo {{count}} ya manáka. Tokoyebisa yo ntango kolongola ekosila.",
+      "request": "Kosɛnga kolongola mpo na libela",
+      "sending": "Kotinda lisɛngi…",
+      "received_one": "Lisɛngi ezwami. Tokoyebisa yo ntango kolongola ekosila. Ekoki kozwa kino mokolo {{count}} ya manáka banda mokolo ya lisɛngi.",
+      "received_other": "Lisɛngi ezwami. Tokoyebisa yo ntango kolongola ekosila. Ekoki kozwa kino mikolo {{count}} ya manáka banda mokolo ya lisɛngi.",
+      "reference": "Référence ya lisɛngi: {{reference}}",
+      "submitError": "Tokoki kondimisa te soki ekomi. Meká lisusu mpo na kotala to kotinda lisɛngi na yo."
+    },
     "title": "Kobongisa",
     "appearance": "Ndenge",
     "theme": "Theme",

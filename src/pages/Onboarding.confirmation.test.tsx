@@ -40,7 +40,7 @@ beforeEach(() => {
   vi.mocked(localStorage.removeItem).mockImplementation(key => { data.delete(key); });
   state.user = null; state.profile = null;
   state.signUp.mockReset(); state.signUp.mockResolvedValue({ error: null });
-  state.rpc.mockReset(); state.rpc.mockResolvedValue({ data: { valid: true }, error: null });
+  state.rpc.mockReset(); state.rpc.mockImplementation(async (name: string) => ({ data: name === 'get_public_profile' ? null : { valid: true }, error: null }));
 });
 afterEach(cleanup);
 describe('email confirmation continuation', () => {
@@ -63,7 +63,8 @@ describe('email confirmation continuation', () => {
     for (const criterion of [minimum, uppercase, lowercase, number]) {
       expect(criterion).toHaveClass('text-green-600');
     }
-    expect(signup).toBeEnabled();
+    // The username lookup finishes first; nobody can register while it is still being checked.
+    await waitFor(() => expect(signup).toBeEnabled());
 
     fireEvent.change(password, { target: { value: 'a1234567' } });
     expect(uppercase).toHaveClass('text-muted-foreground');
@@ -74,6 +75,7 @@ describe('email confirmation continuation', () => {
   it('sends the collected fields with signup even when no session is issued', async () => {
     saveOnboardingDraft(input); mount();
     fireEvent.change(await screen.findByPlaceholderText('••••••••'), { target: { value: 'Password123' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: /Entrar na comunidade/i })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: /Entrar na comunidade/i }));
     await waitFor(() => expect(state.signUp).toHaveBeenCalled());
     expect(state.signUp.mock.calls[0][2].onboarding_draft).toMatchObject(input);

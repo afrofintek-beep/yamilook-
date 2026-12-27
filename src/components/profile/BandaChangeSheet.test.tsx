@@ -19,11 +19,13 @@ it('does not attach an old GPS response after the locality changes', async () =>
   Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:vi.fn(ok=>{success=ok;})}});
   render(<BandaChangeSheet open onOpenChange={vi.fn()} current={current} onChanged={vi.fn()} />);
   fireEvent.click(screen.getByLabelText('Estou agora no meu endereço de residência'));
-  fireEvent.click(screen.getByText('Captar localização do meu endereço'));
   fireEvent.change(screen.getByLabelText('Cidade'), { target: { value: 'Outra cidade' } });
   fireEvent.change(screen.getByLabelText('Bairro'), { target: { value: 'Outro bairro' } });
   await act(async () => {success({coords:{latitude:-8.9,longitude:13.2,accuracy:20}} as GeolocationPosition);});
   expect(screen.queryByText('Localização captada — validação pendente')).not.toBeInTheDocument();
+  // Still declared as home, so it cannot be saved without a new reading for the new locality.
+  expect(screen.getByText('Confirmar mudança')).toBeDisabled();
+  fireEvent.click(screen.getByLabelText('Estou agora no meu endereço de residência'));
   fireEvent.click(screen.getByText('Confirmar mudança'));
   await waitFor(() => expect(submitResidence).toHaveBeenCalledWith({method:'away'}, 'AO', 'Outra cidade', 'Outro bairro'));
 });

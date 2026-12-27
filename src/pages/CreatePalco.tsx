@@ -458,7 +458,7 @@ export default function CreatePalco() {
       }
     } catch (error) {
       console.error('Error saving palco:', error);
-      toast.error(isEditMode ? 'Erro ao atualizar o Palco' : 'Erro ao criar o Palco');
+      toast.error(isEditMode ? uiText('Erro ao actualizar o Palco') : uiText('Erro ao criar o Palco'));
     } finally {
       setIsUploading(false);
     }

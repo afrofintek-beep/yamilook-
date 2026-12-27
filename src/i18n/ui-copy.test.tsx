@@ -90,3 +90,15 @@ it('localizes the actual calendar caption and navigation in every language', asy
     view.unmount();
   }
 });
+
+it('uses the selected language for every plural form', async () => {
+  for (const language of languages) {
+    await changeAppLanguage(language);
+    const portuguese = i18n.getResource('pt', 'translation', 'settings.accountDeletion.estimate_other') as string;
+    for (const count of [0, 1, 2, 3, 30, 100]) {
+      const text = i18n.t('settings.accountDeletion.estimate', { count });
+      expect(text).toContain(String(count));
+      if (language !== 'pt') expect(text, `${language} ${count}`).not.toBe(portuguese.replace('{{count}}', String(count)));
+    }
+  }
+});

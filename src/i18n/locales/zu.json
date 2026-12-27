@@ -1,4 +1,5 @@
 {
+  "ota": {"title": "Isibuyekezo siyatholakala", "hint": "Gcina umsebenzi wakho ngaphambi kokulayisha kabusha i-YAMILOOK.", "later": "Kamuva", "apply": "Buyekeza"},
   "brandTagline": "Impilo njengoba injalo.",
   "auth": {
     "email": "I-imeyili",
@@ -74,6 +75,19 @@
     "accessCodeLabel": "Ikhodi yesimemo noma yokungena ye-MVP *"
   },
   "settings": {
+    "accountDeletion": {
+      "scope": "Cela ukuthi i-akhawunti yakho ye-YAMILOOK nedatha yomuntu siqu ehlobene nayo kususwe unomphela. Sigcina amarekhodi okudingeka ukuthi agcinwe ngokomthetho.",
+      "loading": "Ihlola isimo sesicelo sakho…",
+      "unavailable": "Izicelo zokususa i-akhawunti azitholakali okwesikhashana. Zama futhi kamuva.",
+      "estimate_one": "Ukucubungula kungathatha kuze kube usuku olu-{{count}} lwekhalenda. Sizokuqinisekisela lapho ukususwa sekuqediwe.",
+      "estimate_other": "Ukucubungula kungathatha kuze kube izinsuku ezingu-{{count}} zekhalenda. Sizokuqinisekisela lapho ukususwa sekuqediwe.",
+      "request": "Cela ukususwa unomphela",
+      "sending": "Ithumela isicelo…",
+      "received_one": "Isicelo samukelwe. Sizokuqinisekisela lapho ukususwa sekuqediwe. Kungathatha kuze kube usuku olu-{{count}} lwekhalenda kusukela osukwini lwesicelo.",
+      "received_other": "Isicelo samukelwe. Sizokuqinisekisela lapho ukususwa sekuqediwe. Kungathatha kuze kube izinsuku ezingu-{{count}} zekhalenda kusukela osukwini lwesicelo.",
+      "reference": "Inkomba yesicelo: {{reference}}",
+      "submitError": "Asikwazanga ukuqinisekisa ukuthi samukelwe. Zama futhi ukuze uhlole noma uthumele isicelo sakho."
+    },
     "language": "Ulimi",
     "title": "Izilungiselelo",
     "privacy": "Ubumfihlo nokuphepha",

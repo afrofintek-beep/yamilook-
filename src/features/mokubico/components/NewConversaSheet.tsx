@@ -58,7 +58,7 @@ export function NewConversaSheet({ open, onOpenChange, space, spaceTitle }: Prop
 
   const onGuests = (chosen: InvitedUser[]) => {
     if (chosen.length > MAX_GUESTS) {
-      toast.info(isQuarto ? 'O Quarto é só para 1 pessoa.' : `Máximo ${MAX_GUESTS} convidados (8 pessoas na conversa).`);
+      toast.info(isQuarto ? uiText('O Quarto é só para 1 pessoa.') : uiText('Máximo {{max}} convidados (8 pessoas na conversa).', { max: MAX_GUESTS }));
       setGuests(chosen.slice(0, MAX_GUESTS));
     } else {
       setGuests(chosen);

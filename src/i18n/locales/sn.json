@@ -1,4 +1,5 @@
 {
+  "ota": {"title": "Pane update itsva", "hint": "Chengeta basa rako usati wavhurazve YAMILOOK.", "later": "Gare gare", "apply": "Vandudza"},
   "brandTagline": "Hupenyu sezvahuri.",
   "auth": {
     "email": "Imeyili",
@@ -74,6 +75,19 @@
     "accessCodeLabel": "Kodhi yekukoka kana yekupinda MVP *"
   },
   "settings": {
+    "accountDeletion": {
+      "scope": "Kumbira kuti account yako yeYAMILOOK neruzivo rwako rwakabatana nayo zvidzimwe zvachose. Tinochengeta zvinyorwa zvinodiwa nemutemo kuti zvichengetwe.",
+      "loading": "Kutarisa mamiriro echikumbiro chako…",
+      "unavailable": "Zvikumbiro zvekudzima account hazvisi kuwanikwa parizvino. Edza zvakare gare gare.",
+      "estimate_one": "Zvinogona kutora kusvika zuva {{count}} rekarenda. Tichakuzivisa kana kudzima kwapera.",
+      "estimate_other": "Zvinogona kutora kusvika mazuva {{count}} ekarenda. Tichakuzivisa kana kudzima kwapera.",
+      "request": "Kumbira kudzimwa zvachose",
+      "sending": "Kutumira chikumbiro…",
+      "received_one": "Chikumbiro chagamuchirwa. Tichakuzivisa kana kudzima kwapera. Zvinogona kutora kusvika zuva {{count}} rekarenda kubva pazuva rechikumbiro.",
+      "received_other": "Chikumbiro chagamuchirwa. Tichakuzivisa kana kudzima kwapera. Zvinogona kutora kusvika mazuva {{count}} ekarenda kubva pazuva rechikumbiro.",
+      "reference": "Nhamba yechikumbiro: {{reference}}",
+      "submitError": "Hatina kukwanisa kusimbisa kuti chasvika. Edza zvakare kuti utarise kana kutumira chikumbiro chako."
+    },
     "language": "Mutauro",
     "title": "Zvirongwa",
     "privacy": "Zvakavanzika nekuchengeteka",

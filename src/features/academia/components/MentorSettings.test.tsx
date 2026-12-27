@@ -11,6 +11,8 @@ const fixtures = vi.hoisted(() => ({
   translated: 'تمت الموافقة.',
   from: vi.fn(),
 }));
+// The dialogue has its own query on the same table; this test counts the settings one.
+vi.mock('./MentorDialogue', () => ({ MentorDialogue: () => null }));
 vi.mock('../hooks/useMentorGovernance', () => ({
   useMyMentor: () => ({ data: fixtures.mentor }),
   useRefreshMentors: () => vi.fn(),

@@ -228,7 +228,7 @@ export function ProfileEditSheet({ open, onOpenChange, profile, onUpdate }: Prof
       onUpdate();
       onOpenChange(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to update profile');
+      toast.error(error instanceof Error ? error.message : uiText('Não foi possível actualizar o perfil.'));
     } finally {
       setIsLoading(false);
     }

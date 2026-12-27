@@ -203,7 +203,7 @@ function CardFace({card,name,label}:{card:Card;name:string;label:string}) {
         } finally { controller.signal.removeEventListener('abort', cancel); }
       } else await new Reader!().write({ records: [{ recordType: 'url', data: url }] },
         { overwrite: false, signal: controller.signal });
-      if (active.current === controller) setNotice(uiText(nativeAvailable ? "Cartão gravado e verificado." : "Perfil gravado. Leia o cartão para verificar."));
+      if (active.current === controller) setNotice(nativeAvailable ? uiText("Cartão gravado e verificado.") : uiText("Perfil gravado. Leia o cartão para verificar."));
     } catch {
       if (active.current === controller) setNotice(uiText("Gravação interrompida. Use o código QR."));
     } finally {

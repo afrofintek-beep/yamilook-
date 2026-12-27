@@ -100,8 +100,9 @@ describe('convidar para uma Sala do MOKUBICO', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Convidar pessoas' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.queryByText('Convidado actual')).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'Novo contacto' }));
+    // People already in the room stay listed with their status, but cannot be invited again.
+    expect(screen.getByRole('button', { name: /Convidado actual.*Já tem acesso/ })).not.toHaveAttribute('aria-pressed');
+    fireEvent.click(await screen.findByRole('button', { name: /Novo contacto/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Convidar 1 pessoa' }));
 
     await waitFor(() => expect(fixture.rpc).toHaveBeenCalledWith('mokubico_invite_to_sala', {

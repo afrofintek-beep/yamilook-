@@ -342,7 +342,7 @@ export function JourneyDetailSheet({ open, onOpenChange, type, userId, onNavigat
                 <PrivacyStatCard
                   icon={MessageSquare}
                   count={messages.length}
-                  label="mensagens enviadas"
+                  label={uiText('mensagens enviadas')}
                   description={uiText("Por razões de privacidade, os detalhes das mensagens não são listados aqui.")}
                   onAction={() => handleNavigate('/chat')}
                   actionLabel="Ir para Conversas"
@@ -354,7 +354,7 @@ export function JourneyDetailSheet({ open, onOpenChange, type, userId, onNavigat
                 <PrivacyStatCard
                   icon={Video}
                   count={calls.length}
-                  label="chamadas atendidas"
+                  label={uiText('chamadas atendidas')}
                   description={uiText("Por razões de privacidade, os detalhes das chamadas não são listados aqui.")}
                   onAction={() => handleNavigate('/calls')}
                   actionLabel="Ir para Chamadas"

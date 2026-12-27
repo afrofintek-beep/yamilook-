@@ -97,7 +97,7 @@ export function SubscribeProSheet({ open, onOpenChange, onActivated }: Props) {
         toast.info(uiText("Subscrição registada — o pagamento ainda não está ativo (falta configurar o gateway)."));
         setPhase('pending'); return;
       }
-      toast.info(r.message ?? 'A processar…');
+      toast.info(r.message ?? uiText('A processar…'));
       setPhase('pending'); startPolling();
     } catch {
       toast.error(uiText("Não foi possível iniciar o pagamento."));

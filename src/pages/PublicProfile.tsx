@@ -85,7 +85,7 @@ export default function PublicProfile() {
   return (
     <div className="min-h-screen bg-background flex flex-col items-center px-4 py-10">
       <div className="w-full max-w-md">
-        {institution && <Link className="block underline" to={`/servicos-do-bairro?instituicao=${profile.id}`}>Unidades de atendimento</Link>}
+        {institution && <Link className="block underline" to={`/servicos-do-bairro?instituicao=${profile.id}`}>{uiText('Unidades de atendimento')}</Link>}
         {socialInitiativesEnabled && <ProfileInitiatives userId={profile.id} />}
         {/* Card */}
         <div className="rounded-3xl border border-border bg-card p-6 text-center shadow-sm">

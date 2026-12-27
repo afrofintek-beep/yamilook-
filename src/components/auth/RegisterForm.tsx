@@ -121,7 +121,7 @@ export function RegisterForm() {
       const { data: validation, error: validationError } = await supabase.rpc('validate_mvp_access_code', { p_code: values.accessCode.trim().toUpperCase() });
       const result = validation as { valid?: boolean; error?: string } | null;
       if (validationError || !result?.valid) {
-        toast.error(validationError ? 'Não foi possível validar o convite. Tenta novamente.' : result?.error || 'Código de convite inválido ou já utilizado.');
+        toast.error(validationError ? uiText('Não foi possível validar o convite. Tenta novamente.') : result?.error || uiText('Código de convite inválido ou já utilizado.'));
         return;
       }
       const { data: policy, error: policyError } = await supabase.rpc(
@@ -141,7 +141,7 @@ export function RegisterForm() {
           email: values.email.trim().toLowerCase(), password: values.password,
         });
         if (login.error) {
-          toast.success('Conta criada com entrada autorizada pela administração. Utiliza Entrar para continuar.');
+          toast.success(uiText('Conta criada com entrada autorizada pela administração. Utiliza Entrar para continuar.'));
           navigate('/login');
           return;
         }

@@ -175,7 +175,7 @@ export default function PalcoManage() {
               icon={<MessageSquare className="w-3.5 h-3.5" />}
             />
             <QuickStat
-              label="Ao Vivo"
+              label={uiText('Ao Vivo')}
               value={liveRodas.length}
               icon={<Radio className="w-3.5 h-3.5" />}
               highlight={liveRodas.length > 0}
@@ -603,22 +603,22 @@ function StatsTabContent({ palco, endedRodasCount }: { palco: Palco; endedRodasC
       {/* Stats Cards */}
       <div className="grid grid-cols-2 gap-3">
         <StatsCard
-          label="Total de Vozes"
+          label={uiText('Total de Vozes')}
           value={palco.total_voices || 0}
           change="+12%"
         />
         <StatsCard
-          label="Rodas Realizadas"
+          label={uiText('Rodas Realizadas')}
           value={endedRodasCount}
           change="+5%"
         />
         <StatsCard
-          label="Taxa de Conversão"
+          label={uiText('Taxa de Conversão')}
           value="68%"
           change="+3%"
         />
         <StatsCard
-          label="Receita Total"
+          label={uiText('Receita Total')}
           value={formatPrice(totalRevenue)}
           change="+18%"
         />

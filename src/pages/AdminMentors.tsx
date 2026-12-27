@@ -83,7 +83,7 @@ export default function AdminMentors() {
         {m.latest_action === 'request_deactivation' && <p className="font-medium">{uiText("Desactivação solicitada")}</p>}
         <p><strong>{uiText("Especialidade:")}</strong> <bdi>{academiaContent(m.specialty, m.translations?.specialty) || uiText("Por preencher")}</bdi></p><p className="whitespace-pre-wrap"><strong>{uiText("Biografia:")}</strong> <bdi>{academiaContent(m.mentor_bio, m.translations?.biography) || uiText("Por preencher")}</bdi></p><p className="whitespace-pre-wrap"><strong>{uiText("Experiência:")}</strong> <bdi>{academiaContent(m.experience, m.translations?.experience) || uiText("Por preencher")}</bdi></p>
         <p className="text-sm">{uiText("Sessões agendadas ou em curso: {{value1}}", { value1: (m.pending_sessions) ?? "" })}</p>
-        {stages[m.latest_action] && <p>{uiText(stages[m.latest_action])}</p>}
+        {stages[m.latest_action] && <p>{stages[m.latest_action]}</p>}
         {m.latest_action === 'reply' && <p>{uiText('Resposta do candidato')}</p>}
         <MentorDialogue admin id={m.user_id} pending={['pending','review_required'].includes(m.status)} />
         <div className="flex flex-wrap gap-2">{actions.map(action => <Button key={action} variant="outline" onClick={() => { setDecision({ mentor: m, action }); setReason(''); }}>{mentorActions[action]}</Button>)}<Button variant="ghost" onClick={() => setHistory(m.user_id)}>{uiText("Histórico de decisões")}</Button></div>

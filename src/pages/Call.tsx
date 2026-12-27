@@ -1,3 +1,4 @@
+import { uiText } from '@/i18n/ui-copy';
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -180,7 +181,7 @@ export default function Call() {
   };
 
   if (currentCallId && currentCallId !== callId) {
-    return <button className="m-4 rounded-xl border p-3" onClick={() => navigate(`/call/${currentCallId}`, { replace: true })}>Voltar à chamada activa</button>;
+    return <button className="m-4 rounded-xl border p-3" onClick={() => navigate(`/call/${currentCallId}`, { replace: true })}>{uiText('Voltar à chamada activa')}</button>;
   }
 
   if (loading) {

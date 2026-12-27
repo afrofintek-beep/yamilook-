@@ -139,7 +139,7 @@ export function useHostControls(callId: string) {
     if (error) {
       toast.error(uiText("Failed to update call lock status"));
     } else {
-      toast.success(locked ? 'Call locked' : 'Call unlocked');
+      toast.success(locked ? uiText('Chamada bloqueada') : uiText('Chamada desbloqueada'));
     }
   }, [callId, checkIsHost]);
 
@@ -159,7 +159,7 @@ export function useHostControls(callId: string) {
     if (error) {
       toast.error(uiText("Failed to toggle waiting room"));
     } else {
-      toast.success(enabled ? 'Waiting room enabled' : 'Waiting room disabled');
+      toast.success(enabled ? uiText('Sala de espera activada') : uiText('Sala de espera desactivada'));
     }
   }, [callId, checkIsHost]);
 
