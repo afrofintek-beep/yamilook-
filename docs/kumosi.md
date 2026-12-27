@@ -62,7 +62,25 @@ AdminMentors; none are in the new KUMOSI files. The KUMOSI tests still pass.
 The approved KUMOSI mark places the dark figure upper-left and the lighter figure
 lower-right, joined by two curved arcs. `public/kumosi/symbol.svg` is the shared
 vector artwork for the interface and future communications. `KumosiSymbol` uses
-that asset in the pilot header and profile entry. Its square viewBox prevents
+that asset in the pilot header; the compact version inside buttons draws the same
+geometry in the text colour, so it stays visible on any button. Its square viewBox prevents
 stretching in iOS, Android and web bundles. It is decorative beside translated
 text; no interface wording is baked into the artwork. The KOSOLOLA corporate logo
 is unchanged. Earlier generated boards are historical proposals, not current assets.
+
+## Motion
+
+`KumosiScene` animates the canonical symbol from real state only. It is decorative
+(`aria-hidden`); the status text says the same in words.
+
+| Scene | When |
+| --- | --- |
+| `searching` | Scan active. Both arcs travel around the two people; one light per device received from the radio. The position of a light is not a direction or a distance. |
+| `reading` | A card is being read or verified. |
+| `hosting` | Own card being advertised. |
+| `sent` | Request confirmed by the server: the first half of the circle is drawn. |
+| `connected` | The contact exists on the server: the circle closes, once. Never shown for an existing contact or a failed acceptance. |
+
+While waiting, the screen refetches contacts (sender) or requests (host) every four
+seconds for at most three minutes, only when visible. Movement uses transform and
+opacity, plus one short stroke change. `prefers-reduced-motion` shows still frames.

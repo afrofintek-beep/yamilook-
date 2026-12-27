@@ -1,0 +1,73 @@
+/* Only transform, opacity and one short dash change move, so entry-level phones keep up. */
+.kumosi-scene{--orbit:82px;position:relative;width:100%;height:280px;overflow:hidden;border-radius:1.5rem;isolation:isolate;
+  background:radial-gradient(circle at 50% 46%,#0a6466 0,#063b4a 46%,#092139 100%)}
+.kumosi-scene svg,.kumosi-scene>i{position:absolute;left:50%;top:50%}
+.kumosi-scene svg{width:240px;height:240px;margin:-120px 0 0 -120px;overflow:visible}
+
+/* waves */
+.kumosi-wave{width:164px;height:164px;margin:-82px 0 0 -82px;border-radius:50%;border:1.5px solid #63e5ca;opacity:0}
+[data-scene=searching] .kumosi-wave,[data-scene=hosting] .kumosi-wave{animation:kumosi-wave 4.2s cubic-bezier(.2,.6,.35,1) infinite}
+.kumosi-wave:nth-child(2){animation-delay:1.4s!important}.kumosi-wave:nth-child(3){animation-delay:2.8s!important}
+[data-scene=hosting] .kumosi-wave{animation-duration:3s}
+[data-scene=hosting] .kumosi-wave:nth-child(2){animation-delay:1s!important}[data-scene=hosting] .kumosi-wave:nth-child(3){animation-delay:2s!important}
+@keyframes kumosi-wave{0%{transform:scale(1);opacity:0}12%{opacity:.5}100%{transform:scale(2.3);opacity:0}}
+
+/* the two arcs of the symbol, as light travelling around both people */
+.kumosi-orbit{width:172px;height:172px;margin:-86px 0 0 -86px;border-radius:50%;opacity:0;will-change:transform;
+  background:conic-gradient(#63e5ca00 0deg,#63e5ca 118deg,#63e5ca00 118.5deg 180deg,#ffffff00 180deg,#ffffff 298deg,#ffffff00 298.5deg);
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px),#000 calc(100% - 1px),transparent);
+  mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px),#000 calc(100% - 1px),transparent)}
+[data-scene=searching] .kumosi-turning,[data-scene=reading] .kumosi-turning{opacity:1;animation:kumosi-turn 3.6s linear infinite}
+/* reading speeds up by adding a second turn; changing the duration would make the light jump */
+[data-scene=reading] .kumosi-turning{animation:kumosi-turn 3.6s linear infinite,kumosi-hurry 1.7s linear infinite}
+@keyframes kumosi-hurry{to{rotate:1turn}}
+.kumosi-heads{width:0;height:0;opacity:0}
+.kumosi-heads b{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#63e5ca;box-shadow:0 0 12px 3px #63e5ca88}
+.kumosi-heads b:last-child{background:#fff;box-shadow:0 0 12px 3px #ffffff66}
+@keyframes kumosi-turn{to{transform:rotate(1turn)}}
+.kumosi-arcs path{stroke-dasharray:0 200;opacity:0}
+[data-scene=hosting] .kumosi-arcs path{opacity:.95;stroke-dasharray:43 200}
+[data-scene=hosting] .kumosi-arcs path:first-child{stroke-dashoffset:0}
+[data-scene=hosting] .kumosi-arcs{animation:kumosi-breathe 3s ease-in-out infinite}
+
+/* people */
+.kumosi-me,.kumosi-other{transition:transform .9s cubic-bezier(.3,1.25,.4,1),opacity .6s}
+[data-scene=searching] .kumosi-other{animation:kumosi-unknown 2.4s ease-in-out infinite}
+[data-scene=hosting] .kumosi-other{opacity:.28}
+[data-scene=reading] .kumosi-other{opacity:.75}
+[data-scene=sent] .kumosi-other{opacity:.6}
+@keyframes kumosi-unknown{0%,100%{opacity:.18}50%{opacity:.5}}
+@keyframes kumosi-breathe{50%{opacity:.45}}
+
+/* one light for each device in range */
+.kumosi-spot{width:0;height:0}
+.kumosi-spot b{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:#ffcf76;box-shadow:0 0 0 6px #ffcf7633;animation:kumosi-pop .6s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes kumosi-pop{from{transform:scale(0);opacity:0}}
+
+/* request sent: my half of the circle is drawn; accepted: the other half closes it */
+[data-scene=sent] .kumosi-arcs path,[data-scene=connected] .kumosi-arcs path{stroke-dasharray:100 200;opacity:1;animation:kumosi-draw .9s cubic-bezier(.45,0,.2,1) both}
+[data-scene=sent] .kumosi-arcs path:first-child{animation:none;opacity:.16}
+[data-scene=connected] .kumosi-arcs path:first-child{animation-delay:.25s}
+@keyframes kumosi-draw{from{stroke-dasharray:0 200}}
+[data-scene=connected] .kumosi-me{animation:kumosi-meet-me 1.1s .35s cubic-bezier(.3,1.25,.4,1) both}
+[data-scene=connected] .kumosi-other{animation:kumosi-meet-other 1.1s .35s cubic-bezier(.3,1.25,.4,1) both}
+@keyframes kumosi-meet-me{from{transform:translate(-5px,-4px)}to{transform:translate(4px,9px)}}
+@keyframes kumosi-meet-other{from{transform:translate(5px,4px);opacity:.6}to{transform:translate(-4px,-9px)}}
+[data-scene=connected] .kumosi-wave{border-width:2px;border-color:#ffcf76;animation:kumosi-bloom 1.5s 1.15s cubic-bezier(.15,.6,.3,1) both}
+[data-scene=connected] .kumosi-wave:nth-child(2){animation-delay:1.3s!important}[data-scene=connected] .kumosi-wave:nth-child(3){animation-delay:1.45s!important}
+@keyframes kumosi-bloom{0%{transform:scale(1);opacity:0}15%{opacity:.8}100%{transform:scale(2.1);opacity:0}}
+
+/* the card of the person found settles on the screen, then light crosses it once */
+.kumosi-arrive{position:relative;max-width:26rem;margin-inline:auto;perspective:900px}
+.kumosi-arrive>.afro-card{animation:kumosi-arrive .85s cubic-bezier(.16,1,.3,1) both;transform-origin:50% 100%}
+@keyframes kumosi-arrive{from{opacity:0;transform:translateY(46px) rotateX(-32deg) scale(.9)}}
+.kumosi-sheen{position:absolute;inset:0;overflow:hidden;border-radius:3.7%/5.9%;pointer-events:none}
+.kumosi-sheen::after{content:"";position:absolute;inset:-20% auto -20% 0;width:38%;opacity:0;background:linear-gradient(90deg,#fff0,#ffffff4d,#fff0);animation:kumosi-sheen 1.1s .65s ease-in-out both}
+@keyframes kumosi-sheen{0%{transform:translateX(-120%) skewX(-18deg);opacity:1}100%{transform:translateX(330%) skewX(-18deg);opacity:1}}
+
+@media(prefers-reduced-motion:reduce){
+  .kumosi-scene *,.kumosi-arrive>.afro-card,.kumosi-sheen::after{animation:none!important;transition:none!important}
+  .kumosi-turning{transform:rotate(-28deg)}
+  [data-scene=searching] .kumosi-other{opacity:.4}
+  [data-scene=connected] .kumosi-me{transform:translate(4px,9px)}[data-scene=connected] .kumosi-other{transform:translate(-4px,-9px)}
+}
