@@ -290,11 +290,12 @@ function NfcCheckout({token}:{token:string}) {
     setError('');
     try {
       const cents=parseAmount(value);
+      if (cents>2500000) throw new Error('Limite');
       const id=await nfcPilot<string>(token,cents);
       navigate('/payment-point/'+id);
     } catch (e) {
       setError(e instanceof Error && e.message==='Pedido pendente'
-        ? 'Já existe um pedido. Repita o mesmo valor ou aguarde cinco minutos.'
+        ? 'Já existe um pedido. Repita o mesmo valor ou aguarde 30 segundos.'
         : 'Verifique o valor e a disponibilidade do cartão.');
     } finally { setBusy(false); }
   }
@@ -310,7 +311,7 @@ function NfcCheckout({token}:{token:string}) {
           <input className="block w-full rounded border bg-background p-3" inputMode="decimal"
             placeholder="0,00" value={value} disabled={busy} onChange={e=>setValue(e.target.value)} />
         </label>
-        <p>Máximo {money(100000000)}. O pedido expira em cinco minutos. Autorize o débito na carteira.</p>
+        <p>Máximo {money(2500000)}. O pedido expira em 30 segundos. Autorize o débito na carteira.</p>
         {error && <p role="alert">{error}</p>}
         <Button disabled={busy || !value} onClick={review}>Rever na carteira</Button>
       </>}
