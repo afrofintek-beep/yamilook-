@@ -71,7 +71,7 @@ function KumosiBody() {
     if (!mounted.current || !running.current) return;
     if (e.kind === 'found' && e.id) setDevices(prev => prev.includes(e.id!) || prev.length >= 20 ? prev : [...prev, e.id!]);
     if (e.kind === 'token' && validToken(e.token)) void resolve(e.token);
-    if (e.kind === 'error') { void stop(); setNotice('Bluetooth indisponível. Verifique as permissões ou utilize o QR.'); }
+    if (e.kind === 'error') { void stop(); setNotice(e.state?.startsWith('BLE_') ? 'Bluetooth · '+e.state : 'Bluetooth indisponível. Verifique as permissões ou utilize o QR.'); }
     if (e.kind === 'state' && e.state === 'stopped') { void stop(); setNotice('Descoberta terminada. Pode iniciar novamente.'); }
     if (e.kind === 'state' && e.state === 'ready') setNotice('Bluetooth pronto. Mantenha este ecrã aberto.');
   };
@@ -88,17 +88,26 @@ function KumosiBody() {
     if (busy || !hasKumosi()) return;
     await stop(); const seq = epoch.current;
     setBusy(true); setDevices([]); setPeer(null); setNotice('A preparar Bluetooth…');
+    let stage='CHECK';
+    const watchdog=setTimeout(()=>{if(mounted.current && seq===epoch.current){void stop();setNotice('Tempo esgotado · '+stage+' · Tente novamente.');}},25000);
     try {
       await exchange('check');
+      if(seq!==epoch.current || !mounted.current)return;
+      stage='SESSION';
       const sessionToken = next === 'host' && selectedCard ? await exchange('host', selectedCard.token) : undefined;
       if (next === 'host' && !sessionToken) throw new Error('inactive');
       if (seq !== epoch.current || !mounted.current) return;
       running.current = true;
+      stage=next==="host"?"TX":"RX";
       await kumosi.start({ mode: next, token: sessionToken });
       if (seq !== epoch.current || !mounted.current) { void kumosi.stop().catch(() => undefined); return; }
       setMode(next); timer.current = setTimeout(() => { void stop(); setNotice('Os dois minutos terminaram.'); }, 120000);
-    } catch { if (seq === epoch.current && mounted.current) { void stop(); setNotice('Não foi possível iniciar. Verifique Bluetooth, permissões e ligação à Internet.'); } }
-    finally { if (mounted.current && seq === epoch.current) setBusy(false); }
+    } catch (err) { if (seq === epoch.current && mounted.current) { void stop();
+      const msg=String((err as Error)?.message || '');
+      const code=/^BLE_[A-Z_]+$/.test(msg)?msg:stage;
+      const tips:Record<string,string>={BLE_OFF:'Ligue o Bluetooth.',BLE_PERMISSION:'Permita Dispositivos próximos nas definições da aplicação.',BLE_NO_HOST:'Emissão indisponível. Use Procurar por perto.',BLE_CANCELLED:'Volte à aplicação e tente novamente.',CHECK:'Não foi possível confirmar a autorização.',SESSION:'Verifique o cartão activo e a ligação.'};
+      setNotice((tips[code]||'Não foi possível iniciar. Tente novamente.')+' · '+code); } }
+    finally { clearTimeout(watchdog); if (mounted.current && seq === epoch.current) setBusy(false); }
   }
   async function action(fn: () => Promise<{ error: unknown }>, success: string) {
     if (busy) return; setBusy(true);
@@ -109,7 +118,7 @@ function KumosiBody() {
   const incoming = friendRequests.filter(r => r.receiver_id === user?.id && r.status === 'pending');
   const already = !!peer && contacts.some(c => c.contact_user_id === peer.id);
   return <main className="safe-top safe-bottom mx-auto max-w-lg p-5 space-y-5">
-    <Link to="/profile" className="text-sm underline">{uiText('Voltar ao perfil')}</Link>
+
 
     <p className="text-sm text-muted-foreground">{uiText('Uma pessoa mostra o cartão e a outra procura. Confirmem os perfis e aceitem o contacto nos dois aparelhos. É necessária Internet. Nenhum contacto é adicionado por aproximação automática.')}</p>
     <section className="rounded-2xl border p-4 space-y-3">

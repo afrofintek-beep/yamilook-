@@ -41,6 +41,7 @@ public class KumosiPlugin extends Plugin {
         try { if(server != null) server.close(); } catch(Exception ignored) {}
         client=null; server=null; scanner=null; advertiser=null; payload=null; peers.clear();
     }
+    private void fail(String code){finish();event("error","state",code);}
     private void fail() { finish(); event("error",null,null); }
     @Override protected void handleOnStop() { main.post(this::finish); }
     @Override protected void handleOnDestroy() { main.post(this::finish); }
@@ -53,34 +54,35 @@ public class KumosiPlugin extends Plugin {
             pending = call.getCallbackId();
             if(Build.VERSION.SDK_INT < 31 && "host".equals(mode)) { begin(call); return; }
             String alias = Build.VERSION.SDK_INT >= 31 ? mode : "legacy";
-            if(getPermissionState(alias) != PermissionState.GRANTED) requestPermissionForAlias(alias,call,"permissionResult");
+            if(!granted(alias)) requestPermissionForAlias(alias,call,"permissionResult");
             else begin(call);
         });
     }
-    @PermissionCallback private void permissionResult(PluginCall call) {
+    private boolean granted(String alias){for(Permission p:KumosiPlugin.class.getAnnotation(CapacitorPlugin.class).permissions()) if(alias.equals(p.alias())){for(String key:p.strings()) if(androidx.core.content.ContextCompat.checkSelfPermission(getContext(),key)!=0)return false;return true;}return false;}
+    @PermissionCallback public void permissionResult(PluginCall call) {
         main.post(() -> {
-            if(!call.getCallbackId().equals(pending)) { call.reject("Cancelled"); return; }
+            if(!call.getCallbackId().equals(pending)) { call.reject("BLE_CANCELLED"); return; }
             String alias=Build.VERSION.SDK_INT>=31 ? call.getString("mode") : "legacy";
-            if(getPermissionState(alias) != PermissionState.GRANTED) { pending=null; call.reject("Permission denied"); return; }
+            if(!granted(alias)) { pending=null; call.reject("BLE_PERMISSION"); return; }
             begin(call);
         });
     }
     private void begin(PluginCall call) {
-        if(!call.getCallbackId().equals(pending)) { call.reject("Cancelled"); return; }
+        if(!call.getCallbackId().equals(pending)) { call.reject("BLE_CANCELLED"); return; }
         pending=null; final int session = generation;
         try {
             BluetoothManager manager=(BluetoothManager)getContext().getSystemService(Context.BLUETOOTH_SERVICE);
             BluetoothAdapter adapter=manager == null ? null : manager.getAdapter();
-            if(adapter == null || !adapter.isEnabled()) throw new IllegalStateException();
+            if(adapter==null){call.reject("BLE_ADAPTER");return;} if(!adapter.isEnabled()){call.reject("BLE_OFF");return;}
             if("host".equals(call.getString("mode"))) {
                 String raw=call.getString("token");
                 if(raw==null || !raw.matches("[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}")) throw new IllegalArgumentException();
                 UUID id=UUID.fromString(raw); payload=ByteBuffer.allocate(16).putLong(id.getMostSignificantBits()).putLong(id.getLeastSignificantBits()).array();
                 advertiser=adapter.getBluetoothLeAdvertiser();
-                if(advertiser==null) throw new IllegalStateException();
+                if(advertiser==null){finish();call.reject("BLE_NO_HOST");return;}
                 advertiseCallback=new AdvertiseCallback(){
                     @Override public void onStartSuccess(AdvertiseSettings settings){main.post(() -> {if(session==generation)event("state","state","ready");});}
-                    @Override public void onStartFailure(int error){main.post(() -> {if(session==generation)fail();});}
+                    @Override public void onStartFailure(int error){main.post(() -> {if(session==generation)fail("BLE_TX_"+error);});}
                 };
                 server=manager.openGattServer(getContext(),new BluetoothGattServerCallback(){
                     @Override public void onServiceAdded(int status,BluetoothGattService service){main.post(() -> {
@@ -95,26 +97,26 @@ public class KumosiPlugin extends Plugin {
                         }catch(Exception e){fail();}
                     });}
                 });
-                if(server==null)throw new IllegalStateException();
+                if(server==null){finish();call.reject("BLE_GATT");return;}
                 BluetoothGattService service=new BluetoothGattService(SERVICE,BluetoothGattService.SERVICE_TYPE_PRIMARY);
                 service.addCharacteristic(new BluetoothGattCharacteristic(VALUE,BluetoothGattCharacteristic.PROPERTY_READ,BluetoothGattCharacteristic.PERMISSION_READ));
-                if(!server.addService(service))throw new IllegalStateException();
+                if(!server.addService(service)){finish();call.reject("BLE_SERVICE");return;}
             } else {
-                scanner=adapter.getBluetoothLeScanner();if(scanner==null)throw new IllegalStateException();
+                scanner=adapter.getBluetoothLeScanner();if(scanner==null){finish();call.reject("BLE_SCANNER");return;}
                 scanCallback=new ScanCallback(){
                     @Override public void onScanResult(int type,ScanResult result){main.post(() -> {
                         if(session!=generation || peers.size()>=20)return;
                         String id=result.getDevice().getAddress();
                         if(!peers.containsKey(id)){peers.put(id,result.getDevice());event("found","id",id);}
                     });}
-                    @Override public void onScanFailed(int error){main.post(() -> {if(session==generation)fail();});}
+                    @Override public void onScanFailed(int error){main.post(() -> {if(session==generation)fail("BLE_RX_"+error);});}
                 };
                 scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setServiceUuid(new ParcelUuid(SERVICE)).build()),new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),scanCallback);
                 event("state","state","ready");
             }
             main.postDelayed(() -> {if(session==generation){finish();event("state","state","stopped");}},120000);
             call.resolve();
-        }catch(Exception e){finish();call.reject("Bluetooth unavailable");}
+        }catch(SecurityException e){finish();call.reject("BLE_PERMISSION");}catch(Exception e){finish();call.reject("BLE_INIT");}
     }
     @PluginMethod public void connect(PluginCall call){main.post(() -> {
         BluetoothDevice device=peers.get(call.getString("id"));final int session=generation;

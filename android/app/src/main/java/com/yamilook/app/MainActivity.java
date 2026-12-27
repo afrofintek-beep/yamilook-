@@ -16,5 +16,14 @@ public class MainActivity extends BridgeActivity {
             registerPlugin(KosololaNFCPlugin.class);
         }
         super.onCreate(savedInstanceState);
+        if(getPackageName().equals("com.kosolola.kumosi.pilot.redmi.preview")){
+            android.view.View content=findViewById(android.R.id.content);
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content,(v,insets)->{
+                androidx.core.graphics.Insets bars=insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+                v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+                return insets;
+            });
+            androidx.core.view.ViewCompat.requestApplyInsets(content);
+        }
     }
 }

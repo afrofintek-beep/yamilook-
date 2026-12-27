@@ -8,3 +8,5 @@
 
 /* The standalone KOSOLOLA route has no safe-area wrapper. */
 .kumosi-theme{box-sizing:border-box;min-height:100vh;min-height:100dvh;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+
+.kumosi-theme{--muted-foreground:185 15% 31%;--background:0 0% 100%;--foreground:185 25% 14%;--border:185 16% 45%;--accent:180 25% 92%;--accent-foreground:185 35% 18%;color-scheme:light}.kumosi-theme main{padding-top:0}.kumosi-theme button:disabled{opacity:.72}.kumosi-theme main p[role=status]{font-weight:600;color:#004c50;overflow-wrap:anywhere}

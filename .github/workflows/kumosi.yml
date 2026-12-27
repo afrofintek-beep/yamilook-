@@ -12,7 +12,7 @@ on:
       - '.github/workflows/kumosi.yml'
   workflow_dispatch:
   push:
-    branches: ['fix/kumosi-android-staging-only']
+    branches: ['fix/kumosi-redmi-ble-1227']
 permissions:
   contents: read
 jobs:
