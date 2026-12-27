@@ -1,0 +1,60 @@
+name: MASSA TAP isolated devices
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/massa-tap-devices.yml'
+      - 'scripts/massa-devices/**'
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.head_ref == 'pilot/massa-tap-devices' && github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: https://bloylbicrdmiuemdodpb.supabase.co
+      VITE_SUPABASE_PROJECT_ID: bloylbicrdmiuemdodpb
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ZH63n58wk2m92Q9gWvzSYA_Wdgd7bM1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - if: runner.os == 'Linux'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - if: runner.os == 'Linux'
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0 build-tools;36.0.0'
+      - run: npm ci
+      - run: python3 scripts/massa-devices/isolate.py
+      - if: runner.os == 'Linux'
+        env:
+          KOSOLOLA_ANDROID: '1'
+        run: |
+          bash scripts/prepare-kosolola-android.sh
+          cd android
+          ./gradlew --no-daemon :app:assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep "^package: name='com.kosolola.app.massa.preview'"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+          cp "$apk" ../MASSA-TAP-Piloto.apk
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: massa-tap-android-preview
+          path: MASSA-TAP-Piloto.apk
+          retention-days: 7
+      - if: runner.os == 'macOS'
+        run: |
+          bash scripts/prepare-kosolola-ios.sh
+          xcodebuild -project ios-kosolola/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -quiet PRODUCT_BUNDLE_IDENTIFIER=com.kosolola.massa.pilot CODE_SIGNING_ALLOWED=NO build
