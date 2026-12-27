@@ -18,6 +18,10 @@ it('claims no card type for a holder whose type is unknown', () => {
   const known = draw({ variant: 'personal' }).querySelectorAll('path').length; cleanup();
   expect(draw({}).querySelectorAll('path')).toHaveLength(known - 1);
 });
+it('draws a designation that marks a test tag', () => {
+  const plain = draw({ variant: 'business' }).outerHTML; cleanup();
+  expect(draw({ variant: 'business', designation: 'NFC · TESTE 1' }).outerHTML).not.toBe(plain);
+});
 it('keeps names in other scripts and never injects markup', () => {
   expect(draw({ name: 'አንቶኒዮ' }).querySelector('text')).toHaveTextContent('አንቶኒዮ'); cleanup();
   expect(draw({ name: '<image href=x onerror=alert(1)>' }).querySelector('image')).toBeNull();

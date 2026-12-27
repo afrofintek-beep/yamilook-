@@ -48,6 +48,8 @@ export type AfroCardArtProps = {
   side: 'front' | 'back';
   /** Omit when the holder's card type is not known: the art then claims none. */
   variant?: CardVariant;
+  /** Replaces the collection word, for cards that must be marked, such as test tags. */
+  designation?: string;
   name?: string;
   url?: string;
   reference?: string;
@@ -57,7 +59,7 @@ export type AfroCardArtProps = {
 };
 
 export const AfroCardArt = forwardRef<SVGSVGElement, AfroCardArtProps>(function AfroCardArt(
-  { side, variant, name = '', url, reference, label, live }, ref) {
+  { side, variant, designation, name = '', url, reference, label, live }, ref) {
   const model = variant || 'personal', c = PALETTE[model];
   const tap = (x: number, y: number, h: number): ReactNode => <path className={live ? 'afro-card-live' : undefined} data-part="tap" fill="none"
     stroke={c.accent} strokeWidth={0.36} strokeLinecap="round" strokeLinejoin="round" d={tapMark(x, y, h)} />;
@@ -71,7 +73,7 @@ export const AfroCardArt = forwardRef<SVGSVGElement, AfroCardArtProps>(function 
       <Logo x={6} y={6} height={8.6} emblem={model === 'business' ? c.accent : c.ink} word={model === 'business' ? c.accent : c.ink} />
       {tap(5.9, 25.4, 5)}
       {text.lines.map((line, i) => <Words key={i} value={line} x={6} y={baseline - (text.lines.length - 1 - i) * text.size * 1.22} size={text.size} weight={weight} fill={c.ink} />)}
-      {variant && <Words value={c.word} x={6} y={48} size={2.1} tracking={0.2} fill={c.accent} />}
+      {(designation || variant) && <Words value={designation || c.word} x={6} y={48} size={2.1} tracking={0.2} fill={c.accent} />}
     </> : <>
       {tap(6, 9.6, 4.6)}
       <Words value="KOSOLOLA TAP" x={11.4} y={10.6} size={2.75} weight="s" tracking={0.04} fill={c.ink} />
