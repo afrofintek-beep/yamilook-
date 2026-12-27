@@ -178,7 +178,8 @@ async function run() {
 
 try {
   if (operation === 'download-profile') {
-    const name = process.env.KOSOLOLA_PROFILE === '1' ? 'KOSOLOLA iOS App Store CI' : 'YAMILOOK iOS App Store CI';
+    const name = process.env.MASSA_TAP_PILOT === '1' ? 'MASSA TAP Piloto App Store' :
+      process.env.KOSOLOLA_PROFILE === '1' ? 'KOSOLOLA iOS App Store CI' : 'YAMILOOK iOS App Store CI';
     const { data } = await apple('/v1/profiles', { query: {
       'filter[name]': name, 'filter[profileType]': 'IOS_APP_STORE',
       limit: '100',
