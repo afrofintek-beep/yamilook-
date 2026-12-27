@@ -383,10 +383,10 @@ export default function PaymentPoint() {
             ? (Date.parse(order.expires_at) > Date.now() ? copy.awaiting : uiText("Pedido expirado"))
             : [orderStatus(order.status), uiText("Teste")].join(" · ")}</p>
         <p className="text-xs text-muted-foreground">{uiText("Válido até {{date}}", { date: new Date(order.expires_at).toLocaleString(locale, { timeZone: 'Africa/Luanda' }) })}</p>
-        {user && <AppyPaySandbox key={`${user.id}:${order.id}`} userId={user.id} orderId={order.id} amountMinor={order.amount}
+        {user && !order.description?.startsWith('NFC · MASSA/KUMBU') && <AppyPaySandbox key={`${user.id}:${order.id}`} userId={user.id} orderId={order.id} amountMinor={order.amount}
           readOnly={!!order.own} canCreate={!busy && !uncertain && !unitelOrderBlocked && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()}
           onConfirmed={refreshAfterConfirmation} onBlockedChange={setExternalOrderBlocked} onAttempt={setExternalAttempt} />}
-        {user && <UnitelMoneySandbox key={`unitel:${user.id}:${order.id}`} userId={user.id} orderId={order.id} amountMinor={order.amount}
+        {user && !order.description?.startsWith('NFC · MASSA/KUMBU') && <UnitelMoneySandbox key={`unitel:${user.id}:${order.id}`} userId={user.id} orderId={order.id} amountMinor={order.amount}
           readOnly={!!order.own} canCreate={!busy && !uncertain && !externalOrderBlocked && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()}
           onConfirmed={refreshAfterConfirmation} onBlockedChange={setUnitelOrderBlocked} onAttempt={setUnitelAttempt} />}
         {order.status === 'pending' && new Date(order.expires_at) > new Date() && <>
