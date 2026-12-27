@@ -40,7 +40,9 @@ beforeEach(() => {
   vi.mocked(localStorage.removeItem).mockImplementation(key => { data.delete(key); });
   state.user = null; state.profile = null;
   state.signUp.mockReset(); state.signUp.mockResolvedValue({ error: null });
-  state.rpc.mockReset(); state.rpc.mockResolvedValue({ data: { valid: true }, error: null });
+  state.rpc.mockReset(); state.rpc.mockImplementation(async (name: string) => ({
+    data: name === 'get_public_profile' ? null : { valid: true }, error: null,
+  }));
 });
 afterEach(cleanup);
 describe('email confirmation continuation', () => {
@@ -63,7 +65,8 @@ describe('email confirmation continuation', () => {
     for (const criterion of [minimum, uppercase, lowercase, number]) {
       expect(criterion).toHaveClass('text-green-600');
     }
-    expect(signup).toBeEnabled();
+    await waitFor(() => expect(signup).toBeEnabled(), { timeout: 3000 });
+    expect(state.rpc).toHaveBeenCalledWith('get_public_profile', { p_username: input.username });
 
     fireEvent.change(password, { target: { value: 'a1234567' } });
     expect(uppercase).toHaveClass('text-muted-foreground');
@@ -74,7 +77,9 @@ describe('email confirmation continuation', () => {
   it('sends the collected fields with signup even when no session is issued', async () => {
     saveOnboardingDraft(input); mount();
     fireEvent.change(await screen.findByPlaceholderText('••••••••'), { target: { value: 'Password123' } });
-    fireEvent.click(screen.getByRole('button', { name: /Entrar na comunidade/i }));
+    const signup = screen.getByRole('button', { name: /Entrar na comunidade/i });
+    await waitFor(() => expect(signup).toBeEnabled(), { timeout: 3000 });
+    fireEvent.click(signup);
     await waitFor(() => expect(state.signUp).toHaveBeenCalled());
     expect(state.signUp.mock.calls[0][2].onboarding_draft).toMatchObject(input);
     expect(await screen.findByText('Confirm email then sign in', {}, { timeout: 7000 })).toBeInTheDocument();
