@@ -8,3 +8,7 @@
 
 /* The standalone KOSOLOLA route has no safe-area wrapper. */
 .kumosi-theme{box-sizing:border-box;min-height:100vh;min-height:100dvh;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+
+/* Explicit readable disabled state on the light KUMOSI surface, including Android WebView. */
+.kumosi-theme button:disabled{opacity:1;color:#344448;background:#e5ebeb;border:1px solid #829394;cursor:not-allowed}
+.kumosi-theme button:disabled svg{color:inherit}
