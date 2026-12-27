@@ -1,5 +1,5 @@
 import { TapPanel, tapPilot } from '@/features/payment-point/TapPanel';
-import { KumosiSymbol } from './KumosiSymbol';
+import { KumosiScene, type Scene } from './KumosiScene';
 import { kumosiCopy } from './copy';
 import { AccessGate, exchange } from './Access';
 import { Bluetooth, MapPin } from 'lucide-react';
@@ -30,7 +30,7 @@ function KumosiBody() {
   useUiLocale();
   const copy=kumosiCopy();
   const { user, profile } = useAuth();
-  const { friendRequests, contacts, sendFriendRequest, acceptFriendRequest, rejectFriendRequest } = useContacts();
+  const { friendRequests, contacts, sendFriendRequest, acceptFriendRequest, rejectFriendRequest, refresh: refreshContacts, refreshRequests } = useContacts();
   const [cards, setCards] = useState<Card[]>([]);
   const [selected, setSelected] = useState('');
   const [mode, setMode] = useState('idle');
@@ -41,6 +41,8 @@ function KumosiBody() {
   const [sent, setSent] = useState(false);
   const [link, setLink] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [resolving, setResolving] = useState(false);
+  const [joined, setJoined] = useState(false);
   const epoch = useRef(0), mounted = useRef(true), running = useRef(false), timer = useRef<ReturnType<typeof setTimeout>>();
   const selectedCard = cards.find(c => c.token === selected && c.state === 'active');
   const activeCards = cards.filter(c => c.state === 'active');
@@ -58,7 +60,7 @@ function KumosiBody() {
   async function resolve(token: string) {
     if (!validToken(token)) return;
     await stop(); const seq = epoch.current;
-    setBusy(true); setPeer(null); setSent(false);
+    setBusy(true); setPeer(null); setSent(false); setResolving(true);
     try {
       const id = await exchange('resolve', token);
       if (!id || id === user?.id) throw new Error('unavailable');
@@ -66,7 +68,7 @@ function KumosiBody() {
       if (error || !data) throw new Error('unavailable');
       if (seq === epoch.current && mounted.current) { setPeer({ ...data, token }); setNotice('Confirme o nome e o @utilizador no outro telefone.'); }
     } catch { if (seq === epoch.current && mounted.current) setNotice('Não foi possível verificar o cartão. Verifique a Internet ou tente outro cartão activo.'); }
-    finally { if (seq === epoch.current && mounted.current) setBusy(false); }
+    finally { if (mounted.current) setResolving(false); if (seq === epoch.current && mounted.current) setBusy(false); }
   }
   const receive = useRef<(e: NearbyEvent) => void>(() => undefined);
   receive.current = e => {
@@ -110,6 +112,25 @@ function KumosiBody() {
   }
   const incoming = friendRequests.filter(r => r.receiver_id === user?.id && r.status === 'pending');
   const already = !!peer && contacts.some(c => c.contact_user_id === peer.id);
+  const waiting = sent && !!peer && !already;
+  const scene: Scene | null = joined || (sent && already) ? 'connected' : waiting ? 'sent' : resolving ? 'reading'
+    : mode === 'scan' ? (busy ? 'reading' : 'searching') : mode === 'host' ? 'hosting' : null;
+  // The other phone acts on the server only, so look for its request or its acceptance while this screen is in use.
+  const poll = useRef<() => void>(() => undefined);
+  poll.current = () => { if (document.visibilityState === 'visible') void (waiting ? refreshContacts : refreshRequests)?.(); };
+  const listening = waiting || mode === 'host';
+  useEffect(() => {
+    if (!listening) return;
+    const every = setInterval(() => poll.current(), 4000), limit = setTimeout(() => clearInterval(every), 180000);
+    return () => { clearInterval(every); clearTimeout(limit); };
+  }, [listening]);
+  useEffect(() => { if (mode !== 'idle' || resolving) setJoined(false); }, [mode, resolving]);
+  useEffect(() => { if (sent && already) setNotice('Contacto aceite.'); }, [sent, already]);
+  const sceneBox = useRef<HTMLDivElement>(null), peerBox = useRef<HTMLElement>(null);
+  const reveal = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'center',
+    behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  useEffect(() => { if (scene) reveal(sceneBox.current); }, [scene]);
+  useEffect(() => { if (peer) reveal(peerBox.current); }, [peer]);
   return <main className="safe-top safe-bottom mx-auto max-w-lg p-5 space-y-5">
     <Link to="/profile" className="text-sm underline">{uiText('Voltar ao perfil')}</Link>
 
@@ -128,13 +149,13 @@ function KumosiBody() {
     </section>
     {tapPilot && mode==='host' && <TapPanel mode="nearby" key={user?.id}/>}
     {tapPilot && peer && <TapPanel mode="resolve" key={peer.token} peer={peer.token}/>}
-    {mode !== 'idle' && <div className="mx-auto w-fit rounded-full border border-[#397d80] p-4"><KumosiSymbol /></div>}
+    {scene && <div ref={sceneBox}><KumosiScene scene={scene} found={devices.length} /></div>}
     <p role="status" className="text-sm">{copy[notice] || notice}</p>
     {mode === 'scan' && <section className="space-y-2"><h2>{uiText('Aparelhos encontrados')}</h2>{devices.length === 0 && <p>{uiText('À procura… Mantenha os dois aparelhos desbloqueados.')}</p>}{devices.map((id,i) => <Button key={id} disabled={busy} variant="outline" className="w-full" onClick={() => { setBusy(true); setNotice('A ler o cartão…'); void kumosi.connect({ id }).catch(() => { void stop(); setNotice('Não foi possível ler. Tente novamente.'); }); }}>{uiText('Ver cartão')} {i+1}</Button>)}</section>}
-    {peer && <section className="rounded-2xl border p-4 space-y-3"><AfroCard side="front" name={peer.display_name || peer.username || ''} label={`AFROFINTEK CARD · @${peer.username}`} /><h2 className="font-bold">{peer.display_name}</h2><p>@{peer.username}</p><p>{uiText('É a pessoa com quem quer ligar-se?')}</p>{already ? <p>{uiText('Já são contactos.')}</p> : sent ? <p>{uiText('Pedido enviado. A outra pessoa deve aceitar.')}</p> : <Button disabled={busy} onClick={() => void action(async () => {
+    {peer && <section ref={peerBox} className="rounded-2xl border p-4 space-y-3"><div className="kumosi-arrive" key={peer.token}><AfroCard side="front" name={peer.display_name || peer.username || ''} label={`AFROFINTEK CARD · @${peer.username}`} /><i className="kumosi-sheen" aria-hidden="true" /></div><h2 className="font-bold">{peer.display_name}</h2><p>@{peer.username}</p><p>{uiText('É a pessoa com quem quer ligar-se?')}</p>{already ? <p>{uiText('Já são contactos.')}</p> : sent ? <p>{uiText('Pedido enviado. A outra pessoa deve aceitar.')}</p> : <Button disabled={busy} onClick={() => void action(async () => {
       await exchange('request', peer.token); if (mounted.current) setSent(true); return {error:null};
     }, 'Pedido enviado. Aguarde a aceitação.')}>{uiText('Confirmar e pedir contacto')}</Button>}<Button variant="outline" onClick={() => setPeer(null)}>{uiText('Fechar')}</Button></section>}
-    {incoming.length > 0 && <section className="space-y-3"><h2 className="font-semibold">{uiText('Pedidos recebidos')}</h2><p className="text-xs">{uiText('Confirme quem está à sua frente. Esta lista inclui também pedidos recebidos por outras vias.')}</p>{incoming.map(r => <div key={r.id} className="rounded-xl border p-3 space-y-2"><p>{r.sender_profile?.display_name || uiText('Utilizador')} · @{r.sender_profile?.username}</p><div className="flex gap-2"><Button disabled={busy} onClick={() => void action(async () => { const result = await acceptFriendRequest(r.id); if (!result.error) await stop(); return result; }, 'Contacto aceite.')}>{uiText('Aceitar contacto')}</Button><Button variant="outline" disabled={busy} onClick={() => void action(() => rejectFriendRequest(r.id), 'Pedido recusado.')}>{uiText('Recusar')}</Button></div></div>)}</section>}
+    {incoming.length > 0 && <section className="space-y-3"><h2 className="font-semibold">{uiText('Pedidos recebidos')}</h2><p className="text-xs">{uiText('Confirme quem está à sua frente. Esta lista inclui também pedidos recebidos por outras vias.')}</p>{incoming.map(r => <div key={r.id} className="rounded-xl border p-3 space-y-2"><p>{r.sender_profile?.display_name || uiText('Utilizador')} · @{r.sender_profile?.username}</p><div className="flex gap-2"><Button disabled={busy} onClick={() => void action(async () => { const result = await acceptFriendRequest(r.id); if (!result.error) { await stop(); if (mounted.current) { setPeer(null); setJoined(true); } } return result; }, 'Contacto aceite.')}>{uiText('Aceitar contacto')}</Button><Button variant="outline" disabled={busy} onClick={() => void action(() => rejectFriendRequest(r.id), 'Pedido recusado.')}>{uiText('Recusar')}</Button></div></div>)}</section>}
     <details><summary>{uiText('Recebi uma ligação')}</summary><label className="block mt-3">{uiText('Ligação do cartão')}<input className="block w-full rounded border bg-background p-2" value={link} onChange={e => setLink(e.target.value)} /></label><Button disabled={busy} onClick={() => { const token = tokenFromLink(link); if (token) window.location.assign(cardUrl(token)); else setNotice('Ligação de cartão inválida.'); }}>{uiText('Abrir cartão')}</Button></details>
     <Button asChild variant="outline"><Link to="/contacts">{uiText('Ver contactos')}</Link></Button>
   </main>;

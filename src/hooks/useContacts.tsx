@@ -487,6 +487,7 @@ export function useContacts() {
     loading,
     error,
     refresh: loadData,
+    refreshRequests: fetchFriendRequests,
     sendFriendRequest,
     acceptFriendRequest,
     rejectFriendRequest,
