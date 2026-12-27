@@ -1,5 +1,6 @@
 import { KumosiSymbol } from '@/features/kumosi/KumosiSymbol';
 import { cardUrl, hasNativeCardNFC, nativeCardNFC } from './card-nfc';
+import { AfroCard, downloadCard } from '@/features/afro-card/AfroCard';
 import { QRCodeSVG } from 'qrcode.react';
 import { useContacts } from '@/hooks/useContacts';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -164,8 +165,9 @@ function TapCard({ id, name }: { id: string; name: string }) {
 
 function CardFace({card,name,label}:{card:Card;name:string;label:string}) {
   const url = cardUrl(card.token);
-  const face=useRef<SVGSVGElement>(null);
-  const accent={personal:'#63e5ca',business:'#ffcf76',institution:'#9fc4ff'}[card.variant];
+  const front=useRef<SVGSVGElement>(null), back=useRef<SVGSVGElement>(null);
+  // UUIDv8 tokens are reserved for pilot payment tags: their test label must stay on the card.
+  const art={variant:card.variant,designation:card.token[14]==='8' ? label : undefined,name,url,reference:card.token.slice(0,8).toUpperCase(),label:`AFROFINTEK CARD · ${label} · ${name}`};
   const { toast } = useToast();
   const active = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
@@ -209,28 +211,19 @@ function CardFace({card,name,label}:{card:Card;name:string;label:string}) {
     }
   }
 
-  return <details className="rounded-xl border p-4" onToggle={e => {
+  return <><AfroCard ref={front} side="front" {...art} live={busy} />
+  <details className="rounded-xl border p-4" onToggle={e => {
     if (!e.currentTarget.open) active.current?.abort();
   }}>
     <summary className="cursor-pointer font-semibold">KOSOLOLA TAP · NFC / QR</summary>
     <div className="mt-4 grid gap-3">
-      <svg ref={face} xmlns="http://www.w3.org/2000/svg" width="85.6mm" height="53.98mm" viewBox="0 0 856 540" className="max-w-full h-auto" fontFamily="Arial,sans-serif">
-        <rect width="856" height="540" fill="#092139"/>
-        <path d="M0 0H856V18H0Z" fill={accent}/>
-        <text x="42" y="95" fontWeight="bold" fontSize="38" letterSpacing="4" fill="white">AFROFINTEK</text>
-        <text x="42" y="150" fill={accent} fontSize="28">{label}</text>
-        <text x="42" y="305" fill="white" fontSize="32">{Array.from(name).slice(0,19).join('')}</text>
-        <text x="42" y="352" fill="white" fontSize="26">{Array.from(name).slice(19,39).join('')}</text>
-        <text x="42" y="477" fill={accent} fontSize="23">KOSOLOLA   /   NFC   +   QR</text>
-        <g transform="translate(508 120)"><QRCodeSVG value={url} size={300} level="M" includeMargin /></g>
-      </svg>
-      <Button disabled={!name || Array.from(name).length>39} onClick={()=>{
-        if(!face.current)return;
-        const a=document.createElement('a');
-        a.href=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(face.current)],{type:'image/svg+xml'}));
-        a.download='AFROFINTEK-'+card.variant+'.svg'; a.click();
-        setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-      }}>{uiText("Exportar para impressão (SVG)")}</Button>
+      <AfroCard ref={back} side="back" {...art} label={`${art.label} · QR`} />
+      <div className="mx-auto w-fit rounded-xl bg-white p-2"><QRCodeSVG value={url} size={190} level="M" marginSize={4} /></div>
+      <div className="flex flex-wrap gap-2">
+        {[front, back].map((side, i) => <Button key={i} disabled={!name || Array.from(name).length>39} onClick={()=>{
+          if(side.current)void downloadCard(side.current,`AFROFINTEK-${card.variant}-${i+1}.svg`);
+        }}>{uiText("Exportar para impressão (SVG)")} {i+1}/2</Button>)}
+      </div>
       <p className="text-sm">{uiText("Quem copiar esta ligação poderá consultar o perfil após iniciar sessão. O cartão não autoriza pagamentos nem revela o seu endereço AFROLOC.")}</p>
       <input readOnly value={url} aria-label="KOSOLOLA TAP URL" onFocus={e => e.target.select()} className="w-full min-w-0 bg-muted rounded p-2 text-xs" />
       {nativeAvailable || (Reader && window.isSecureContext) ? <Button type="button" onClick={() => busy ? active.current?.abort() : void write()}>
@@ -251,5 +244,5 @@ function CardFace({card,name,label}:{card:Card;name:string;label:string}) {
       <Button asChild variant="outline"><Link to="/payment-point">{uiText("MASSA · Cobranças")}</Link></Button>
       <Button asChild variant="outline"><a href="https://www.yamilook.com/afroloc/cartao" target="_blank" rel="noopener noreferrer">{uiText("LOCACCESS · Gerir acessos")}</a></Button>
     </div>
-  </details>;
+  </details></>;
 }

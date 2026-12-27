@@ -1,0 +1,5 @@
+.afro-card{display:block;width:100%;max-width:26rem;height:auto;margin-inline:auto;aspect-ratio:85.6/53.98;border-radius:3.7%/5.9%;box-shadow:0 1px 2px rgb(7 24 43/.25),0 14px 28px -10px rgb(7 24 43/.45)}
+.afro-card-loading{background:#092139}
+.afro-card-live{animation:afro-card-tap 1.6s ease-in-out infinite}
+@keyframes afro-card-tap{50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.afro-card-live{animation:none}}
