@@ -1,3 +1,4 @@
+import { uiText } from '@/i18n/ui-copy';
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -93,7 +94,7 @@ export function IncomingCallOverlay({
       </div>
     </div> : <div className="flex flex-wrap gap-2">
       <Button disabled={busy} variant="outline" onClick={handleDecline}>{t('calls.decline')}</Button>
-      {onHoldAnswer && <Button disabled={busy} onClick={() => { stopRingtone(); onHoldAnswer(); }}>Atender e pôr em espera</Button>}
+      {onHoldAnswer && <Button disabled={busy} onClick={() => { stopRingtone(); onHoldAnswer(); }}>{uiText('Atender e pôr em espera')}</Button>}
       <Button disabled={busy} onClick={handleAnswer}>{t('calls.endAndAnswer')}</Button>
       {onAddToCall && <Button disabled={busy} variant="secondary" onClick={() => setConfirmAdd(true)}>{t('calls.addToCall')}</Button>}
     </div>}

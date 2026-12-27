@@ -1,4 +1,5 @@
 {
+  "ota": {"title": "Àtúnṣe tuntun wà", "hint": "Fi iṣẹ́ rẹ pamọ́ kí o tó tún YAMILOOK gbé wọlé.", "later": "Tó bá yá", "apply": "Ṣe àtúnṣe"},
   "brandTagline": "Igbesi aye bi o ti jẹ.",
   "auth": {
     "email": "Imeeli",
@@ -74,6 +75,19 @@
     "accessCodeLabel": "Kóòdù ìkésíni tàbí ìwọlé MVP *"
   },
   "settings": {
+    "accountDeletion": {
+      "scope": "Béèrè pé kí a pa àkáǹtì YAMILOOK rẹ àti àlàyé ti ara ẹni tó so mọ́ ọn rẹ́ pátápátá. A máa ń tọ́jú àwọn àkọsílẹ̀ tí òfin béèrè pé kí a tọ́jú.",
+      "loading": "A ń yẹ ipò ìbéèrè rẹ wò…",
+      "unavailable": "Ìbéèrè pípa àkáǹtì rẹ́ kò sí fún ìgbà díẹ̀. Gbìyànjú lẹ́ẹ̀kan sí i tó bá yá.",
+      "estimate_one": "Iṣẹ́ náà lè gba tó ọjọ́ {{count}} lórí kàlẹ́ńdà. A ó fi tó ọ létí nígbà tí pípaarẹ́ bá parí.",
+      "estimate_other": "Iṣẹ́ náà lè gba tó ọjọ́ {{count}} lórí kàlẹ́ńdà. A ó fi tó ọ létí nígbà tí pípaarẹ́ bá parí.",
+      "request": "Béèrè pípaarẹ́ pátápátá",
+      "sending": "A ń fi ìbéèrè ránṣẹ́…",
+      "received_one": "A ti gba ìbéèrè náà. A ó fi tó ọ létí nígbà tí pípaarẹ́ bá parí. Ó lè gba tó ọjọ́ {{count}} lórí kàlẹ́ńdà láti ọjọ́ ìbéèrè náà.",
+      "received_other": "A ti gba ìbéèrè náà. A ó fi tó ọ létí nígbà tí pípaarẹ́ bá parí. Ó lè gba tó ọjọ́ {{count}} lórí kàlẹ́ńdà láti ọjọ́ ìbéèrè náà.",
+      "reference": "Nọ́ńbà ìtọ́kasí ìbéèrè: {{reference}}",
+      "submitError": "A kò lè jẹ́rìí sí pé ó dé. Gbìyànjú lẹ́ẹ̀kan sí i láti yẹ ìbéèrè rẹ wò tàbí láti fi ránṣẹ́."
+    },
     "language": "Ede",
     "title": "Ètò",
     "privacy": "Àṣírí àti ààbò",

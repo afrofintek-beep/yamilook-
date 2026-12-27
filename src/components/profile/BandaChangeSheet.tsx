@@ -100,9 +100,9 @@ export function BandaChangeSheet({ open, onOpenChange, current, onChanged }: Pro
       if (error) throw error;
       const r = data as { ok: boolean; reason?: string; present?: boolean; already?: boolean; streak?: number };
       if (!r.ok) {
-        toast.error(r.reason === 'no_home' ? 'Define primeiro a tua banda.'
-          : r.reason === 'low_accuracy' ? 'Sinal fraco — tenta ao ar livre.'
-          : 'Não foi possível fazer check-in.');
+        toast.error(r.reason === 'no_home' ? uiText('Define primeiro a tua banda.')
+          : r.reason === 'low_accuracy' ? uiText('Sinal fraco — tenta ao ar livre.')
+          : uiText('Não foi possível fazer check-in.'));
         return;
       }
       if (!r.present) toast.error(uiText("Estás longe da tua banda — o check-in conta perto de casa."));
@@ -176,7 +176,7 @@ export function BandaChangeSheet({ open, onOpenChange, current, onChanged }: Pro
       await submitResidence(gps && homeConfirmed
         ? {method:'home',lat:gps.lat,lng:gps.lng,accuracy:gpsAccuracy || undefined}
         : {method:'away'},country,city.trim(),neighborhood.trim());
-      toast.success(changingBanda ? 'Mudaste de banda! 🏡' : 'Endereço AFROLOC atualizado.');
+      toast.success(changingBanda ? uiText('Mudaste de banda! 🏡') : uiText('Endereço AFROLOC actualizado.'));
       onChanged();
       onOpenChange(false);
     } catch {

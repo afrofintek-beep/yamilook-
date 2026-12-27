@@ -103,7 +103,7 @@ export function SponsoredPostCard({ ad, userMarket, onAction }: SponsoredPostCar
   const handleSave = () => {
     setIsSaved(!isSaved);
     recordClick(ad.id, 'save');
-    toast.success(isSaved ? 'Removido dos guardados' : 'Guardado!');
+    toast.success(isSaved ? uiText('Removido dos guardados') : uiText('Guardado!'));
   };
 
   const business = ad.business;

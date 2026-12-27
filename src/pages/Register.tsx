@@ -65,7 +65,7 @@ function InvitationEntry({ code, next }: { code: string; next: string }) {
     } catch { setMessage('Não foi possível reservar a vaga. Volta a tentar.'); }
     finally { setBusy(false); }
   }
-  if (message) return <main className="mx-auto max-w-md p-6"><YamilookLogo/><p role="status">{message}</p><Button onClick={() => window.location.reload()}>Voltar a verificar</Button></main>;
+  if (message) return <main className="mx-auto max-w-md p-6"><YamilookLogo/><p role="status">{message}</p><Button onClick={() => window.location.reload()}>{uiText('Voltar a verificar')}</Button></main>;
   if (title === null) return <Navigate to={next} replace />;
   return <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 px-6">
     <YamilookLogo />

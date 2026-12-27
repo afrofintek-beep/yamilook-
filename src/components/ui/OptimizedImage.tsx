@@ -1,3 +1,4 @@
+import { uiText } from '@/i18n/ui-copy';
 import { useState, useEffect, useRef, memo, ImgHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -147,7 +148,7 @@ export const OptimizedImage = memo(function OptimizedImage({
       {/* Error state */}
       {hasError && (
         <div className="absolute inset-0 flex items-center justify-center bg-muted">
-          <span className="text-muted-foreground text-xs">Imagem indisponível</span>
+          <span className="text-muted-foreground text-xs">{uiText('Imagem indisponível')}</span>
         </div>
       )}
     </div>

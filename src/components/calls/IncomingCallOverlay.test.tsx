@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { IncomingCallOverlay } from './IncomingCallOverlay';
 const m=vi.hoisted(()=>({start:vi.fn(),stop:vi.fn(),ring:vi.fn()}));
 vi.mock('@/hooks/useRingtone',()=>({useRingtone:(options:unknown)=>{m.ring(options);return {startRingtone:m.start,stopRingtone:m.stop};}}));
+vi.mock('@/i18n/ui-copy', () => ({ uiText: (text: string) => text }));
 vi.mock('react-i18next',()=>({useTranslation:()=>({t:(key:string)=>key})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>({select:()=>({eq:()=>({single:async()=>({data:{display_name:'Ana',avatar_url:null}})})})})}}));
 afterEach(()=>{cleanup();vi.clearAllMocks();});

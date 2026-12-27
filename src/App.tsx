@@ -1,3 +1,4 @@
+import { uiText } from '@/i18n/ui-copy';
 import {ReleaseInbox} from '@/features/ReleaseCenter';
 import { NativePushRuntime } from '@/features/native-push/NativePush';
 import { profileHandoff } from "@/lib/profile-handoff";
@@ -274,7 +275,7 @@ function KosololaProfileGuard({ children }: { children: ReactNode }) {
         state === 'different' ? 'A conta da YAMILOOK é diferente da conta da KOSOLOLA. Pode cancelar ou terminar a sessão da YAMILOOK neste navegador e entrar com a conta correcta.' :
         state === 'login' ? 'Entre com a conta da KOSOLOLA e volte a abrir o perfil a partir da conversa.' :
         'Não foi possível confirmar a identidade. Feche esta janela e tente novamente na KOSOLOLA.'}</p>
-      {failed && <p>Não foi possível terminar a sessão. Tente novamente.</p>}
+      {failed && <p>{uiText('Não foi possível terminar a sessão. Tente novamente.')}</p>}
       {!cancelled && <>
         {(state === 'different' || state === 'login') && <button disabled={busy} className="block w-full rounded-xl bg-primary text-primary-foreground p-3" onClick={() => void login()}>{user ? 'Sair da YAMILOOK e iniciar sessão' : 'Iniciar sessão'}</button>}
         <button disabled={busy} className="p-3 underline" onClick={() => setCancelled(true)}>Cancelar</button>

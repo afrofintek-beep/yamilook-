@@ -27,7 +27,7 @@ test('mobile administrator approves, verifies and suspends with recorded reasons
     localStorage.setItem('undefined', session); localStorage.setItem('sb-127-auth-token', session);
   }, user);
   await page.goto('/admin/mentors');
-  await expect(page.getByRole('heading', { name: 'Gestão de Mentores' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Centro de Candidaturas · Mentores' })).toBeVisible();
   await page.getByLabel('Pesquisar mentores').fill('@ana');
   await expect(page.getByRole('button', { name: 'Verificar para cobrar' })).toHaveCount(0);
   for (const [label, action, reason] of [['Aprovar','approve','Experiência confirmada'], ['Verificar para cobrar','verify','Credenciais verificadas'], ['Suspender','suspend','Reclamação em análise']]) {

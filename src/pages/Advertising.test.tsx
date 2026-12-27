@@ -9,7 +9,7 @@ vi.mock('@/components/advertising/AdsDashboard', () => ({
 }));
 
 function renderPromotionLink(platform: 'ios' | 'web' | 'android') {
-  vi.spyOn(Capacitor, 'getPlatform').mockReturnValue(platform);
+  vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(platform !== 'web');
   render(
     <MemoryRouter initialEntries={['/advertising?promote=example-post']}>
       <Routes>
@@ -23,15 +23,15 @@ function renderPromotionLink(platform: 'ios' | 'web' | 'android') {
 afterEach(() => vi.restoreAllMocks());
 
 describe('paid promotions', () => {
-  it('keeps direct promotion links out of the native iOS app', async () => {
-    renderPromotionLink('ios');
+  it.each(['ios', 'android'] as const)('keeps direct promotion links out of the native %s app', async platform => {
+    renderPromotionLink(platform);
 
     expect(await screen.findByRole('heading', { name: 'Descobrir' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Anúncios e créditos' })).not.toBeInTheDocument();
   });
 
-  it.each(['web', 'android'] as const)('keeps direct promotion links available on %s', platform => {
-    renderPromotionLink(platform);
+  it('keeps direct promotion links available on the web', () => {
+    renderPromotionLink('web');
 
     expect(screen.getByRole('heading', { name: 'Anúncios e créditos' })).toBeInTheDocument();
   });

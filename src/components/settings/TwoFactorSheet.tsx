@@ -60,7 +60,7 @@ export function TwoFactorSheet({ open, onOpenChange }: Props) {
       friendlyName: `yamilook-${user?.id?.slice(0, 8) ?? 'totp'}`,
     });
     setBusy(false);
-    if (error || !data) { toast.error(error?.message ?? 'Não foi possível iniciar o 2FA.'); return; }
+    if (error || !data) { toast.error(error?.message ?? uiText('Não foi possível iniciar o 2FA.')); return; }
     setFactorId(data.id);
     setQr(data.totp.qr_code);
     setSecret(data.totp.secret);

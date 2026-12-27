@@ -50,6 +50,17 @@ const deepMerge = (base: Record<string, unknown>, overrides: Record<string, unkn
   return result;
 };
 
+// i18next looks for the exact plural form (Arabic has six) and otherwise falls back to Portuguese.
+// Forms a dictionary does not provide use its own general one.
+const completePlurals = (value: Record<string, unknown>): Record<string, unknown> => {
+  const result = { ...value };
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry && typeof entry === 'object' && !Array.isArray(entry)) result[key] = completePlurals(entry as Record<string, unknown>);
+    else if (key.endsWith('_other')) for (const form of ['zero', 'one', 'two', 'few', 'many']) result[key.replace(/other$/, form)] ??= entry;
+  }
+  return result;
+};
+
 // Lazy load language resources
 const loadBaseLanguage = async (lng: string): Promise<{ translation: Record<string, unknown> }> => {
   // Handle banda variant
@@ -101,7 +112,7 @@ const loadLanguage = async (lng: string) => {
     afrolocLoaders[`./afroloc/${code}.json`]?.() ?? Promise.resolve(ptAfroloc),
     walletLoaders[`./wallet/${code === 'pt-banda' ? 'pt' : code}.json`]?.() ?? Promise.resolve({}),
   ]);
-  return { translation: { ...resources.translation, entry: entryTranslations[code] || entryTranslations.pt }, interface: { ...interfaceCopy, ...adminCopy, ...manualCopy, ...residenceCopy, ...afrolocCopy, ...walletCopy, ...(maguelaPickupCopy[code] || maguelaPickupCopy.pt), ...(maguelaIdentityCopy[code] || maguelaIdentityCopy.pt) } };
+  return { translation: { ...completePlurals(resources.translation), entry: entryTranslations[code] || entryTranslations.pt }, interface: { ...interfaceCopy, ...adminCopy, ...manualCopy, ...residenceCopy, ...afrolocCopy, ...walletCopy, ...(maguelaPickupCopy[code] || maguelaPickupCopy.pt), ...(maguelaIdentityCopy[code] || maguelaIdentityCopy.pt) } };
 };
 
 i18n

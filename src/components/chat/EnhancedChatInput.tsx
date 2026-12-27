@@ -568,10 +568,10 @@ export function EnhancedChatInput({
               setPaymentConversation(null);
             }} /> : !requestForm ? <div className="grid gap-2">
             <Button onClick={() => setRequestForm(true)}>{copy.ask}</Button>
-            <Button variant="outline" onClick={() => navigate('/payment-point?action=split')}>Dividir a conta</Button>
-            <Button variant="outline" onClick={() => navigate('/payment-point?tab=movements')}>Partilhar comprovativo</Button>
-            <Button variant="outline" onClick={() => navigate('/payment-point?action=scan')}>Pagar pedido · Ler código QR</Button>
-            <Button variant="outline" onClick={() => navigate('/payment-point')}>Abrir CARTEIRA</Button>
+            <Button variant="outline" onClick={() => navigate('/payment-point?action=split')}>{uiText('Dividir a conta')}</Button>
+            <Button variant="outline" onClick={() => navigate('/payment-point?tab=movements')}>{uiText('Partilhar comprovativo')}</Button>
+            <Button variant="outline" onClick={() => navigate('/payment-point?action=scan')}>{uiText('Pagar pedido · Ler código QR')}</Button>
+            <Button variant="outline" onClick={() => navigate('/payment-point')}>{uiText('Abrir CARTEIRA')}</Button>
           </div> : <RequestPayment chat key={conversationId} onCreated={async (orderId, content) => {
             const { messageId } = await onSend(content, 'text');
             if (!messageId) throw new Error('Não foi possível enviar o pedido à conversa. Tente novamente.');

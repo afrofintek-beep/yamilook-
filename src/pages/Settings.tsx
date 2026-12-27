@@ -557,7 +557,7 @@ export default function Settings() {
           />
           <SettingItem
             icon={Smartphone}
-            label="Dispositivos ligados"
+            label={uiText('Dispositivos ligados')}
             description={uiText("Gerir acessos à YAMILOOK e à KOSOLOLA")}
             delay={0.25}
             onClick={() => setDevicesOpen(true)}
@@ -582,7 +582,7 @@ export default function Settings() {
           />
           <SettingItem
             icon={Archive}
-            label="Conversas Arquivadas"
+            label={uiText('Conversas Arquivadas')}
             description={uiText("Ver e restaurar conversas arquivadas")}
             delay={0.31}
             onClick={() => setArchivedChatsOpen(true)}
@@ -702,7 +702,7 @@ export default function Settings() {
               <SectionHeader title={uiText("Administração")} delay={0.49} />
               <SettingItem
                 icon={Shield}
-                label="Painel de Admin"
+                label={uiText('Painel de Admin')}
                 description={uiText("Gerir dados e utilizadores")}
                 delay={0.5}
                 onClick={() => navigate('/admin')}

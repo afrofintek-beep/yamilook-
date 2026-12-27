@@ -96,7 +96,7 @@ export default function CreatorApply() {
       setStatus("pending");
       toast.success(uiText("Candidatura submetida com sucesso."));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Erro ao submeter candidatura.');
+      toast.error(err instanceof Error ? err.message : uiText('Erro ao submeter candidatura.'));
     } finally {
       setSubmitting(false);
     }
