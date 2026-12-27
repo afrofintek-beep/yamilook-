@@ -43,6 +43,10 @@ android {
             }
         }
     }
+    if (isKosolola && !isKumosiPilot) {
+        sourceSets.debug.manifest.srcFile('src/kosolola/AndroidManifest.xml')
+        sourceSets.release.manifest.srcFile('src/kosolola/AndroidManifest.xml')
+    }
     buildTypes {
         debug {
             applicationIdSuffix '.preview'
@@ -79,6 +83,6 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-if (file('google-services.json').isFile()) {
+if (file('google-services.json').isFile() || (isKosolola && !isKumosiPilot && System.getenv('FIREBASE_PREVIEW') == '1' && file('src/debug/google-services.json').isFile())) {
     apply plugin: 'com.google.gms.google-services'
 }

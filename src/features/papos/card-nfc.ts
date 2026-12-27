@@ -6,7 +6,7 @@ interface NFCBridge {
 }
 export const nativeCardNFC = registerPlugin<NFCBridge>('KosololaNFC');
 export async function hasNativeCardNFC() {
-  if (Capacitor.getPlatform() !== 'ios' || !Capacitor.isPluginAvailable('KosololaNFC')) return false;
+  if (!['ios', 'android'].includes(Capacitor.getPlatform()) || !Capacitor.isPluginAvailable('KosololaNFC')) return false;
   try { return (await nativeCardNFC.available()).available; } catch { return false; }
 }
 export function cardUrl(id: string) {

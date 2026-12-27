@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 : "${VITE_SUPABASE_URL:?Configure Supabase URL}"
 : "${VITE_SUPABASE_PUBLISHABLE_KEY:?Configure public Supabase key}"
 # Local web assets are packaged into the standalone KOSOLOLA Android preview.
-npm run build -- --outDir dist-kosolola
+VITE_KOSOLOLA_ANDROID=true npm run build -- --outDir dist-kosolola
 python3 - <<'PY'
 from pathlib import Path
 import shutil
