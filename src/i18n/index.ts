@@ -116,7 +116,9 @@ i18n
       escapeValue: false,
     },
     detection: {
-      order: ['querystring', 'localStorage', 'navigator'],
+      order: typeof document !== 'undefined' && document.documentElement.dataset.brand === 'kosolola'
+        ? ['querystring', 'localStorage', 'htmlTag']
+        : ['querystring', 'localStorage', 'navigator'],
       lookupQuerystring: 'lang',
       convertDetectedLanguage: normalizeAppLanguage,
       caches: ['localStorage'],
