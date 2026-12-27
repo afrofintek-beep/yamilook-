@@ -1,3 +1,4 @@
+import { money, parseAmount } from '@/features/payment-point/api';
 import { KumosiSymbol } from '@/features/kumosi/KumosiSymbol';
 import { cardUrl, hasNativeCardNFC, nativeCardNFC } from './card-nfc';
 import { AfroCard, downloadCard } from '@/features/afro-card/AfroCard';
@@ -26,6 +27,8 @@ async function cards<T>(op:string, ref_id:string|null=null, style_id:Variant|nul
 
 export default function PaposProfile() {
   const token = new URLSearchParams(useLocation().search).get('card');
+  // UUIDv8 is reserved for pilot payment tags. Existing profile cards are v4.
+  if (token && cardUrl(token) && token[14] === '8') return <NfcCheckout key={token} token={token} />;
   return token === null ? <ProfileBody /> : <ResolveCard key={token} token={token} />;
 }
 
@@ -76,6 +79,7 @@ function ProfileBody() {
         <Avatar className="w-24 h-24"><AvatarImage src={person.avatar_url || ''} alt={uiText('Fotografia de {{name}}', { name: person.display_name || person.username })} className="object-cover" /><AvatarFallback>{person.display_name?.[0] || 'P'}</AvatarFallback></Avatar>
         <h1 className="text-2xl font-bold break-words">{person.display_name}</h1><p className="text-muted-foreground">@{person.username}</p><p className="whitespace-pre-wrap break-words">{person.bio}</p>
         {!own && <div className="grid gap-3"><Button onClick={() => void message()}>{uiText("Enviar mensagem")}</Button><Button variant="outline" onClick={() => void call?.startCall(userId!, 'voice')}>{uiText("Chamada de voz")}</Button><Button variant="outline" onClick={() => void call?.startCall(userId!, 'video')}>{uiText("Videochamada")}</Button></div>}
+        {own && user && person.id === user.id && <MerchantTags key={'nfc'+user.id} id={user.id} name={person.display_name || person.username || ''} />}
         {own && user && person.id === user.id && <TapCard key={user.id} id={user.id} name={person.display_name || person.username || ""} />}
         {!own && userId && person.id === userId && <TapRequest key={userId} id={userId} />}
         {own ? <>
@@ -245,4 +249,71 @@ function CardFace({card,name,label}:{card:Card;name:string;label:string}) {
       <Button asChild variant="outline"><a href="https://www.yamilook.com/afroloc/cartao" target="_blank" rel="noopener noreferrer">{uiText("LOCACCESS · Gerir acessos")}</a></Button>
     </div>
   </details></>;
+}
+
+async function nfcPilot<T>(tag:string|null=null, cents:number|null=null):Promise<T> {
+  const {data,error} = await supabase.rpc('massa_nfc' as never, {tag,cents} as never);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+function MerchantTags({id,name}:{id:string;name:string}) {
+  const {data} = useQuery({
+    queryKey:['massa-nfc',id], retry:false, gcTime:0,
+    queryFn:()=>nfcPilot<{number:number;token:string}[]>()
+  });
+  if (!data?.length) return null;
+  return <section className="space-y-3">
+    <h2 className="font-bold">MASSA/KUMBU · Receber por NFC</h2>
+    <p>Simulação sem valor monetário. Grave cada ligação numa etiqueta vazia diferente.</p>
+    {data.map(item=><details key={item.token}>
+      <summary>Cartão de teste {item.number}</summary>
+      <CardFace name={name} label={'NFC · TESTE '+item.number}
+        card={{token:item.token,variant:'business',state:'active'}} />
+    </details>)}
+  </section>;
+}
+
+function NfcCheckout({token}:{token:string}) {
+  const {user}=useAuth();
+  const navigate=useNavigate();
+  const [value,setValue]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const {data,isError}=useQuery({
+    queryKey:['massa-recipient',user?.id,token], enabled:!!user, retry:false, gcTime:0,
+    queryFn:()=>nfcPilot<{name:string|null;seller:string}>(token)
+  });
+  async function review() {
+    if (!data || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const cents=parseAmount(value);
+      const id=await nfcPilot<string>(token,cents);
+      navigate('/payment-point/'+id);
+    } catch (e) {
+      setError(e instanceof Error && e.message==='Pedido pendente'
+        ? 'Já existe um pedido. Repita o mesmo valor ou aguarde cinco minutos.'
+        : 'Verifique o valor e a disponibilidade do cartão.');
+    } finally { setBusy(false); }
+  }
+  return <main className="safe-top mx-auto max-w-md space-y-4 p-6">
+    <h1 className="text-xl font-bold">MASSA/KUMBU · NFC</h1>
+    <p>Dinheiro simulado · Sem valor monetário</p>
+    {!user ? <p>Entre na KOSOLOLA e volte a ler o cartão.</p> : isError ?
+      <p role="alert">Cartão indisponível ou acesso ao piloto recusado.</p> : !data ?
+      <p>A verificar cartão…</p> : <>
+        <p>Confirme o comerciante antes de continuar.</p>
+        <strong className="block break-words">{data.name || 'Comerciante'} · …{data.seller.slice(-6)}</strong>
+        <label className="block">Valor em Kz
+          <input className="block w-full rounded border bg-background p-3" inputMode="decimal"
+            placeholder="0,00" value={value} disabled={busy} onChange={e=>setValue(e.target.value)} />
+        </label>
+        <p>Máximo {money(100000000)}. O pedido expira em cinco minutos. Autorize o débito na carteira.</p>
+        {error && <p role="alert">{error}</p>}
+        <Button disabled={busy || !value} onClick={review}>Rever na carteira</Button>
+      </>}
+    <Link className="block" to="/papos">Cancelar</Link>
+  </main>;
 }
