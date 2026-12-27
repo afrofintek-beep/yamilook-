@@ -12,7 +12,7 @@ on:
       - '.github/workflows/kumosi.yml'
   workflow_dispatch:
   push:
-    branches: ['fix/kumosi-android-staging-only']
+    branches: ['fix/kumosi-redmi-isolated-v4']
 permissions:
   contents: read
 jobs:
@@ -43,7 +43,7 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0 build-tools;36.0.0'
       - run: npm ci
       - run: node --test tests/kumosi/*.test.mjs
-      - run: npx vitest run src/features/kumosi/
+      - run: npx vitest run src/features/kumosi/ src/features/afro-card/ src/features/papos/card-nfc.test.ts
       - name: Prepare isolated staging APK
         env:
           VITE_SUPABASE_URL: https://dvagmwmmuvheexhgtbys.supabase.co
@@ -52,8 +52,23 @@ jobs:
         run: bash scripts/prepare-kosolola-android.sh
       - run: ./gradlew --no-daemon :app:assembleDebug
         working-directory: android
+      - name: Verify isolated APK identity and assets
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/kumosi-badging"
+          grep -F "package: name='com.kosolola.kumosi.pilot.redmi.v4.preview'" "$RUNNER_TEMP/kumosi-badging"
+          grep -F "application-label:'KUMOSI Piloto 4'" "$RUNNER_TEMP/kumosi-badging"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('android/app/build/outputs/apk/debug/app-debug.apk') as z:
+              js = [z.read(n) for n in z.namelist() if n.startswith('assets/public/') and n.endswith('.js')]
+              assert any(b'dvagmwmmuvheexhgtbys.supabase.co' in s for s in js)
+              assert not any(b'rfayqekonkovfbkwjjum.supabase.co' in s for s in js)
+              assert any('AfroCard' in n for n in z.namelist())
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: kumosi-android-staging-pilot
+          name: kumosi-redmi-v4-staging
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
