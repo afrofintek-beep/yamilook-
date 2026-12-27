@@ -20,7 +20,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode providers.gradleProperty('yamilookVersionCode').getOrElse('1').toInteger()
         versionName providers.gradleProperty('yamilookVersionName').getOrElse('1.0')
-        manifestPlaceholders = [appLabel: isKosolola ? 'KOSOLOLA' : 'Yamilook', appIcon: isKosolola ? '@drawable/kosolola_launcher' : '@drawable/yamilook_launcher']
+        manifestPlaceholders = [massaPilot: (isKosolola && !isKumosiPilot && System.getenv('VITE_SUPABASE_URL') == 'https://bloylbicrdmiuemdodpb.supabase.co').toString(), appLabel: isKosolola ? 'KOSOLOLA' : 'Yamilook', appIcon: isKosolola ? '@drawable/kosolola_launcher' : '@drawable/yamilook_launcher']
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -47,7 +47,7 @@ android {
         debug {
             applicationIdSuffix '.preview'
             versionNameSuffix '-preview'
-            manifestPlaceholders = [appLabel: isKumosiPilot ? 'KUMOSI Piloto' : (isKosolola ? 'KOSOLOLA (Teste)' : 'Yamilook (Teste)'), appIcon: isKosolola ? '@drawable/kosolola_launcher' : '@drawable/yamilook_launcher']
+            manifestPlaceholders = [massaPilot: (isKosolola && !isKumosiPilot && System.getenv('VITE_SUPABASE_URL') == 'https://bloylbicrdmiuemdodpb.supabase.co').toString(), appLabel: isKumosiPilot ? 'KUMOSI Piloto' : (isKosolola ? 'KOSOLOLA (Teste)' : 'Yamilook (Teste)'), appIcon: isKosolola ? '@drawable/kosolola_launcher' : '@drawable/yamilook_launcher']
         }
         release {
             minifyEnabled false
