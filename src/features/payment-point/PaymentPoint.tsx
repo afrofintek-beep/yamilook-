@@ -1,3 +1,4 @@
+import { TapPanel, tapPilot } from './TapPanel';
 import { walletServiceText } from './wallet-copy';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { AmountInput } from './AmountInput';
@@ -339,6 +340,7 @@ export default function PaymentPoint() {
         <Juntos key={user.id} actor={user.id} />
       </>}
       {wallet && !id && tab === 'wallet' && <>
+        {surface==='papos' && tapPilot && <TapPanel mode="reader" key={user?.id}/>}
         <section className="massa-balance rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 to-background p-4 space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">{uiText("Disponível para pagar")}</p>
@@ -363,6 +365,7 @@ export default function PaymentPoint() {
         {pendingOrders.length > 0 && <button className="w-full rounded-xl border p-3 text-start text-sm" onClick={() => selectTab('business')}>{uiText("Cobranças que criei ({{total}})", { total: pendingOrders.length })} <span aria-hidden="true" className="inline-block rtl:rotate-180">→</span></button>}
       </>}
       {!id && tab === 'business' && <section className="space-y-3">
+        {surface==='papos' && tapPilot && <TapPanel mode="merchant" key={user?.id}/>}
         <Button variant="outline" onClick={() => navigate('/facturacao')}>{uiText("Facturação de teste")}</Button>
         <div className="rounded-2xl border p-4"><p className="text-sm text-muted-foreground">{uiText("Total das minhas cobranças pendentes")}</p><p className="text-2xl font-semibold mt-1">{displayMoney(pendingOrders.reduce((total, item) => total + item.amount, 0))}</p></div>
         <Button className="w-full min-h-12" onClick={() => openDialog('create')}><Plus className="mr-2 h-5 w-5" />{uiText("Criar cobrança")}</Button>
@@ -400,7 +403,11 @@ export default function PaymentPoint() {
               <input type="checkbox" checked={sendReceipt} disabled={busy} onChange={e => setSendReceipt(e.target.checked)} />
               {uiText("Enviar comprovativo de teste na conversa privada com o beneficiário")}
             </label>}
-            <Button disabled={busy || debitUnavailable || orderPaymentBlocked || !wallet || wallet.purchased + wallet.earned < order.amount} onClick={() => run('pay', order.id)}>{uiText("Confirmar simulação")}</Button></>}
+            <Button disabled={busy || debitUnavailable || orderPaymentBlocked || !wallet || wallet.purchased + wallet.earned < order.amount} onClick={() => {
+              if (order.description?.startsWith('NFC · MASSA/KUMBU') &&
+                  !window.confirm('Confirmar '+money(order.amount)+' simulados para '+(order.seller_name || 'carteira')+' · …'+order.seller_id.slice(-6)+'?')) return;
+              void run('pay', order.id);
+            }}>{uiText("Confirmar simulação")}</Button></>}
           {!order.own && wallet && wallet.purchased + wallet.earned < order.amount && <div className="space-y-2"><p>{uiText("Carregue saldo de teste para pagar este pedido.")}</p><Button onClick={() => openDialog('topup')}>{uiText("Carregar saldo")}</Button></div>}
         </>}
         {order.id === id && ((order.own && order.status === 'pending' && Date.parse(order.expires_at) > Date.now()) ||
