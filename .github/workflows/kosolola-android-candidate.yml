@@ -1,0 +1,119 @@
+name: KOSOLOLA Android candidate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/kosolola-android-candidate.yml'
+      - 'src/features/kumosi/**'
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Version code for internal testing
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'android-play' || null }}
+    timeout-minutes: 30
+    env:
+      KOSOLOLA_ANDROID: '1'
+      KUMOSI_ANDROID_PILOT: '0'
+      VITE_SUPABASE_PROJECT_ID: rfayqekonkovfbkwjjum
+      VITE_SUPABASE_URL: https://rfayqekonkovfbkwjjum.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: build-validation-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0 build-tools;36.0.0'
+      - run: npm ci
+      - run: node --test tests/kumosi/*.test.mjs
+      - run: npx vitest run src/features/kumosi/ src/features/papos/card-nfc.test.ts src/features/native-push/client.test.ts
+      - name: Prepare KOSOLOLA with integrated KUMOSI
+        env:
+          PUBLIC_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -eu
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$PUBLIC_KEY" == sb_publishable_* ]] || { echo "::error::Set production VITE_SUPABASE_PUBLISHABLE_KEY in android-play"; exit 1; }
+            export VITE_SUPABASE_PUBLISHABLE_KEY="$PUBLIC_KEY"
+          fi
+          bash scripts/prepare-kosolola-android.sh
+          python3 - <<'PY'
+          import os, pathlib
+          root = pathlib.Path('android/app/src/main/assets/public')
+          js = [p.read_bytes() for p in root.rglob('*.js')]
+          for value in [os.environ['VITE_SUPABASE_URL'], os.environ['VITE_SUPABASE_PUBLISHABLE_KEY'], 'kumosi_access_action', 'kumosi_exchange', 'afro_card_action']:
+              assert any(value.encode() in b for b in js), 'Missing KOSOLOLA asset'
+          assert 'data-brand="kosolola"' in (root/'index.html').read_text()
+          PY
+      - name: Compile and verify unsigned release
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.kosolola.app'" "$RUNNER_TEMP/badging"
+          grep -F 'android.permission.BLUETOOTH_SCAN' "$RUNNER_TEMP/badging"
+          grep -F 'android.permission.BLUETOOTH_ADVERTISE' "$RUNNER_TEMP/badging"
+          unzip -p "$apk" assets/capacitor.config.json | jq -e '.appId=="com.kosolola.app" and .server.url==null'
+          unzip -tq app/build/outputs/bundle/release/app-release.aab
+      - name: Configure production Firebase for signed builds only
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CONFIG: ${{ secrets.KOSOLOLA_FIREBASE_PRODUCTION_JSON }}
+        run: |
+          python3 - <<'PY'
+          import os, json, pathlib
+          cfg = json.loads(os.environ['CONFIG'])
+          assert cfg['project_info']['project_id'] != 'kosolola-android-staging'
+          assert any(c['client_info']['android_client_info']['package_name']=='com.kosolola.app' for c in cfg['client'])
+          pathlib.Path('android/app/google-services.json').write_text(json.dumps(cfg))
+          PY
+      - name: Sign internal candidate without publishing
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: android
+        env:
+          VERSION_NAME: '1.0'
+          VERSION_CODE: ${{ inputs.build }}
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          [[ "$VERSION_NAME" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]] || exit 1
+          (( VERSION_CODE <= 2100000000 ))
+          : "${ANDROID_UPLOAD_KEYSTORE_BASE64:?Missing Android upload keystore}"
+          : "${ANDROID_UPLOAD_STORE_PASSWORD:?Missing Android upload store password}"
+          : "${ANDROID_UPLOAD_KEY_ALIAS:?Missing Android upload key alias}"
+          : "${ANDROID_UPLOAD_KEY_PASSWORD:?Missing Android upload key password}"
+          umask 077
+          export ANDROID_UPLOAD_KEYSTORE="$(mktemp --suffix=.keystore)"
+          trap 'rm -f app/google-services.json "$ANDROID_UPLOAD_KEYSTORE"' EXIT
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_UPLOAD_KEYSTORE"
+          unset ANDROID_UPLOAD_KEYSTORE_BASE64
+          ./gradlew --no-daemon :app:clean :app:bundleRelease -PyamilookVersionName="$VERSION_NAME" -PyamilookVersionCode="$VERSION_CODE"
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab | grep -Fx 'jar verified.'
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: kosolola-play-candidate-${{ inputs.build }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
