@@ -4,6 +4,8 @@ def isKosolola = providers.environmentVariable('KOSOLOLA_ANDROID').getOrElse('0'
 
 def isKumosiPilot = providers.environmentVariable('KUMOSI_ANDROID_PILOT').getOrElse('0') == '1'
 
+def useKosololaFcm = isKosolola && !isKumosiPilot && providers.environmentVariable('KOSOLOLA_FCM').getOrElse('0') == '1'
+
 def uploadKeystore = providers.environmentVariable('ANDROID_UPLOAD_KEYSTORE').orNull
 def uploadProperties = new Properties()
 def uploadPropertiesFile = rootProject.file('keystore.properties')
@@ -45,7 +47,8 @@ android {
     }
     if (isKosolola && !isKumosiPilot) {
         sourceSets.debug.manifest.srcFile('src/kosolola/AndroidManifest.xml')
-        sourceSets.release.manifest.srcFile('src/kosolola/AndroidManifest.xml')
+        sourceSets.release.manifest.srcFile(useKosololaFcm ? 'src/fcm/AndroidManifest.xml' : 'src/kosolola/AndroidManifest.xml')
+        if (useKosololaFcm) sourceSets.release.java.srcDir('src/fcm/java')
     }
     buildTypes {
         debug {
@@ -70,6 +73,10 @@ repositories {
 }
 
 dependencies {
+    if (useKosololaFcm) {
+        releaseImplementation 'com.google.firebase:firebase-messaging:25.0.1'
+        releaseImplementation project(':capacitor-push-notifications')
+    }
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"

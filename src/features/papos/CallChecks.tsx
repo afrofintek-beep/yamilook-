@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PhoneCall, Activity } from 'lucide-react';
+import { androidFcm } from '@/features/native-push/client';
 import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { Button } from '@/components/ui/button';
@@ -105,8 +106,8 @@ export default function CallChecks({settings, beforeTest}: {settings?: Preferenc
         finally { setBusy(false); }
       }}><Activity className="size-4 me-2" />{l[2]}{busy && '…'}</Button>
     {rows.length>0 && <div role="status" className="text-sm space-y-2">
-      {rows.map((v,i) => <div key={i} className="flex flex-wrap justify-between gap-1">
-        <span>{[...l.slice(4,8),'Push (iOS)','VoIP (iOS)','CallKit'][i]}</span>
+      {(androidFcm ? rows.slice(0,5) : rows).map((v,i) => <div key={i} className="flex flex-wrap justify-between gap-1">
+        <span>{[...l.slice(4,8),androidFcm ? 'Firebase (Android)' : 'Push (iOS)','VoIP (iOS)','CallKit'][i]}</span>
         <span>{v===9?'🟢':v===10?'🔴':'🟡'} {l[v]}</span>
       </div>)}
       <p>{l[11]}</p>

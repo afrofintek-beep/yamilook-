@@ -5,7 +5,7 @@ import { callKitSupported, enableCallKit, disableCallKit, wantsCallKit, safeCall
 import { PushNotifications } from '@capacitor/push-notifications';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { disableNativePush, enableNativePush, isNativePush, nativeApi, nativePushBrand, registerNativePush, repairNativePush, validCallAlert, wantsNativePush } from './client';
+import { androidFcm, disableNativePush, enableNativePush, isNativePush, nativeApi, nativePushBrand, registerNativePush, repairNativePush, validCallAlert, wantsNativePush } from './client';
 
 export function NativePushRuntime() {
   const { user } = useAuth();
@@ -43,6 +43,16 @@ export function NativePushRuntime() {
         }).catch(() => {});
       }
     };
+    if (androidFcm) {
+      // Capacitor signals changes to FCM registration tokens while the app is active.
+      // Refresh only on changes. Calling register() on every callback would loop.
+      let previous = '';
+      void keep(PushNotifications.addListener('registration', ({value}) => {
+        if (disposed || previous === value) return;
+        previous = value;
+        if (wantsNativePush(user.id)) void registerNativePush(user.id).catch(() => {});
+      })).catch(() => {});
+    }
     const repair = () => {
       if (!disposed && document.visibilityState === 'visible') void repairNativePush(user.id).catch(() => {});
     };
@@ -72,8 +82,8 @@ export function NativePushSettings() {
   }, [user?.id]);
   if (!user || !isNativePush()) return null;
   return <section className="space-y-2 rounded-xl border p-3">
-    <h3>{isKosolola ? 'Notificações neste iPhone' : 'Alertas de chamadas neste iPhone'}</h3>
-    <p className="text-sm">Activa os alertas para este iPhone. Sem CallKit, o atendimento é feito dentro da aplicação.</p>
+    <h3>{androidFcm ? 'Notificações neste Android' : isKosolola ? 'Notificações neste iPhone' : 'Alertas de chamadas neste iPhone'}</h3>
+    <p className="text-sm">{androidFcm ? 'Autorize as notificações no ecrã bloqueado. Toque no aviso e abra a KOSOLOLA para atender.' : 'Activa os alertas para este iPhone. Sem CallKit, o atendimento é feito dentro da aplicação.'}</p>
     <Button disabled={busy} onClick={async () => {
       setBusy(true); setError('');
       try {

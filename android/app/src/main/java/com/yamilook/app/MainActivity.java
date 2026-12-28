@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(KumosiPlugin.class);
         registerPlugin(YamilookVibrationPlugin.class);
         registerPlugin(IncomingRingPlugin.class);
+        if (getPackageName().equals("com.kosolola.app")) registerPlugin(KosololaAlerts.class);
         if (getPackageName().equals("com.kosolola.app") || getPackageName().equals("com.kosolola.app.preview")) {
             registerPlugin(KosololaNFCPlugin.class);
         }

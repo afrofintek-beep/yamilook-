@@ -18,6 +18,7 @@ try{
  await db.exec(await readFile('supabase/migrations/20261220213016_native_call_push.sql','utf8'));
  await db.exec(await readFile('supabase/migrations/20261222054703_kosolola_native_call_push.sql','utf8'));
  await db.exec(await readFile('supabase/migrations/20261222061921_kosolola_message_callkit.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20261228095000_kosolola_android_fcm.sql','utf8'));
  await db.exec(`insert into auth.users values('${id(1)}'),('${id(2)}'),('${id(3)}');
  insert into auth.sessions values('${id(4)}','${id(2)}',null),('${id(5)}','${id(2)}',null),('${id(6)}','${id(3)}',null);
  insert into native_call_devices(id,user_id,session_id,token,expires_at,app_bundle_id,message_alerts) values
@@ -39,6 +40,17 @@ try{
  await insert(20);
  const first=await claim(100);
  assert.deepEqual(first,[{message_id:id(20),conversation_id:id(10),device_id:id(7),token:'a'.repeat(64)}]);
+ const androidToken = 'fcm:AbCdEF_123:' + 'R'.repeat(96);
+ await assert.rejects(db.query('update native_call_devices set token=$1 where id=$2',[androidToken,id(8)]));
+ await db.query('update native_call_devices set token=$1 where id=$2',[androidToken,id(7)]);
+ await assert.rejects(db.query('update native_call_devices set voip_token=$1 where id=$2',['d'.repeat(64),id(7)]));
+ await insert(26);
+ assert.deepEqual(await claim(106),[{message_id:id(26),conversation_id:id(10),device_id:id(7),token:androidToken}]);
+ await db.query("insert into calls values($1,$2,'ringing',now())",[id(27),id(1)]);
+ await db.query("insert into call_participants values($1,$2,'ringing')",[id(27),id(2)]);
+ const ring = async () => (await db.query("select claim_kosolola_call_push($1,$2,$3) as item",[id(27),id(7),id(1)])).rows[0].item;
+ assert.equal((await ring()).token,androidToken);
+ assert.equal(await ring(),null);
  await insert(21);await db.exec(`update conversation_participants set is_muted=true where user_id='${id(2)}'`);assert.equal((await claim(101)).length,0);
  await db.exec('update conversation_participants set is_muted=false');
  await insert(22);await db.exec(`insert into blocked_users values('${id(2)}','${id(1)}')`);assert.equal((await claim(102)).length,0);
