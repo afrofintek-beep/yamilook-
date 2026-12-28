@@ -64,7 +64,7 @@ Deno.serve(async req => {
       if (lookupError) throw lookupError;
       if (existing && (existing.app_bundle_id !== topic || android !== fcmToken(existing.token)))
         return reply({ error: 'session_topic_changed' }, 409);
-      if (android && (existing?.token !== token || Date.parse(existing.expires_at) <= Date.now())) {
+      if (android && (!existing || existing.token !== token || Date.parse(existing.expires_at) <= Date.now())) {
         const result = await sendFcm(token, {type:'registration-check'});
         if (!result.validated) return reply({error:'fcm_registration_failed'}, 503);
       }
