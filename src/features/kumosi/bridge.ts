@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 export type NearbyEvent = { kind: 'found' | 'token' | 'state' | 'error'; id?: string; token?: string; state?: string };
 export interface KumosiBridge {
-  start(options: { mode: 'host' | 'scan'; token?: string }): Promise<void>;
+  start(options: { mode: 'host' | 'scan' | 'auto'; token?: string }): Promise<void>;
   connect(options: { id: string }): Promise<void>;
   stop(): Promise<void>;
   addListener(name: 'nearby', listener: (event: NearbyEvent) => void): Promise<PluginListenerHandle>;
