@@ -16,32 +16,63 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
     private var peers: [String: CBPeripheral] = [:]
     private var selected: CBPeripheral?
     private var payload: Data?
+    private var mode: String?
+    private var runID: String?
+    private var scanReady = false
+    private var hostReady = false
+    private var announcedReady = false
     private var timer: Timer?
     private var connectionTimer: Timer?
     private var backgroundObserver: NSObjectProtocol?
     public override func load() {
-        backgroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.finish() }
+        backgroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.stopInBackground() }
     }
     deinit { if let observer = backgroundObserver { NotificationCenter.default.removeObserver(observer) } }
-    private func event(_ data: [String: Any]) { notifyListeners("nearby", data: data) }
+    private func event(_ data: [String: Any]) {
+        var tagged = data
+        if let runID = runID { tagged["runId"] = runID }
+        notifyListeners("nearby", data: tagged)
+    }
+    private func stopInBackground() {
+        guard mode != nil else { return }
+        finish()
+        event(["kind": "state", "state": "stopped"])
+    }
+    private func maybeReady() {
+        guard !announcedReady, let mode = mode,
+              (mode == "host" || scanReady), (mode == "scan" || hostReady) else { return }
+        announcedReady = true
+        event(["kind": "state", "state": "ready"])
+    }
+    private func endRead() {
+        connectionTimer?.invalidate(); connectionTimer = nil
+        let device = selected; selected = nil
+        device?.delegate = nil
+        if let device = device { central?.cancelPeripheralConnection(device) }
+        // Resume discovery without withdrawing the peripheral service or token.
+        if central?.state == .poweredOn { central?.scanForPeripherals(withServices: [serviceID]) }
+    }
     private func finish() {
         timer?.invalidate(); timer = nil; connectionTimer?.invalidate(); connectionTimer = nil
         central?.stopScan(); if let selected = selected { central?.cancelPeripheralConnection(selected) }
         central?.delegate = nil; central = nil; selected?.delegate = nil; selected = nil; peers.removeAll()
-        peripheral?.stopAdvertising(); peripheral?.removeAllServices(); peripheral?.delegate = nil; peripheral = nil; payload = nil
+        peripheral?.stopAdvertising(); peripheral?.removeAllServices(); peripheral?.delegate = nil; peripheral = nil; payload = nil; mode = nil; scanReady = false; hostReady = false; announcedReady = false
     }
     private func fail() { finish(); event(["kind": "error"]) }
     @objc func stop(_ call: CAPPluginCall) { DispatchQueue.main.async { self.finish(); call.resolve() } }
     @objc func start(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             self.finish()
-            guard let mode = call.getString("mode"), mode == "host" || mode == "scan" else { call.reject("Invalid mode"); return }
-            if mode == "host" {
-                guard let raw = call.getString("token"), raw.count == 36, let id = UUID(uuidString: raw) else { call.reject("Invalid card"); return }
+            guard let mode = call.getString("mode"), ["host", "scan", "auto"].contains(mode) else { call.reject("Invalid mode"); return }
+            self.runID = call.getString("runId")
+            self.mode = mode
+            if mode != "scan" {
+                guard let raw = call.getString("token"), raw.count == 36, let id = UUID(uuidString: raw) else { self.finish(); call.reject("Invalid card"); return }
                 var bytes = id.uuid
                 self.payload = withUnsafeBytes(of: &bytes) { Data($0) }
                 self.peripheral = CBPeripheralManager(delegate: self, queue: .main)
-            } else { self.central = CBCentralManager(delegate: self, queue: .main) }
+            }
+            if mode != "host" { self.central = CBCentralManager(delegate: self, queue: .main) }
             self.timer = Timer.scheduledTimer(withTimeInterval: 120, repeats: false) { [weak self] _ in
                 self?.finish(); self?.event(["kind": "state", "state": "stopped"])
             }
@@ -63,7 +94,7 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
     }
     public func peripheralManagerDidStartAdvertising(_ manager: CBPeripheralManager, error: Error?) {
         guard manager === peripheral else { return }
-        if error != nil { fail() } else { event(["kind": "state", "state": "ready"]) }
+        if error != nil { fail() } else { hostReady = true; maybeReady() }
     }
     public func peripheralManager(_ manager: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
         guard manager === peripheral, request.characteristic.uuid == valueID, let data = payload else { manager.respond(to: request, withResult: .readNotPermitted); return }
@@ -76,7 +107,7 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
         if manager.state == .unknown || manager.state == .resetting { return }
         guard manager.state == .poweredOn else { fail(); return }
         manager.scanForPeripherals(withServices: [serviceID])
-        event(["kind": "state", "state": "ready"])
+        scanReady = true; maybeReady()
     }
     public func centralManager(_ manager: CBCentralManager, didDiscover device: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard manager === central, peers.count < 20 else { return }
@@ -86,7 +117,7 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
     }
     @objc func connect(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            guard let id = call.getString("id"), let device = self.peers[id], let manager = self.central, self.selected == nil else { call.reject("Device unavailable"); return }
+            guard let id = call.getString("id"), let device = self.peers[id], let manager = self.central, self.announcedReady, self.selected == nil else { call.reject("Device unavailable"); return }
             self.selected = device; device.delegate = self; manager.stopScan(); manager.connect(device)
             self.connectionTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { [weak self] _ in self?.fail() }
             call.resolve()
@@ -113,6 +144,7 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
         guard error == nil, let data = characteristic.value, data.count == 16 else { fail(); return }
         let b = [UInt8](data)
         let uuid = UUID(uuid: (b[0],b[1],b[2],b[3],b[4],b[5],b[6],b[7],b[8],b[9],b[10],b[11],b[12],b[13],b[14],b[15]))
-        finish(); event(["kind": "token", "token": uuid.uuidString.lowercased()])
+        if mode == "auto" { endRead() } else { finish() }; event(["kind": "token", "token": uuid.uuidString.lowercased()])
     }
 }
+

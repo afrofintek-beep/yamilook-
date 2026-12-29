@@ -7,4 +7,35 @@
 .kumosi-theme a:focus-visible,.kumosi-theme summary:focus-visible{outline:2px solid #006568;outline-offset:4px}
 
 /* The standalone KOSOLOLA route has no safe-area wrapper. */
-.kumosi-theme{box-sizing:border-box;min-height:100vh;min-height:100dvh;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.kumosi-theme{box-sizing:border-box;min-height:100vh;min-height:100dvh;padding-top:var(--kumosi-safe-top,env(safe-area-inset-top,0px));padding-bottom:var(--kumosi-safe-bottom,env(safe-area-inset-bottom,0px));padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+
+
+/* Keep the unsafe strips outside the scrollport, including during scrollIntoView.
+   The inner contents scroll, so cards and controls cannot move under system bars. */
+.kumosi-theme {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  --foreground: 196 11% 15%;
+  --muted-foreground: 191 13% 31%;
+  --background: 0 0% 100%;
+  --card: 180 18% 94%;
+  --card-foreground: 196 11% 15%;
+  --border: 186 13% 49%;
+  --ring-offset-background: 0 0% 100%;
+  --secondary: 180 18% 94%;
+  --secondary-foreground: 196 11% 15%;
+  color-scheme: light;
+}
+.kumosi-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scroll-padding-block: 1rem; }
+.kumosi-theme .kumosi-action { background:#006568; color:#fff; border:1px solid #006568; }
+.kumosi-theme .kumosi-action.kumosi-outline { background:#fff; color:#134f52; border:1px solid #49777a; }
+.kumosi-theme .kumosi-action:not(:disabled):hover { background:#004e50; color:#fff; }
+.kumosi-theme .kumosi-action:disabled { opacity:1; background:#e5ebec; color:#405457; border-color:#8c9c9e; box-shadow:none; }
+.kumosi-theme .kumosi-action:focus-visible { outline:2px solid #006568; outline-offset:3px; }
+.kumosi-theme .kumosi-radio-status { color:#134f52; background:#f3f6f6; border:1px solid #8c9c9e; border-radius:.75rem; padding:.75rem; font-size:.875rem; }
+.kumosi-theme .kumosi-qr { max-width:100%; }
+.kumosi-theme .kumosi-qr svg { display:block; max-width:100%; height:auto; }

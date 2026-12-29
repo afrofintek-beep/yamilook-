@@ -50,6 +50,7 @@ export function AccessGate({children}:{children:ReactNode}) {
   finally{mutating.current=false;if(mounted.current)setBusy(false);}
  }
  return <div className="kumosi-theme" dir={locale==='ar'?'rtl':'ltr'}>
+ <div className="kumosi-scroll">
  <section className="mx-auto max-w-lg p-5 space-y-4">
  <Link to="/profile">{uiText('Voltar ao perfil')}</Link>
  <header><p>KOSOLOLA</p><KumosiSymbol/><h1 className="text-3xl font-semibold">KUMOSI</h1><p>{uiText('Ligar por perto')}</p></header>
@@ -57,5 +58,6 @@ export function AccessGate({children}:{children:ReactNode}) {
  {!allowed&&<><p>{uiText('Sujeito à aprovação do administrador')}</p>{!error&&state==='none'&&<Button disabled={busy} onClick={()=>void run(()=>access('request'))}><Send aria-hidden="true"/>{uiText('Solicitar acesso')}</Button>}<Button variant="outline" disabled={busy} onClick={()=>void run(async()=>{})}>{uiText('Tentar novamente')}</Button></>}
  {!error&&status?.admin&&<details><summary>{uiText('Administrar acessos KUMOSI')}</summary><Button disabled={busy} onClick={()=>void run(async()=>setRows(await access('list')))}>{uiText('Actualizar pedidos')}</Button>{rows.map(row=><article key={row.user_id} className="border rounded-xl p-3 my-2"><p>{row.display_name} @{row.username}</p><p>{copy[({pending:'A aguardar aprovação',approved:'Acesso autorizado',denied:'Acesso recusado',suspended:'Acesso suspenso'} as any)[row.state]]}</p>{row.expires_at&&<time>{new Date(row.expires_at).toLocaleDateString(locale)}</time>}<div className="flex flex-wrap gap-2">{[['approved','Aprovar por 30 dias'],['denied','Recusar'],['suspended','Suspender']].map(([decision,label])=><Button key={decision} disabled={busy} onClick={()=>void run(async()=>{await access('decide',row.user_id,decision);setRows(await access('list'));})}>{copy[label]}</Button>)}</div></article>)}</details>}
  </section>{allowed&&children}
- </div>;
+ </div></div>;
 }
+

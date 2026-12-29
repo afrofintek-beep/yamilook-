@@ -26,8 +26,21 @@ test('server approval, expiry, suspension, temporary references and contact cons
  await as(2);assert.equal((await access('status')).allowed,true);
  const card=(await q("select public.afro_card_action('issue',null,'personal') v"))[0].token;
  const session=await exchange('host',card);assert.notEqual(session,card);
- await as(3);await assert.rejects(()=>exchange('resolve',card));assert.equal(await exchange('resolve',session),uid(2));assert.equal((await db.query('select count(*) n from public.friend_requests')).rows[0].n,0);
+ // Both authorized phones have independent temporary sessions. Reading
+ // one another must not consume either token or create any contacts.
+ await as(3);const visitorCard=(await q("select public.afro_card_action('issue',null,'personal') v"))[0].token;
+ const visitorSession=await exchange('host',visitorCard);
+ await assert.rejects(()=>exchange('resolve',card));
+ await assert.rejects(()=>exchange('resolve',visitorSession));
+ assert.equal(await exchange('resolve',session),uid(2));
+ await as(2);assert.equal(await exchange('resolve',visitorSession),uid(3));
+ await assert.rejects(()=>exchange('resolve',session));
+ assert.equal((await db.query('select count(*) n from public.friend_requests')).rows[0].n,0);
+ await as(3);
  await exchange('request',session);await assert.rejects(()=>exchange('request',session));
+ await as(2);await assert.rejects(()=>exchange('request',visitorSession));
+ await exchange('stop');assert.equal(await exchange('resolve',visitorSession),uid(3));
+ await as(3);await assert.rejects(()=>exchange('resolve',session));
  assert.equal((await db.query('select status from public.friend_requests')).rows[0].status,'pending');
  await as(1);await access('decide',uid(2),'suspended');await as(3);await assert.rejects(()=>exchange('resolve',session));
  await as(2);await access('request');assert.equal((await access('status')).state,'suspended');
@@ -36,3 +49,4 @@ test('server approval, expiry, suspension, temporary references and contact cons
  await db.exec('reset role');await db.exec(`update public.kumosi_access set expires_at=now()-interval '1 second' where user_id='${uid(2)}'`);await as(2);assert.equal((await access('status')).allowed,false);await assert.rejects(()=>exchange('host',card));
  await db.close();
 });
+
