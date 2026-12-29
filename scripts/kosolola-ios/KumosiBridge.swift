@@ -16,6 +16,10 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
     private var peers: [String: CBPeripheral] = [:]
     private var selected: CBPeripheral?
     private var payload: Data?
+    private var dual = false
+    private var scanReady = false
+    private var hostReady = false
+    private func ready() { if dual ? (scanReady && hostReady) : (scanReady || hostReady) { event(["kind": "state", "state": "ready"]) } }
     private var timer: Timer?
     private var connectionTimer: Timer?
     private var backgroundObserver: NSObjectProtocol?
@@ -25,6 +29,7 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
     deinit { if let observer = backgroundObserver { NotificationCenter.default.removeObserver(observer) } }
     private func event(_ data: [String: Any]) { notifyListeners("nearby", data: data) }
     private func finish() {
+        dual = false; scanReady = false; hostReady = false
         timer?.invalidate(); timer = nil; connectionTimer?.invalidate(); connectionTimer = nil
         central?.stopScan(); if let selected = selected { central?.cancelPeripheralConnection(selected) }
         central?.delegate = nil; central = nil; selected?.delegate = nil; selected = nil; peers.removeAll()
@@ -35,13 +40,15 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
     @objc func start(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             self.finish()
-            guard let mode = call.getString("mode"), mode == "host" || mode == "scan" else { call.reject("Invalid mode"); return }
-            if mode == "host" {
+            guard let mode = call.getString("mode"), ["host", "scan", "auto"].contains(mode) else { call.reject("Invalid mode"); return }
+            self.dual = mode == "auto"
+            if mode == "host" || self.dual {
                 guard let raw = call.getString("token"), raw.count == 36, let id = UUID(uuidString: raw) else { call.reject("Invalid card"); return }
                 var bytes = id.uuid
                 self.payload = withUnsafeBytes(of: &bytes) { Data($0) }
                 self.peripheral = CBPeripheralManager(delegate: self, queue: .main)
-            } else { self.central = CBCentralManager(delegate: self, queue: .main) }
+            }
+            if mode == "scan" || self.dual { self.central = CBCentralManager(delegate: self, queue: .main) }
             self.timer = Timer.scheduledTimer(withTimeInterval: 120, repeats: false) { [weak self] _ in
                 self?.finish(); self?.event(["kind": "state", "state": "stopped"])
             }
@@ -63,7 +70,7 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
     }
     public func peripheralManagerDidStartAdvertising(_ manager: CBPeripheralManager, error: Error?) {
         guard manager === peripheral else { return }
-        if error != nil { fail() } else { event(["kind": "state", "state": "ready"]) }
+        if error != nil { fail() } else { hostReady = true; ready() }
     }
     public func peripheralManager(_ manager: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
         guard manager === peripheral, request.characteristic.uuid == valueID, let data = payload else { manager.respond(to: request, withResult: .readNotPermitted); return }
@@ -76,7 +83,7 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
         if manager.state == .unknown || manager.state == .resetting { return }
         guard manager.state == .poweredOn else { fail(); return }
         manager.scanForPeripherals(withServices: [serviceID])
-        event(["kind": "state", "state": "ready"])
+        scanReady = true; ready()
     }
     public func centralManager(_ manager: CBCentralManager, didDiscover device: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard manager === central, peers.count < 20 else { return }
@@ -113,6 +120,10 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
         guard error == nil, let data = characteristic.value, data.count == 16 else { fail(); return }
         let b = [UInt8](data)
         let uuid = UUID(uuid: (b[0],b[1],b[2],b[3],b[4],b[5],b[6],b[7],b[8],b[9],b[10],b[11],b[12],b[13],b[14],b[15]))
-        finish(); event(["kind": "token", "token": uuid.uuidString.lowercased()])
+        if dual {
+            connectionTimer?.invalidate(); connectionTimer = nil
+            selected = nil; device.delegate = nil; central?.cancelPeripheralConnection(device); peers.removeAll()
+        } else { finish() }
+        event(["kind": "token", "token": uuid.uuidString.lowercased()])
     }
 }

@@ -8,3 +8,10 @@
 
 /* The standalone KOSOLOLA route has no safe-area wrapper. */
 .kumosi-theme{box-sizing:border-box;min-height:100vh;min-height:100dvh;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+
+/* Keep light-surface controls readable regardless of parent theme. */
+.kumosi-theme button.kumosi-outline{color:#16484b;background:#fff;border:1px solid #346467}
+.kumosi-theme button:disabled{opacity:1;color:#344448;background:#e5ebeb;border:1px solid #829394}
+.kumosi-theme button:focus-visible{outline:2px solid #006568;outline-offset:3px}
+.kumosi-theme{padding-top:max(16px,env(safe-area-inset-top,0px));padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+.kumosi-theme main>*{scroll-margin-block:calc(env(safe-area-inset-top,0px) + 16px) calc(env(safe-area-inset-bottom,0px) + 16px)}
