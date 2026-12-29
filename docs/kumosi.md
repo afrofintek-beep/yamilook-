@@ -84,3 +84,33 @@ is unchanged. Earlier generated boards are historical proposals, not current ass
 While waiting, the screen refetches contacts (sender) or requests (host) every four
 seconds for at most three minutes, only when visible. Movement uses transform and
 opacity, plus one short stroke change. `prefers-reduced-motion` shows still frames.
+
+
+## Automatic proximity — isolated staging experiment
+
+The new "Ligar por perto" action starts foreground BLE advertising and scanning
+at the same time, only for the explicit KUMOSI pilot build targeting the staging
+Supabase origin. On production builds the separate host and scan controls remain
+available and the automatic action is not enabled. Starting discovery does not
+send a contact request. Selecting a nearby device reads an ephemeral reference,
+then the backend checks both accounts' permissions before revealing the card.
+The existing explicit request and acceptance steps remain mandatory. The
+transmitted reference lasts no more than 120 seconds; stopping, leaving the
+screen or backgrounding ends the native session. The host reference is not
+discarded when a nearby device is read in automatic mode. If a device cannot
+advertise and scan concurrently, stop and use the existing manual controls.
+
+Acceptance on physical devices (all using isolated staging accounts/builds):
+
+- iPhone + Redmi, then iPhone + iPhone: start automatic proximity on both.
+  Each sees the other without having to choose complementary roles.
+- Select a card on each phone; the other phone remains discoverable. No contact
+  exists until one sends a request and the other accepts it.
+- Confirm denial, expired/suspended access, timeout, stop, background, denied
+  radio permissions and Bluetooth off; no unintended contact is created.
+- Verify visible button labels in every state, and scroll the entire screen
+  without content overlapping the status or home bars.
+- Test manual host/scan and the unchanged QR path as fallbacks.
+
+Do not merge, promote an iOS build, or release an Android package to production
+before the staging CI and physical-device checks pass and release is authorized.

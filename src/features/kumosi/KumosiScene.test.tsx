@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const mock = vi.hoisted(() => ({ listener: null as any, contacts: [] as any[], incoming: [] as any[], accept: vi.fn(), refresh: vi.fn(), refreshRequests: vi.fn() }));
-vi.mock('./bridge', async importOriginal => ({ ...(await importOriginal<any>()), hasKumosi: () => true, kumosi: { start: vi.fn().mockResolvedValue(undefined), stop: vi.fn().mockResolvedValue(undefined), connect: vi.fn(), addListener: async (_: string, cb: any) => { mock.listener = cb; return { remove: vi.fn() }; } } }));
+vi.mock('./bridge', async importOriginal => ({ ...(await importOriginal<any>()), hasKumosi: () => true, kumosi: { start: vi.fn(async (options: any) => { mock.listener({kind:"state",state:"ready",runId:options.runId}); }), stop: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(undefined), addListener: async (_: string, cb: any) => { mock.listener = cb; return { remove: vi.fn() }; } } }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }));
 vi.mock('@/hooks/useContacts', () => ({ useContacts: () => ({ contacts: mock.contacts, friendRequests: mock.incoming, acceptFriendRequest: mock.accept, rejectFriendRequest: vi.fn(), refresh: mock.refresh, refreshRequests: mock.refreshRequests }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: async () => ({ data: [{ token: '11111111-1111-4111-8111-111111111111', state: 'active', variant: 'personal' }], error: null }), from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: 'bob', username: 'bob', display_name: 'Bruno' }, error: null }) }) }) }) } }));
@@ -21,6 +21,7 @@ async function findBruno() {
   fireEvent.click(screen.getByText('Procurar por perto')); await waitFor(() => expect(scene()).toBe('searching'));
   act(() => mock.listener({ kind: 'found', id: 'device' }));
   expect(document.querySelectorAll('.kumosi-spot')).toHaveLength(1);
+  fireEvent.click(await screen.findByText('Ver cartão 1'));
   act(() => mock.listener({ kind: 'token', token: '22222222-2222-4222-8222-222222222222' }));
   await screen.findByText('Bruno');
   return view;
@@ -54,3 +55,4 @@ it('stands still under reduced motion and the compact symbol follows the button 
   const { container } = render(<KumosiSymbol compact />);
   expect(container.querySelector('img')).toBeNull(); expect(container.querySelector('[fill=currentColor]')).not.toBeNull();
 });
+

@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'src/features/kumosi/**'
+      - 'scripts/kosolola-ios/KumosiBridge.swift'
       - 'tests/kumosi/**'
       - 'supabase/migrations/20261223140000_kumosi_access.sql'
       - 'src/i18n/interface/**'
@@ -52,8 +53,28 @@ jobs:
         run: bash scripts/prepare-kosolola-android.sh
       - run: ./gradlew --no-daemon :app:assembleDebug
         working-directory: android
+      - name: Confirm isolated APK identity, origin and Bluetooth permissions
+        working-directory: android
+        run: |
+          set -eu
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/kumosi-badging"
+          grep -F "package: name='com.kosolola.kumosi.pilot.preview'" "$RUNNER_TEMP/kumosi-badging"
+          grep -F 'android.permission.BLUETOOTH_SCAN' "$RUNNER_TEMP/kumosi-badging"
+          grep -F 'android.permission.BLUETOOTH_ADVERTISE' "$RUNNER_TEMP/kumosi-badging"
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          apk=Path('app/build/outputs/apk/debug/app-debug.apk')
+          with zipfile.ZipFile(apk) as z:
+              js=[z.read(p) for p in z.namelist() if p.startswith('assets/public/assets/') and p.endswith('.js')]
+              assert any(b'dvagmwmmuvheexhgtbys.supabase.co' in b for b in js)
+              assert not any(b'rfayqekonkovfbkwjjum.supabase.co' in b for b in js)
+              assert any(b'A mostrar o cart' in b for b in js)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: kumosi-android-staging-pilot
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
+
