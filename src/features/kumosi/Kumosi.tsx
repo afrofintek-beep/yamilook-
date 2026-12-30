@@ -167,6 +167,13 @@ function KumosiBody() {
     behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   useEffect(() => { if (scene) reveal(sceneBox.current); }, [scene]);
   useEffect(() => { if (peer) reveal(peerBox.current); }, [peer]);
+  const manualControls = (
+    <div className="grid min-w-0 gap-2">
+      <Button className={automaticEnabled ? 'kumosi-action kumosi-outline' : 'kumosi-action'} disabled={busy || !listenerReady || !selectedCard || mode !== 'idle'} onClick={() => void start('host')}><Bluetooth aria-hidden="true"/>{automaticEnabled ? proximity.showOnly : uiText('Mostrar por Bluetooth')}</Button>
+      <Button className="kumosi-action kumosi-outline" variant="outline" disabled={busy || !listenerReady || mode !== 'idle'} onClick={() => void start('scan')}><MapPin aria-hidden="true"/>{automaticEnabled ? proximity.searchOnly : uiText('Procurar por perto')}</Button>
+    </div>
+  );
+
   return <main className="mx-auto max-w-lg p-5 space-y-5">
     <Link to="/profile" className="text-sm underline">{uiText('Voltar ao perfil')}</Link>
 
@@ -182,8 +189,12 @@ function KumosiBody() {
       </>}
       {hasKumosi() ? <div className="grid gap-2">
         {automaticEnabled && <Button className="kumosi-action" disabled={busy || !listenerReady || !selectedCard || mode !== 'idle'} onClick={() => void start('auto')}><Bluetooth aria-hidden="true"/>{uiText('Ligar por perto')}</Button>}
-        <Button className={automaticEnabled ? 'kumosi-action kumosi-outline' : 'kumosi-action'} disabled={busy || !listenerReady || !selectedCard || mode !== 'idle'} onClick={() => void start('host')}><Bluetooth aria-hidden="true"/>{uiText('Mostrar por Bluetooth')}</Button>
-        <Button className="kumosi-action kumosi-outline" variant="outline" disabled={busy || !listenerReady || mode !== 'idle'} onClick={() => void start('scan')}><MapPin aria-hidden="true"/>{uiText('Procurar por perto')}</Button>
+        {automaticEnabled ? (
+          <details className="min-w-0">
+            <summary className="cursor-pointer py-3 text-center text-sm font-medium">{proximity.advanced}</summary>
+            {manualControls}
+          </details>
+        ) : manualControls}
       </div> : <p>{uiText('Esta versão não tem Bluetooth KUMOSI. Use a câmara do outro telefone para ler o QR ou partilhe a ligação do cartão.')}</p>}
       {mode !== 'idle' && <>
         <p className="kumosi-radio-status" role="status">{!ready ? uiText('A preparar Bluetooth…') : mode === 'auto' ? proximity.automatic : mode === 'host' ? proximity.hosting : uiText('Procurar por perto')}</p>
