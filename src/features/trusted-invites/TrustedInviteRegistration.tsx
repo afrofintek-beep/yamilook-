@@ -1,3 +1,4 @@
+import Reveillon, { guestProof, rememberGuestProof } from './Reveillon';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -20,6 +21,7 @@ import { trustedCopy, trustedErrorMessage } from './copy';
 
 export default function TrustedInviteRegistration() {
   const location = useLocation();
+  const eventProof = guestProof(location.hash);
   const navigate = useNavigate();
   const locale = useUiLocale();
   const { t } = useTranslation(undefined, { lng: trustedInviteLanguage(locale) });
@@ -131,6 +133,7 @@ export default function TrustedInviteRegistration() {
         ...(preview.mode === 'phone' ? { otp } : {}),
       });
       if (!activation.recovery_code) throw new Error('invalid_activation_response');
+      rememberGuestProof(eventProof);
       setResult(activation);
       setPassword('');
       setOtp('');
@@ -174,13 +177,15 @@ export default function TrustedInviteRegistration() {
       </div>
       {!sessionReady && !sessionSettling && <p role="status" className="text-sm">{copy.sessionFailed}</p>}
       <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm"><input type="checkbox" checked={savedRecovery} onChange={event => setSavedRecovery(event.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-primary" />{copy.savedRecovery}</label>
+      {eventProof && sessionReady && <Reveillon embedded saved={savedRecovery} proof={eventProof} />}
+      {eventProof && !sessionReady && !sessionSettling && <p>Depois de iniciares sessão, consulta os cinco acessos pelo Guest Check.</p>}
       <Button type="button" className="min-h-12 w-full" disabled={!savedRecovery || sessionSettling} onClick={() => {
         const search = new URLSearchParams({ lang: trustedInviteLanguage(locale) });
         if (callback) search.set('next', callback);
         navigate((sessionReady ? '/onboarding?' : '/login?') + search.toString(), { replace: true });
       }}>{sessionSettling ? copy.loading : sessionReady ? copy.continue : copy.signIn}</Button>
       <p role="status" className="text-sm">{message}</p>
-    </section> : authLoading ? <p role="status">{copy.loading}</p> : user ? <section className="space-y-4"><h1 className="text-2xl font-semibold">{copy.title}</h1><p>{copy.existingSession}</p><Button asChild><Link to="/feed">{copy.signIn}</Link></Button></section> : !token ? <section className="space-y-4">
+    </section> : authLoading ? <p role="status">{copy.loading}</p> : user && eventProof ? <Reveillon proof={eventProof} /> : user ? <section className="space-y-4"><h1 className="text-2xl font-semibold">{copy.title}</h1><p>{copy.existingSession}</p><Button asChild><Link to="/feed">{copy.signIn}</Link></Button></section> : !token ? <section className="space-y-4">
       <h1 className="text-2xl font-semibold">{copy.title}</h1><p className="text-sm text-muted-foreground">{copy.invalidToken}</p>
       <form className="space-y-3" onSubmit={event => {
         event.preventDefault();
