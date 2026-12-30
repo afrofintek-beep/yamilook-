@@ -73,8 +73,8 @@ export function VideoCall({
   useEffect(() => setEnlargeSelf(false), [callId]);
   const [isPipMode, setIsPipMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showChat, setShowChat] = useState(true);
-  const compactChat = showChat && compactViewport;
+  const [regularChat, setRegularChat] = useState(true);
+  const [presentationChat, setPresentationChat] = useState(false);
   // Keep the composer mounted after first opening so drafts survive switching back to the call.
   const [chatOpenedOnce, setChatOpenedOnce] = useState(true);
   const [showParticipants, setShowParticipants] = useState(false);
@@ -106,6 +106,14 @@ export function VideoCall({
   } = useActiveCallRequired();
 
   const hasSharedScreen = state.isScreenSharing || !!state.remoteScreenStreams?.size;
+  // Give shared content the stage, preserving the normal chat and its draft.
+  const showChat = hasSharedScreen ? presentationChat : regularChat;
+  const setShowChat = hasSharedScreen ? setPresentationChat : setRegularChat;
+  const compactChat = showChat && compactViewport;
+  useEffect(() => {
+    if (!hasSharedScreen) setPresentationChat(false);
+  }, [hasSharedScreen]);
+  const shareLabel = state.isScreenSharing ? uiText("Parar partilha de ecrã") : uiText("Partilhar ecrã");
   const cameraEnabled = state.isVideoEnabled && (callType === 'video' || hasCallVideo(state.localStream));
   const showLocalPreview = callType === 'video' || cameraEnabled;
   useEffect(() => {
@@ -377,6 +385,25 @@ export function VideoCall({
                   <Phone className="h-6 w-6 text-white rotate-135" />
                 </Button>
 
+                {(!compactChat || state.isScreenSharing) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={cn(
+                      "h-11 shrink-0 rounded-full border-white/20 bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white",
+                      state.isScreenSharing && "bg-red-700 hover:bg-red-800"
+                    )}
+                    disabled={!state.isScreenSharing && (!navigator.mediaDevices?.getDisplayMedia || hasSharedScreen)}
+                    onClick={toggleScreenShare}
+                    aria-label={shareLabel}
+                    title={!state.isScreenSharing && !navigator.mediaDevices?.getDisplayMedia
+                      ? uiText("Partilha de ecrã não suportada neste navegador") : shareLabel}
+                  >
+                    <MonitorUp className="h-5 w-5" />
+                    <span className={cn("ml-2", !state.isScreenSharing && "hidden md:inline")}>{shareLabel}</span>
+                  </Button>
+                )}
+
                 {/* Flip Camera */}
                 {showLocalPreview && !compactChat && (
                   <Button
@@ -426,22 +453,6 @@ export function VideoCall({
                 >
                   <MessageSquare className="h-4 w-4 mr-2" />
                   {t('calls.chat')}
-                </Button>
-
-                {/* Screen Share */}
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className={cn(
-                    "h-11 w-11 shrink-0 rounded-full border-white/20 bg-white/10 hover:bg-white/20",
-                    state.isScreenSharing && "bg-primary hover:bg-primary/90 border-primary"
-                  )}
-                  onClick={toggleScreenShare}
-                  disabled={!state.isScreenSharing && !navigator.mediaDevices?.getDisplayMedia}
-                  aria-label={state.isScreenSharing ? uiText("Parar partilha de ecrã") : uiText("Partilhar ecrã")}
-                  title={!navigator.mediaDevices?.getDisplayMedia ? uiText("Partilha de ecrã não suportada neste navegador") : undefined}
-                >
-                  <MonitorUp className="h-6 w-6 text-white" />
                 </Button>
 
                 {/* Raise Hand */}

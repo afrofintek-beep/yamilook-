@@ -7,6 +7,8 @@ const { controls, checkIsHost, callState } = vi.hoisted(() => ({
     connectionState: 'connected',
     isVideoEnabled: true,
     isCameraChanging: false,
+    isScreenSharing: false,
+    remoteScreenStreams: new Map<string, MediaStream>(),
     localStream: null as MediaStream | null,
   },
   controls: {toggleMute:vi.fn(),toggleVideo:vi.fn(),toggleScreenShare:vi.fn(),flipCamera:vi.fn(),setVirtualBackground:vi.fn(),raiseHand:vi.fn(),sendReaction:vi.fn(),endCall:vi.fn()},
@@ -19,13 +21,13 @@ vi.mock('./ActiveCallProvider', async () => {
       ...controls,
       canEnableCameraInVoiceCall: true,
       callIndicator: <CallConnectionStatus online={callState.connectionState === 'connected'} label="A estabelecer ligação…" />,
-      webRTCState: { isMuted: false, isScreenSharing: false, remoteStreams: new Map(), ...callState },
+      webRTCState: { isMuted: false, remoteStreams: new Map(), ...callState },
     }),
   };
 });
 vi.mock('@/hooks/useHostControls',()=>({useHostControls:()=>({checkIsHost})}));
 vi.mock('./ParticipantGrid',()=>({ParticipantGrid:()=> <div data-testid="call-media" />}));
-vi.mock('./CallChatPanel',()=>({CallChatPanel:()=> <div>Papo aberto</div>}));
+vi.mock('./CallChatPanel',()=>({CallChatPanel:({open}:{open:boolean})=> <div data-open={String(open)}>Papo aberto</div>}));
 vi.mock('./CallEffects',()=>({CallEffects:()=> <div>Definições abertas</div>}));
 vi.mock('./CallReactions',()=>({CallReactions:()=>null}));
 vi.mock('./VirtualBackgroundPicker',()=>({VirtualBackgroundPicker:()=> <div>Fundos abertos</div>}));
@@ -36,6 +38,8 @@ vi.mock('./BreakoutRoomsPanel',()=>({BreakoutRoomsPanel:()=>null}));
 vi.mock('./HostControlsPanel',()=>({HostControlsPanel:()=>null}));
 const participant={id:'p',user_id:'other',display_name:'Participante de teste',avatar_url:null,is_muted:false,is_video_enabled:true,is_screen_sharing:false,is_hand_raised:false,is_spotlight:false};
 beforeEach(()=>{
+  callState.isScreenSharing = false;
+  callState.remoteScreenStreams.clear();
   Object.assign(callState, { callStatus: 'connected', connectionState: 'connected', isVideoEnabled: true, isCameraChanging: false, localStream: null });
   Object.values(controls).forEach(mock=>mock.mockReset());
 });
@@ -172,4 +176,35 @@ it('keeps media mounted and essential controls usable while the keyboard opens a
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: originalViewport });
   }
+});
+
+it('keeps stop sharing available and restores the previous chat after presenting', () => {
+  const call = () => <VideoCall callId="call" callType="video" participants={[participant]} onEndCall={vi.fn()} />;
+  const { rerender } = render(call());
+  const chat = screen.getByText('Papo aberto');
+  const media = screen.getByTestId('call-media');
+  expect(chat).toHaveAttribute('data-open', 'true');
+  callState.isScreenSharing = true;
+  rerender(call());
+  expect(chat).toHaveAttribute('data-open', 'false');
+  const stop = screen.getByRole('button', { name: 'Parar partilha de ecrã' });
+  expect(stop).toBeEnabled();
+  fireEvent.click(stop);
+  expect(controls.toggleScreenShare).toHaveBeenCalledOnce();
+  callState.isScreenSharing = false;
+  rerender(call());
+  expect(chat).toHaveAttribute('data-open', 'true');
+  expect(screen.getByTestId('call-media')).toBe(media);
+  expect(controls.endCall).not.toHaveBeenCalled();
+});
+
+it('shows a remote screen during a voice call without requiring local capture', () => {
+  callState.isVideoEnabled = false;
+  callState.remoteScreenStreams.set('other', {} as MediaStream);
+  render(<VideoCall callId="call" callType="voice" participants={[participant]} onEndCall={vi.fn()} />);
+  expect(screen.getByText('Papo aberto')).toHaveAttribute('data-open', 'false');
+  expect(screen.getByTestId('call-stage')).toHaveAttribute('aria-hidden', 'false');
+  expect(screen.getByRole('button', { name: 'Partilhar ecrã' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Desligar microfone' })).toBeEnabled();
+  expect(controls.toggleScreenShare).not.toHaveBeenCalled();
 });
