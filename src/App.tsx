@@ -65,6 +65,18 @@ const Calls = lazy(() => import("./pages/Calls"));
 const ScheduledCallRoom = lazy(() => import('@/features/scheduled-calls/ScheduledCallRoom'));
 const Call = lazy(() => import("./pages/Call"));
 const Status = lazy(() => import("./pages/Status"));
+const WebKumosi = lazy(() => import('./features/kumosi/Kumosi'));
+const WebCard = lazy(() => import('./features/papos/PaposProfile').then(m => ({ default: m.TapCard })));
+
+function MyAfroCard() {
+  const { user, profile } = useAuth();
+  if (!user || profile?.id !== user.id) return <PageLoader />;
+  return <main className="mx-auto max-w-lg space-y-5 p-5 safe-top">
+    <a className="inline-block py-3 underline" href="/muxi">← Muxi</a>
+    <WebCard key={user.id} id={user.id} name={profile.display_name || profile.username || ''} />
+  </main>;
+}
+
 const Feed = lazy(() => import("./pages/Feed"));
 const Discover = lazy(() => import("./pages/Discover"));
 const DevTools = lazy(() => import("./pages/DevTools"));
@@ -382,6 +394,8 @@ function AnimatedRoutes() {
           {pilotRoutesElements}
           <Route path="/post/:postId" element={<PublicPost />} />
           <Route path="/feed" element={<ProtectedRoute><Feed /></ProtectedRoute>} />
+          <Route path="/kumosi" element={<ProtectedRoute><WebKumosi /></ProtectedRoute>} />
+          <Route path="/afrofintek-card" element={<ProtectedRoute><MyAfroCard /></ProtectedRoute>} />
           <Route path="/muxi" element={<ProtectedRoute><Feed /></ProtectedRoute>} />
           <Route path="/mokubico" element={<ProtectedRoute><MokubHome /></ProtectedRoute>} />
           <Route path="/academia" element={<ProtectedRoute><AcademiaHome /></ProtectedRoute>} />
