@@ -5,10 +5,19 @@ public final class KosololaKumosiPlugin: CAPPlugin, CAPBridgedPlugin, CBCentralM
     public let identifier = "KosololaKumosiPlugin"
     public let jsName = "KosololaKumosi"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "appInfo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "connect", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)
     ]
+    @objc func appInfo(_ call: CAPPluginCall) {
+        let info = Bundle.main.infoDictionary ?? [:]
+        call.resolve([
+            "name": info["CFBundleDisplayName"] as? String ?? "KOSOLOLA",
+            "version": info["CFBundleShortVersionString"] as? String ?? "",
+            "build": info["CFBundleVersion"] as? String ?? ""
+        ])
+    }
     private let serviceID = CBUUID(string: "b07f4270-4df5-478a-9616-8ba38ac46e21")
     private let valueID = CBUUID(string: "b07f4271-4df5-478a-9616-8ba38ac46e21")
     private var central: CBCentralManager?

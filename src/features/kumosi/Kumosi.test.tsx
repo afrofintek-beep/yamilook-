@@ -158,3 +158,23 @@ it('withdraws a host token returned after the user already stopped', async () =>
  await waitFor(()=>expect(mock.rpc.mock.calls.filter(([,args])=>args.op==='stop').length).toBeGreaterThanOrEqual(3));
  expect(mock.start).not.toHaveBeenCalled();
 });
+
+it('keeps the active business card selected in the profile, including its QR', async () => {
+  mock.rpc.mockResolvedValue({ data: [
+    { token, state: 'active', variant: 'personal' },
+    { token: other, state: 'active', variant: 'business' },
+  ], error: null });
+  const view = render(<MemoryRouter initialEntries={[{pathname:'/kumosi',state:{cardVariant:'business'}}]}><Kumosi /></MemoryRouter>);
+  await screen.findByRole('option',{name:'Empresarial'});
+  expect(screen.getByRole('combobox')).toHaveValue(other);
+  expect(view.container.querySelector('.kumosi-qr svg')).toBeTruthy();
+  expect(mock.start).not.toHaveBeenCalled();
+});
+it('keeps QR visible without the native module and hides discovery instructions', async () => {
+  mock.native = false;
+  const view = mount();
+  await screen.findByRole('option',{name:'Pessoal'});
+  expect(view.container.querySelector('.kumosi-qr svg')).toBeTruthy();
+  expect(screen.queryByText(/Uma pessoa mostra/)).toBeNull();
+  expect(screen.queryByRole('button',{name:'Ligar por perto'})).toBeNull();
+});

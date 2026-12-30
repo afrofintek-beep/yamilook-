@@ -4,6 +4,10 @@ import { readFileSync } from 'node:fs';
 test('dark app theme preserves KUMOSI control contrast and safe-area scrollport', async ({ page }) => {
   await page.setContent('<html class="dark"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><body style="margin:0"><div class="kumosi-theme" style="--kumosi-safe-top:59px;--kumosi-safe-bottom:34px"><div class="kumosi-scroll"><div style="height:1200px;padding:16px"><button class="kumosi-action">Ligar por perto</button><button class="kumosi-action kumosi-outline">Ver cartão 1</button><button class="kumosi-action" disabled>Mostrar por Bluetooth</button><div style="height:1000px"></div><button class="kumosi-action kumosi-outline" id="last">Ver contactos</button></div></div></div></body></html>');
   await page.addStyleTag({ content: readFileSync('src/features/kumosi/kumosi.css','utf8') });
+  await expect(page.locator('.kumosi-theme')).toHaveCSS('color-scheme','dark');
+  await page.evaluate(() => document.documentElement.classList.remove('dark'));
+  await expect(page.locator('.kumosi-theme')).toHaveCSS('color-scheme','light');
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
   const colors = await page.locator('button').evaluateAll(buttons => buttons.map(b => {
     const style = getComputedStyle(b);
     const luminance = (value: string) => {
