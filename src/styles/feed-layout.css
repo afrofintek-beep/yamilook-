@@ -169,3 +169,19 @@
     top: 0;
   }
 }
+
+@media (min-width: 1024px) {
+  .feed-shell[data-web-muxi] .feed-stories {
+    position: sticky;
+    top: 20px;
+    z-index: 30;
+    box-shadow: 0 -20px 0 0 hsl(var(--background)), 0 4px 12px rgb(0 0 0 / .08);
+  }
+  .feed-shell[data-web-muxi] .feed-scroll > [data-radix-scroll-area-viewport] {
+    scroll-padding-top: 144px;
+  }
+  .feed-shell[data-web-muxi] .feed-stories [data-testid="empty-contact-statuses"] {
+    display: none;
+  }
+  .feed-shell[data-web-muxi] .feed-stories .py-4 { padding-block: 8px; }
+}
