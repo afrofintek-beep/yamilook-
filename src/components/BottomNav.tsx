@@ -34,7 +34,10 @@ export default function BottomNav({ layout = 'default' }: { layout?: 'default' |
         {items.map(({ to, label, Icon }) => (
           <NavLink
             key={to}
-            data-feed-current={layout === 'feed' && to === '/muxi' && ['/feed', '/kosolola-muxi'].includes(pathname) || undefined}
+            data-feed-current={layout === 'feed' && (
+              (to === '/muxi' && ['/feed', '/kosolola-muxi'].includes(pathname)) ||
+              (to === '/perfil' && pathname === '/profile')
+            ) || undefined}
             data-wallet={surface === 'papos' && to === '/payment-point' || undefined}
             to={to}
             className={({ isActive }) =>
