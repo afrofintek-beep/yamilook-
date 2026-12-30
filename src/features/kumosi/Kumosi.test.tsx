@@ -24,14 +24,35 @@ it('rejects malformed links without navigating to arbitrary destinations', () =>
  expect(tokenFromLink('https://www.kosolola.com/papos-app/profile?card='+token)).toBe(token);
  for(const v of ['javascript:alert(1)', 'https://evil.test/papos-app/profile?card='+token, 'https://www.kosolola.com.evil.test/papos-app/profile?card='+token]) expect(tokenFromLink(v)).toBeNull();
 });
+function openManualMode(label: string) {
+ fireEvent.click(screen.getByText('Opções avançadas'));
+ fireEvent.click(screen.getByRole('button', {name:label}));
+}
+
+it('keeps both manual modes collapsed until requested without starting Bluetooth', async () => {
+ mount(); await screen.findByRole('option',{name:'Pessoal'});
+ const summary = screen.getByText('Opções avançadas');
+ const panel = summary.closest('details');
+ expect(panel?.open).toBe(false);
+ expect(screen.getByRole('button',{name:'Ligar por perto'}).closest('details')).toBeNull();
+ fireEvent.click(summary);
+ expect(panel?.open).toBe(true);
+ for (const name of ['Mostrar apenas o meu cartão','Procurar apenas outras pessoas']) {
+  expect(screen.getByRole('button',{name}).closest('details')).toBe(panel);
+ }
+ fireEvent.click(summary);
+ expect(panel?.open).toBe(false);
+ expect(mock.start).not.toHaveBeenCalled();
+});
+
 it('only advertises after an explicit gesture and fresh owner resolution', async () => {
  const view=mount();await screen.findByRole('option', {name:'Pessoal'}); expect(mock.start).not.toHaveBeenCalled();
- fireEvent.click(screen.getByText('Mostrar por Bluetooth'));
+ openManualMode('Mostrar apenas o meu cartão');
  await waitFor(() => expect(mock.start).toHaveBeenCalledWith(expect.objectContaining({mode:'host',token})));
  view.unmount();await waitFor(() => expect(mock.stop).toHaveBeenCalled());
 });
 it('does not create contact on discovery or profile resolution; requires explicit confirmation', async () => {
- mount();await screen.findByRole('option',{name:'Pessoal'});fireEvent.click(screen.getByText('Procurar por perto'));
+ mount();await screen.findByRole('option',{name:'Pessoal'});openManualMode('Procurar apenas outras pessoas');
  await waitFor(() => expect(mock.start).toHaveBeenCalled());
  act(() => mock.listener({kind:'found',id:'device'}));fireEvent.click(await screen.findByText('Ver cartão 1'));
  await waitFor(() => expect(mock.connect).toHaveBeenCalledWith({id:'device'}));
@@ -40,7 +61,7 @@ it('does not create contact on discovery or profile resolution; requires explici
 });
 it('revoked cards cannot send contact requests', async () => {
  mount();await screen.findByRole('option',{name:'Pessoal'});
- fireEvent.click(screen.getByText('Procurar por perto'));await waitFor(()=>expect(mock.start).toHaveBeenCalled());act(()=>mock.listener({kind:'found',id:'device'}));fireEvent.click(await screen.findByText('Ver cartão 1'));act(()=>mock.listener({kind:'token',token:other}));await screen.findByText('Bruno');
+ openManualMode('Procurar apenas outras pessoas');await waitFor(()=>expect(mock.start).toHaveBeenCalled());act(()=>mock.listener({kind:'found',id:'device'}));fireEvent.click(await screen.findByText('Ver cartão 1'));act(()=>mock.listener({kind:'token',token:other}));await screen.findByText('Bruno');
  mock.rpc.mockResolvedValue({data:null,error:new Error('revoked')});fireEvent.click(screen.getByText('Confirmar e pedir contacto'));
  await screen.findByText('Operação não confirmada. Consulte os pedidos de contacto.');expect(mock.send).not.toHaveBeenCalled();
 });
@@ -54,18 +75,18 @@ it('web fallback never attempts native permissions or fake discovery', async () 
  expect(screen.queryByText('Procurar por perto')).toBeNull();expect(mock.start).not.toHaveBeenCalled();
 });
 it('rejects a suspended card without revealing a peer or sending a request', async () => {
- mount();await screen.findByRole('option',{name:'Pessoal'});fireEvent.click(screen.getByText('Procurar por perto'));await waitFor(()=>expect(mock.start).toHaveBeenCalled());mock.rpc.mockResolvedValue({data:null,error:new Error('suspended')});act(()=>mock.listener({kind:'found',id:'device'}));fireEvent.click(await screen.findByText('Ver cartão 1'));act(()=>mock.listener({kind:'token',token:other}));await screen.findByText('Não foi possível verificar o cartão. Verifique a Internet ou tente outro cartão activo.');
+ mount();await screen.findByRole('option',{name:'Pessoal'});openManualMode('Procurar apenas outras pessoas');await waitFor(()=>expect(mock.start).toHaveBeenCalled());mock.rpc.mockResolvedValue({data:null,error:new Error('suspended')});act(()=>mock.listener({kind:'found',id:'device'}));fireEvent.click(await screen.findByText('Ver cartão 1'));act(()=>mock.listener({kind:'token',token:other}));await screen.findByText('Não foi possível verificar o cartão. Verifique a Internet ou tente outro cartão activo.');
  expect(mock.profile).not.toHaveBeenCalled();expect(mock.send).not.toHaveBeenCalled();
 });
 it('ignores a radio result received after explicit stop', async () => {
- mount();await screen.findByRole('option',{name:'Pessoal'});fireEvent.click(screen.getByText('Procurar por perto'));
+ mount();await screen.findByRole('option',{name:'Pessoal'});openManualMode('Procurar apenas outras pessoas');
  await waitFor(() => expect(mock.start).toHaveBeenCalled());fireEvent.click(screen.getByText('Parar'));
  await waitFor(() => expect(screen.queryByText('Parar')).toBeNull());
  act(() => mock.listener({kind:'token',token:other}));expect(mock.profile).not.toHaveBeenCalled();expect(mock.send).not.toHaveBeenCalled();
 });
 it('handles denied Bluetooth without claiming discovery or sending contacts', async () => {
  mock.start.mockRejectedValue(new Error('Permission denied'));mount();await screen.findByRole('option',{name:'Pessoal'});
- fireEvent.click(screen.getByText('Procurar por perto'));await screen.findByText('Não foi possível iniciar. Verifique Bluetooth, permissões e ligação à Internet.');expect(mock.send).not.toHaveBeenCalled();
+ openManualMode('Procurar apenas outras pessoas');await screen.findByText('Não foi possível iniciar. Verifique Bluetooth, permissões e ligação à Internet.');expect(mock.send).not.toHaveBeenCalled();
 });
 
 
