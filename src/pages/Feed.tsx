@@ -153,55 +153,7 @@ export default function Feed() {
   return (
     <div className="feed-shell h-screen-safe overflow-hidden bg-muted/30 flex flex-col pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
       {new URLSearchParams(window.location.search).get('diagnostico') === '1' && <Suspense fallback={null}><FeedDiagnostics /></Suspense>}
-      {/* Header - Clean, minimal */}
-      <header className="relative z-50 shrink-0 bg-card border-b border-border safe-top safe-inline">
-        <div className="flex items-center justify-between px-3 py-1 mx-auto w-full max-w-[1440px]">
-          <YamilookLogo className="feed-logo" size="sm" showTagline={false} animate={false} bgClassName="bg-card" />
-          {webMuxi && <button onClick={() => setWebSearch(true)}
-            className="hidden lg:flex w-2/5 items-center gap-3 rounded-full border bg-muted px-5 py-3 text-muted-foreground hover:text-foreground">
-            <Search size={18} /> {uiText('Pesquisar')} · YAMILOOK
-          </button>}
-          <div className="flex items-center gap-0">
-            {webMuxi && <ThemeSwitch />}
-            <Button size="icon" aria-label={uiText("Criar publicação")} className="h-11 w-11 rounded-full shrink-0" onClick={() => handleCreateOpenChange(true)}>
-              <Plus className="w-5 h-5" />
-            </Button>
-            <LivePreviewTooltip activeStreams={activeStreams} hasActiveStreams={hasActiveStreams}>
-              <div className="relative">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={uiText("Bandas ao vivo")}
-                  className="h-11 w-11 rounded-full text-destructive"
-                  onClick={() => navigate('/live')}
-                >
-                  <Radio className="w-5 h-5" />
-                </Button>
-                {hasActiveStreams && <LiveIndicatorBadge />}
-              </div>
-            </LivePreviewTooltip>
-            <FriendNotificationBell />
-            <Button
-              variant="ghost"
-              size="icon"
-              className={webMuxi ? "hidden" : "h-11 w-11 rounded-full"}
-              aria-label={uiText("Pesquisar")}
-              onClick={() => navigate('/discover')}
-            >
-              <Search className="w-5 h-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-11 w-11 rounded-full"
-              aria-label={uiText("Abrir conversas")}
-              onClick={() => navigate('/papos')}
-            >
-              <KosololaLogo color="currentColor" className="w-6 h-6" />
-            </Button>
-          </div>
-        </div>
-      </header>
+      <MuxiHeader {...{ webMuxi, setWebSearch, handleCreateOpenChange, activeStreams, hasActiveStreams }} />
       {webSearch && <GlobalSearch open={webSearch} onOpenChange={setWebSearch} />}
 
       {/* New-posts pill (realtime) */}
@@ -336,6 +288,93 @@ export default function Feed() {
           />
         </Suspense>
       )}
+    </div>
+  );
+}
+
+function MuxiHeader({ webMuxi, setWebSearch, handleCreateOpenChange, activeStreams, hasActiveStreams }: {
+  webMuxi: boolean;
+  setWebSearch: (open: boolean) => void;
+  handleCreateOpenChange: (open: boolean) => void;
+  activeStreams: ReturnType<typeof useActiveStreams>['activeStreams'];
+  hasActiveStreams: boolean;
+}) {
+  const navigate = useNavigate();
+  return <>
+    {/* Header - Clean, minimal */}
+      <header className="relative z-50 shrink-0 bg-card border-b border-border safe-top safe-inline">
+        <div className="flex items-center justify-between px-3 py-1 mx-auto w-full max-w-[1440px]">
+          <YamilookLogo className="feed-logo" size="sm" showTagline={false} animate={false} bgClassName="bg-card" />
+          {webMuxi && <button onClick={() => setWebSearch(true)}
+            className="hidden lg:flex w-2/5 items-center gap-3 rounded-full border bg-muted px-5 py-3 text-muted-foreground hover:text-foreground">
+            <Search size={18} /> {uiText('Pesquisar')} · YAMILOOK
+          </button>}
+          <div className="flex items-center gap-0">
+            {webMuxi && <ThemeSwitch />}
+            <Button size="icon" aria-label={uiText("Criar publicação")} className="h-11 w-11 rounded-full shrink-0" onClick={() => handleCreateOpenChange(true)}>
+              <Plus className="w-5 h-5" />
+            </Button>
+            <LivePreviewTooltip activeStreams={activeStreams} hasActiveStreams={hasActiveStreams}>
+              <div className="relative">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={uiText("Bandas ao vivo")}
+                  className="h-11 w-11 rounded-full text-destructive"
+                  onClick={() => navigate('/live')}
+                >
+                  <Radio className="w-5 h-5" />
+                </Button>
+                {hasActiveStreams && <LiveIndicatorBadge />}
+              </div>
+            </LivePreviewTooltip>
+            <FriendNotificationBell />
+            <Button
+              variant="ghost"
+              size="icon"
+              className={webMuxi ? "hidden" : "h-11 w-11 rounded-full"}
+              aria-label={uiText("Pesquisar")}
+              onClick={() => navigate('/discover')}
+            >
+              <Search className="w-5 h-5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-11 w-11 rounded-full"
+              aria-label={uiText("Abrir conversas")}
+              onClick={() => navigate('/papos')}
+            >
+              <KosololaLogo color="currentColor" className="w-6 h-6" />
+            </Button>
+          </div>
+        </div>
+      </header>
+  </>;
+}
+
+export function DesktopSection({ children }: { children: React.ReactNode }) {
+  useUiLocale();
+  const { activeStreams, hasActiveStreams } = useActiveStreams();
+  const [search, setSearch] = useState(false);
+  const [create, setCreate] = useState(false);
+  return (
+    <div className="feed-shell muxi-section h-screen-safe overflow-hidden bg-muted/30 flex flex-col">
+      <MuxiHeader webMuxi setWebSearch={setSearch} handleCreateOpenChange={setCreate}
+        activeStreams={activeStreams} hasActiveStreams={hasActiveStreams} />
+      <BottomNav layout="feed" />
+      <div className="feed-grid min-h-0 flex-1">
+        <div className="feed-column muxi-content min-w-0 w-full rounded-2xl border bg-card">
+          <Suspense fallback={<Loader2 className="mx-auto mt-8 animate-spin" />}>{children}</Suspense>
+        </div>
+        <aside className="feed-right-rail min-w-0" aria-label={uiText('Na tua banda')}>
+          <FeedSidebar activeStreams={activeStreams} />
+        </aside>
+      </div>
+      {search && <GlobalSearch open={search} onOpenChange={setSearch} />}
+      {create && <Suspense fallback={null}>
+        <CreatePostSheet open={create} onOpenChange={setCreate} />
+      </Suspense>}
     </div>
   );
 }
