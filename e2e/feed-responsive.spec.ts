@@ -380,3 +380,18 @@ for (const width of [1024, 1280, 1440, 2048]) {
     await expect.poll(measure).toEqual(baseline);
   });
 }
+
+test('desktop Muxi keeps its header visible during feed and document scroll', async ({ page }) => {
+  await page.setViewportSize({width: 1440, height: 800});
+  await mockAccount(page);
+  await page.goto('/muxi');
+  await expect(page.locator('article').first()).toBeVisible();
+  const header = page.locator('.feed-shell > header');
+  const viewport = page.locator('.feed-scroll > [data-radix-scroll-area-viewport]');
+  await page.addStyleTag({ content: 'body { min-height: 200vh; }' });
+  await page.evaluate(() => window.scrollTo(0, 320));
+  await viewport.evaluate(el => { el.scrollTop = 650; });
+  expect(await viewport.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(async () => (await header.boundingBox())?.y).toBe(0);
+  await expect(header.getByRole('button', { name: 'Criar publicação' })).toBeInViewport();
+});
