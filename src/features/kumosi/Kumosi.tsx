@@ -34,7 +34,7 @@ function KumosiBody() {
   const copy=kumosiCopy(), proximity = proximityCopy(locale);
   const automaticEnabled = automaticKumosiEnabled();
   const { user, profile } = useAuth();
-  const { friendRequests, contacts, sendFriendRequest, acceptFriendRequest, rejectFriendRequest, refresh: refreshContacts, refreshRequests } = useContacts();
+  const { friendRequests, contacts, acceptFriendRequest, rejectFriendRequest, refresh: refreshContacts, refreshRequests } = useContacts();
   const [cards, setCards] = useState<Card[]>([]);
   const [selected, setSelected] = useState('');
   const [mode, setMode] = useState<NearbyMode | 'idle'>('idle');
@@ -49,6 +49,7 @@ function KumosiBody() {
   const [loaded, setLoaded] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [joined, setJoined] = useState(false);
+  const acting = useRef(false);
   const epoch = useRef(0), mounted = useRef(true), running = useRef(false), timer = useRef<ReturnType<typeof setTimeout>>();
   const radioMode = useRef<NearbyMode | 'idle'>('idle');
   const runId = useRef<string | undefined>();
@@ -88,6 +89,7 @@ function KumosiBody() {
       if (!id || id === user?.id) throw new Error('unavailable');
       const { data, error } = await supabase.from('public_profiles').select('id,display_name,username').eq('id', id).maybeSingle();
       if (error || !data) throw new Error('unavailable');
+      await refreshRequests?.();
       if (seq === epoch.current && mounted.current) { setPeer({ ...data, token }); setNotice('Confirme o nome e o @utilizador no outro telefone.'); }
     } catch { if (seq === epoch.current && mounted.current) setNotice('Não foi possível verificar o cartão. Verifique a Internet ou tente outro cartão activo.'); }
     finally { if (seq === epoch.current && mounted.current) { reading.current = false; setResolving(false); setBusy(false); } }
@@ -111,7 +113,7 @@ function KumosiBody() {
     return () => { disposed = true; mounted.current = false; void stop(); void listener?.remove(); document.removeEventListener('visibilitychange', hidden); };
   }, [user?.id]);
   async function start(next: NearbyMode) {
-    if (busy || starting.current || running.current || !listenerReady || !hasKumosi() || (next === 'auto' && !automaticEnabled)) return;
+    if (busy || acting.current || starting.current || running.current || !listenerReady || !hasKumosi() || (next === 'auto' && !automaticEnabled)) return;
     starting.current = true;
     const cleanup = stop(); const seq = epoch.current;
     setMode(next); setReady(false); setBusy(true); setDevices([]); setPeer(null); setSent(false); setNotice('A preparar Bluetooth…');
@@ -140,33 +142,93 @@ function KumosiBody() {
     finally { starting.current = false; if (mounted.current && seq === epoch.current) setBusy(false); }
   }
   async function action(fn: () => Promise<{ error: unknown }>, success: string) {
-    if (busy) return; setBusy(true);
+    if (busy || acting.current) return; acting.current = true; setBusy(true);
     try { const result = await fn(); if (result.error) throw result.error; if (mounted.current) setNotice(success); }
-    catch { if (mounted.current) setNotice('Operação não confirmada. Consulte os pedidos de contacto.'); }
-    finally { if (mounted.current) setBusy(false); }
+    catch (error) {
+      const duplicate = (error as { message?: string })?.message === 'request_exists';
+      if (duplicate) await Promise.all([refreshRequests?.(), refreshContacts?.()]);
+      if (mounted.current) setNotice(duplicate ? 'Consulte os pedidos de contacto.' : 'Operação não confirmada. Consulte os pedidos de contacto.');
+    }
+    finally { acting.current = false; if (mounted.current) setBusy(false); }
   }
   const incoming = friendRequests.filter(r => r.receiver_id === user?.id && r.status === 'pending');
   const already = !!peer && contacts.some(c => c.contact_user_id === peer.id);
-  const waiting = sent && !!peer && !already;
+  const received = incoming.find(r => r.sender_id === peer?.id);
+  const outgoing = !!peer && friendRequests.some(r =>
+    r.status === 'pending' && r.sender_id === user?.id && r.receiver_id === peer.id);
+  const waiting = !!peer && !already && !received && (sent || outgoing);
+  // Remember a restored request until its response arrives, even if the
+  // pending row disappears just before the contacts refresh completes.
+  useEffect(() => { if (outgoing && !already && !received) setSent(true); }, [outgoing, already, received, peer]);
+  // Absence from the pending list is not proof of acceptance.
+  useEffect(() => {
+    if (!waiting || outgoing || !user?.id || !peer) return;
+    let disposed = false;
+    const check = async () => {
+      if (disposed || document.visibilityState !== 'visible') return;
+      const { data, error } = await supabase.from('friend_requests').select('status')
+        .eq('sender_id', user.id).eq('receiver_id', peer.id).maybeSingle();
+      if (disposed || error || data?.status === 'pending' || data?.status === 'accepted') return;
+      setSent(false); setPeer(null); setNotice('Consulte os pedidos de contacto.');
+    };
+    const timer = setInterval(() => void check(), 6000);
+    return () => { disposed = true; clearInterval(timer); };
+  }, [waiting, outgoing, user?.id, peer]);
+  const otherRequests = incoming.filter(r => r.sender_id !== peer?.id);
   const scanning = mode === 'scan' || mode === 'auto';
   const scene: Scene | null = joined || (sent && already) ? 'connected' : waiting ? 'sent' : resolving ? 'reading'
     : ready && scanning ? (reading.current ? 'reading' : 'searching') : ready && mode === 'host' ? 'hosting' : null;
   // The other phone acts on the server only, so look for its request or its acceptance while this screen is in use.
   const poll = useRef<() => void>(() => undefined);
-  poll.current = () => { if (document.visibilityState === 'visible') void (waiting ? refreshContacts : refreshRequests)?.(); };
-  const listening = waiting || mode === 'host' || mode === 'auto';
+  const refreshing = useRef(false);
+  poll.current = async () => {
+    if (document.visibilityState !== 'visible' || refreshing.current || acting.current) return;
+    refreshing.current = true;
+    try {
+      await Promise.all([refreshRequests?.(), waiting ? refreshContacts?.() : undefined]);
+    } finally { refreshing.current = false; }
+  };
   useEffect(() => {
-    if (!listening) return;
-    const every = setInterval(() => poll.current(), 4000), limit = setTimeout(() => clearInterval(every), 180000);
-    return () => { clearInterval(every); clearTimeout(limit); };
-  }, [listening]);
+    if (!user?.id || already || joined) return;
+    const check = () => poll.current();
+    const every = setInterval(check, 4000);
+    document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(every); document.removeEventListener('visibilitychange', check); };
+  }, [user?.id, already, joined, peer?.id, waiting]);
   useEffect(() => { if (mode !== 'idle' || resolving) setJoined(false); }, [mode, resolving]);
-  useEffect(() => { if (sent && already) setNotice('Contacto aceite.'); }, [sent, already]);
+  useEffect(() => { if (sent && already) {
+    setNotice('Contacto aceite.');
+    if (running.current) void stop();
+  } }, [sent, already]);
   const sceneBox = useRef<HTMLDivElement>(null), peerBox = useRef<HTMLElement>(null);
   const reveal = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'center',
     behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   useEffect(() => { if (scene) reveal(sceneBox.current); }, [scene]);
   useEffect(() => { if (peer) reveal(peerBox.current); }, [peer]);
+  const statusText = waiting ? 'Pedido enviado. Aguarde a aceitação.'
+    : received ? 'Pedidos recebidos' : notice;
+  const requestBox = useRef<HTMLElement>(null);
+  const firstRequest = !peer && otherRequests[0]?.id;
+  useEffect(() => { if (firstRequest) reveal(requestBox.current); }, [firstRequest]);
+  function decision(r: (typeof incoming)[number]) {
+    return <div className="flex flex-wrap gap-2">
+      <Button disabled={busy} onClick={() => void action(async () => {
+        const result = await acceptFriendRequest(r.id);
+        if (!result.error) {
+          await stop();
+          if (mounted.current) { setPeer(null); setSent(false); setJoined(true); }
+        }
+        return result;
+      }, 'Contacto aceite.')}>{uiText('Aceitar contacto')}</Button>
+      <Button variant="outline" className="kumosi-outline" disabled={busy} onClick={() => void action(async () => {
+        const result = await rejectFriendRequest(r.id);
+        if (!result.error && mounted.current && r.sender_id === peer?.id) {
+          setPeer(null); setSent(false);
+        }
+        return result;
+      }, 'Pedido recusado.')}>{uiText('Recusar')}</Button>
+    </div>;
+  }
   return <main className="mx-auto max-w-lg p-5 space-y-5">
     <Link to="/profile" className="text-sm underline">{uiText('Voltar ao perfil')}</Link>
 
@@ -193,18 +255,37 @@ function KumosiBody() {
     {tapPilot && mode==='host' && <TapPanel mode="nearby" key={user?.id}/>}
     {tapPilot && peer && <TapPanel mode="resolve" key={peer.token} peer={peer.token}/>}
     {scene && <div ref={sceneBox}><KumosiScene scene={scene} found={devices.length} /></div>}
-    <p role="status" className="text-sm">{copy[notice] || notice}</p>
+    <p role="status" className="text-sm">{copy[statusText] || statusText}</p>
     {scanning && ready && <section className="space-y-2"><h2>{uiText('Aparelhos encontrados')} ({devices.length})</h2>{devices.length === 0 && <p>{uiText('À procura… Mantenha os dois aparelhos desbloqueados.')}</p>}{devices.map((id,i) => <Button key={id} disabled={busy || !!peer} variant="outline" className="w-full kumosi-action kumosi-outline" onClick={() => {
       if (!running.current || reading.current) return;
       reading.current = true; setBusy(true); setNotice('A ler o cartão…'); const seq = epoch.current;
       void kumosi.connect({ id }).catch(() => { if (running.current && seq === epoch.current) { void stop(); setNotice('Não foi possível ler. Tente novamente.'); } });
     }}>{uiText('Ver cartão')} {i+1}</Button>)}</section>}
-    {peer && <section ref={peerBox} className="rounded-2xl border p-4 space-y-3"><div className="kumosi-arrive" key={peer.token}><AfroCard side="front" name={peer.display_name || peer.username || ''} label={`AFROFINTEK CARD · @${peer.username}`} /><i className="kumosi-sheen" aria-hidden="true" /></div><h2 className="font-bold">{peer.display_name}</h2><p>@{peer.username}</p><p>{uiText('É a pessoa com quem quer ligar-se?')}</p>{already ? <p>{uiText('Já são contactos.')}</p> : sent ? <p>{uiText('Pedido enviado. A outra pessoa deve aceitar.')}</p> : <Button disabled={busy} onClick={() => void action(async () => {
-      await exchange('request', peer.token); if (mounted.current) setSent(true); return {error:null};
-    }, 'Pedido enviado. Aguarde a aceitação.')}>{uiText('Confirmar e pedir contacto')}</Button>}<Button variant="outline" onClick={() => setPeer(null)}>{uiText('Fechar')}</Button></section>}
-    {incoming.length > 0 && <section className="space-y-3"><h2 className="font-semibold">{uiText('Pedidos recebidos')}</h2><p className="text-xs">{uiText('Confirme quem está à sua frente. Esta lista inclui também pedidos recebidos por outras vias.')}</p>{incoming.map(r => <div key={r.id} className="rounded-xl border p-3 space-y-2"><p>{r.sender_profile?.display_name || uiText('Utilizador')} · @{r.sender_profile?.username}</p><div className="flex gap-2"><Button disabled={busy} onClick={() => void action(async () => { const result = await acceptFriendRequest(r.id); if (!result.error) { await stop(); if (mounted.current) { setPeer(null); setJoined(true); } } return result; }, 'Contacto aceite.')}>{uiText('Aceitar contacto')}</Button><Button variant="outline" disabled={busy} onClick={() => void action(() => rejectFriendRequest(r.id), 'Pedido recusado.')}>{uiText('Recusar')}</Button></div></div>)}</section>}
+    {peer && <section ref={peerBox} className="rounded-2xl border p-4 space-y-3"><div className="kumosi-arrive" key={peer.token}><AfroCard side="front" name={peer.display_name || peer.username || ''} label={`AFROFINTEK CARD · @${peer.username}`} /><i className="kumosi-sheen" aria-hidden="true" /></div><h2 className="font-bold">{peer.display_name}</h2><p>@{peer.username}</p>
+      {already ? <p>{uiText('Já são contactos.')}</p> : received ? <>
+        <p>{uiText('É a pessoa com quem quer ligar-se?')}</p>
+        {decision(received)}
+      </> : waiting ? <p>{uiText('Pedido enviado. A outra pessoa deve aceitar.')}</p> : <>
+        <p>{uiText('É a pessoa com quem quer ligar-se?')}</p>
+        <Button disabled={busy} onClick={() => void action(async () => {
+          await exchange('request', peer.token);
+          if (mounted.current) setSent(true);
+          return { error: null };
+        }, 'Pedido enviado. Aguarde a aceitação.')}>{uiText('Confirmar e pedir contacto')}</Button>
+      </>}
+      <div><Button disabled={busy} variant="outline" className="kumosi-outline" onClick={() => {
+        setPeer(null); setSent(false); setNotice(''); void stop();
+      }}>{uiText('Fechar')}</Button></div>
+    </section>}
+    {otherRequests.length > 0 && <section ref={requestBox} className="space-y-3" aria-live="polite">
+      <h2 className="font-semibold">{uiText('Pedidos recebidos')}</h2>
+      <p className="text-xs">{uiText('Confirme quem está à sua frente. Esta lista inclui também pedidos recebidos por outras vias.')}</p>
+      {otherRequests.map(r => <div key={r.id} className="rounded-xl border p-3 space-y-2">
+        <p>{r.sender_profile?.display_name || uiText('Utilizador')} · @{r.sender_profile?.username}</p>
+        {decision(r)}
+      </div>)}
+    </section>}
     <details><summary>{uiText('Recebi uma ligação')}</summary><label className="block mt-3">{uiText('Ligação do cartão')}<input className="block w-full rounded border bg-background p-2" value={link} onChange={e => setLink(e.target.value)} /></label><Button disabled={busy} onClick={() => { const token = tokenFromLink(link); if (token) window.location.assign(cardUrl(token)); else setNotice('Ligação de cartão inválida.'); }}>{uiText('Abrir cartão')}</Button></details>
     <Button asChild variant="outline"><Link to="/contacts">{uiText('Ver contactos')}</Link></Button>
   </main>;
 }
-
