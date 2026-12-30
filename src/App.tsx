@@ -339,13 +339,17 @@ function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.Rea
     return <Navigate to={(protectedLocation.pathname.startsWith("/afroloc/acesso/") || protectedLocation.pathname.startsWith("/afroloc/partilhar/") || (protectedLocation.pathname==="/notifications" || protectedLocation.pathname==="/meus-negocios")) ? `/onboarding?next=${encodeURIComponent(protectedLocation.pathname+protectedLocation.search+(protectedLocation.hash==='#njila'?'#njila':''))}` : "/onboarding"} replace />;
   }
   
-  return <SectionLayout path={protectedLocation.pathname}>{children}</SectionLayout>;
+  const path = protectedLocation.pathname.replace(/\/+$/, '');
+  return sectionPaths.has(path)
+    ? <SectionLayout path={path}>{children}</SectionLayout>
+    : <>{children}</>;
 }
 
 const DesktopSection = lazy(() => import('./pages/Feed').then(m => ({ default: m.DesktopSection })));
 const sectionPaths = new Set([
   '/mokubico', '/academia', '/papos', '/perfil', '/profile', '/contacts',
   '/kumosi', '/afrofintek-card', '/afroloc', '/meus-negocios', '/reveillon',
+  '/notifications', '/discover', '/payment-point', '/kumbu',
 ]);
 const desktopQuery = '(min-width: 1024px)';
 function subscribeDesktop(change: () => void) {
@@ -356,8 +360,7 @@ function subscribeDesktop(change: () => void) {
 function SectionLayout({ path, children }: { path: string; children: ReactNode }) {
   const surface = useAppSurface();
   const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(desktopQuery).matches);
-  if (desktop && surface === 'yamilook' && import.meta.env.VITE_NATIVE_EVENT !== 'true'
-    && sectionPaths.has(path.replace(/\/+$/, ''))) {
+  if (desktop && surface === 'yamilook' && import.meta.env.VITE_NATIVE_EVENT !== 'true') {
     return <DesktopSection key={path}>{children}</DesktopSection>;
   }
   return <>{children}</>;
@@ -515,8 +518,9 @@ function AnimatedRoutes() {
               </ProtectedRoute>
             }
           >
-            <Route path="/banda" element={<BandaHub />} />
-            <Route path="/live" element={<LiveHub />} />
+            {/* Keep the frame inside the provider. Entering a room must not remount it. */}
+            <Route path="/banda" element={<SectionLayout path="/banda"><BandaHub /></SectionLayout>} />
+            <Route path="/live" element={<SectionLayout path="/live"><LiveHub /></SectionLayout>} />
             <Route path="/live/:sessionId" element={<Live />} />
           </Route>
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
