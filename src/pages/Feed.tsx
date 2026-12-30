@@ -151,7 +151,7 @@ export default function Feed() {
   }, [hasMoreFeed, loadMoreFeedPosts, feedWithAds.length]);
 
   return (
-    <div className="feed-shell h-screen-safe overflow-hidden bg-muted/30 flex flex-col pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
+    <div data-web-muxi={webMuxi || undefined} className="feed-shell h-screen-safe overflow-hidden bg-muted/30 flex flex-col pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
       {new URLSearchParams(window.location.search).get('diagnostico') === '1' && <Suspense fallback={null}><FeedDiagnostics /></Suspense>}
       <MuxiHeader {...{ webMuxi, setWebSearch, handleCreateOpenChange, activeStreams, hasActiveStreams }} />
       {webSearch && <GlobalSearch open={webSearch} onOpenChange={setWebSearch} />}
@@ -359,7 +359,7 @@ export function DesktopSection({ children }: { children: React.ReactNode }) {
   const [search, setSearch] = useState(false);
   const [create, setCreate] = useState(false);
   return (
-    <div className="feed-shell muxi-section h-screen-safe overflow-hidden bg-muted/30 flex flex-col">
+    <div data-web-muxi className="feed-shell muxi-section h-screen-safe overflow-hidden bg-muted/30 flex flex-col">
       <MuxiHeader webMuxi setWebSearch={setSearch} handleCreateOpenChange={setCreate}
         activeStreams={activeStreams} hasActiveStreams={hasActiveStreams} />
       <BottomNav layout="feed" />
