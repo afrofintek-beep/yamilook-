@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 export type NearbyMode = "host" | "scan" | "auto";
 export type NearbyEvent = { kind: 'found' | 'token' | 'state' | 'error'; id?: string; token?: string; state?: string; runId?: string };
 export interface KumosiBridge {
+  appInfo(): Promise<{ name: string; version: string; build: string }>;
   start(options: { mode: NearbyMode; token?: string; runId?: string }): Promise<void>;
   connect(options: { id: string }): Promise<void>;
   stop(): Promise<void>;

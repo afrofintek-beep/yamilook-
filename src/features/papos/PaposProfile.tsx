@@ -149,7 +149,7 @@ export function TapCard({ id, name }: { id: string; name: string }) {
   }
   return <section className="rounded-xl border p-3 space-y-3">
     <strong>AFROFINTEK CARD</strong>
-    <Button asChild className="w-full"><Link to="/kumosi"><KumosiSymbol compact />KUMOSI · {uiText("Ligar por perto")}</Link></Button>
+    <Button asChild className="w-full"><Link to="/kumosi" state={{ cardVariant: variant }}><KumosiSymbol compact />KUMOSI · {uiText("Ligar por perto")}</Link></Button>
     <select className="w-full rounded bg-muted p-2" aria-label="AFROFINTEK CARD" disabled={changing} value={variant} onChange={e=>setVariant(e.target.value as Variant)}>
       {Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
     </select>
@@ -171,7 +171,7 @@ function CardFace({card,name,label}:{card:Card;name:string;label:string}) {
   const url = cardUrl(card.token);
   const front=useRef<SVGSVGElement>(null), back=useRef<SVGSVGElement>(null);
   // UUIDv8 tokens are reserved for pilot payment tags: their test label must stay on the card.
-  const art={variant:card.variant,designation:card.token[14]==='8' ? label : undefined,name,url,reference:card.token.slice(0,8).toUpperCase(),label:`AFROFINTEK CARD · ${label} · ${name}`};
+  const art={variant:card.variant,designation:card.token[14]==='8' ? label : label.toUpperCase(),name,url,reference:card.token.slice(0,8).toUpperCase(),label:`AFROFINTEK CARD · ${label} · ${name}`};
   const { toast } = useToast();
   const active = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);

@@ -39,3 +39,34 @@
 .kumosi-theme .kumosi-radio-status { color:#134f52; background:#f3f6f6; border:1px solid #8c9c9e; border-radius:.75rem; padding:.75rem; font-size:.875rem; }
 .kumosi-theme .kumosi-qr { max-width:100%; }
 .kumosi-theme .kumosi-qr svg { display:block; max-width:100%; height:auto; }
+
+/* ThemeSync sets .dark on the application root. Keep the code on white. */
+.dark .kumosi-theme {
+  --background: 170 43% 6%;
+  --foreground: 168 18% 96%;
+  --muted-foreground: 180 12% 72%;
+  --card: 177 25% 11%;
+  --card-foreground: var(--foreground);
+  --border: 180 14% 36%;
+  --secondary: 180 16% 18%;
+  --secondary-foreground: var(--foreground);
+  --primary: 172 65% 55%;
+  --primary-foreground: 200 50% 10%;
+  --ring: var(--primary);
+  --ring-offset-background: var(--background);
+  color-scheme: dark;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+.dark .kumosi-theme :is(input,select,.kumosi-radio-status,.kumosi-status,.kumosi-action.kumosi-outline) {
+  color: #effaf9;
+  background: #192e2d;
+  border-color: #648d89;
+}
+.dark .kumosi-theme .kumosi-action { color: #092139; background: #43d9c5; }
+.dark .kumosi-theme .kumosi-action.kumosi-outline { color: #effaf9; background: #192e2d; }
+.dark .kumosi-theme .kumosi-action:not(:disabled):hover { color: #092139; background: #72ebd9; }
+.dark .kumosi-theme .kumosi-action:disabled { color: #cad9d9; background: #294342; }
+.dark .kumosi-theme :is(a,summary,.kumosi-action):focus-visible { outline-color: #43d9c5; }
+.dark .kumosi-symbol { color: #43d9c5; }
+.kumosi-theme .kumosi-qr { background: white; color: black; }

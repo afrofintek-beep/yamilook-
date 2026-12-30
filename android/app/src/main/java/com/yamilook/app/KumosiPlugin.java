@@ -20,6 +20,21 @@ import java.util.*;
     @Permission(alias = "legacy", strings = {Manifest.permission.ACCESS_FINE_LOCATION})
 })
 public class KumosiPlugin extends Plugin {
+    @PluginMethod
+    public void appInfo(PluginCall call) {
+        Context context = getContext();
+        android.content.pm.PackageManager manager = context.getPackageManager();
+        try {
+            android.content.pm.PackageInfo info = manager.getPackageInfo(context.getPackageName(), 0);
+            JSObject result = new JSObject();
+            result.put("name", manager.getApplicationLabel(context.getApplicationInfo()).toString());
+            result.put("version", info.versionName);
+            result.put("build", String.valueOf(Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode));
+            call.resolve(result);
+        } catch (android.content.pm.PackageManager.NameNotFoundException error) {
+            call.reject("app_info_unavailable");
+        }
+    }
     private static final UUID SERVICE = UUID.fromString("b07f4270-4df5-478a-9616-8ba38ac46e21");
     private static final UUID VALUE = UUID.fromString("b07f4271-4df5-478a-9616-8ba38ac46e21");
     private final Handler main = new Handler(Looper.getMainLooper());

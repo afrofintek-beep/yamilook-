@@ -5,7 +5,7 @@ import { kumosiCopy } from './copy';
 import { AccessGate, exchange } from './Access';
 import { Bluetooth, MapPin } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AfroCard, type CardVariant } from '@/features/afro-card/AfroCard';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '@/hooks/useAuth';
@@ -30,6 +30,7 @@ export default function Kumosi() {
   return <AccessGate key={user?.id || 'signed-out'}><KumosiBody /></AccessGate>;
 }
 function KumosiBody() {
+  const preferred = useLocation().state?.cardVariant;
   const locale = useUiLocale();
   const copy=kumosiCopy(), proximity = proximityCopy(locale);
   const automaticEnabled = automaticKumosiEnabled();
@@ -55,6 +56,7 @@ function KumosiBody() {
   const starting = useRef(false), reading = useRef(false);
   const stopQueue = useRef<Promise<void>>(Promise.resolve());
   const selectedCard = cards.find(c => c.token === selected && c.state === 'active');
+  const cardLabel = (variant: string) => copy[({ personal: 'Pessoal', business: 'Empresarial', institution: 'Institucional' } as Record<string,string>)[variant]] || variant;
   const activeCards = cards.filter(c => c.state === 'active');
   function stop() {
     epoch.current++; running.current = false; reading.current = false; radioMode.current = 'idle';
@@ -71,7 +73,10 @@ function KumosiBody() {
   async function refresh() {
     const rows = await rpc<Card[]>('list');
     if (!mounted.current) return;
-    setCards(rows); setSelected(prev => rows.some(c => c.token === prev && c.state === 'active') ? prev : rows.find(c => c.state === 'active')?.token || ''); setLoaded(true);
+    setCards(rows); setSelected(prev => rows.some(c => c.token === prev && c.state === 'active') ? prev :
+      rows.find(c => c.state === 'active' && c.variant === preferred)?.token ||
+      rows.find(c => c.state === 'active' && c.variant === 'personal')?.token ||
+      rows.find(c => c.state === 'active')?.token || ''); setLoaded(true);
   }
   async function resolve(token: string) {
     if (!validToken(token)) return;
@@ -175,17 +180,13 @@ function KumosiBody() {
   );
 
   return <main className="mx-auto max-w-lg p-5 space-y-5">
-    <Link to="/profile" className="text-sm underline">{uiText('Voltar ao perfil')}</Link>
-
-    <p className="text-sm text-muted-foreground">{automaticEnabled && hasKumosi() ? proximity.instructions : uiText('Uma pessoa mostra o cartão e a outra procura. Confirmem os perfis e aceitem o contacto nos dois aparelhos. É necessária Internet. Nenhum contacto é adicionado por aproximação automática.')}</p>
+    {hasKumosi() && <p className="text-sm text-muted-foreground">{automaticEnabled ? proximity.instructions : uiText('Uma pessoa mostra o cartão e a outra procura. Confirmem os perfis e aceitem o contacto nos dois aparelhos. É necessária Internet. Nenhum contacto é adicionado por aproximação automática.')}</p>}
     <section className="rounded-2xl border p-4 space-y-3">
       <h2 className="font-semibold">{uiText('O meu cartão')}</h2>
       {!loaded ? <Button onClick={() => void refresh().catch(() => setNotice('Não foi possível carregar os cartões.'))}>{uiText('Tentar novamente')}</Button> : activeCards.length === 0 ? <><p>{uiText('Precisa de um cartão activo para partilhar o perfil.')}</p><Button asChild><Link to={document.documentElement.dataset.brand === "kosolola" ? "/profile" : "/afrofintek-card"}>{uiText('Gerir cartões')}</Link></Button></> : <>
-        <select aria-label={uiText('Modelo de cartão')} disabled={mode !== 'idle' || busy} value={selected} onChange={e => setSelected(e.target.value)} className="w-full rounded border bg-background p-3">{activeCards.map(c => <option key={c.token} value={c.token}>{copy[({ personal: 'Pessoal', business: 'Empresarial', institution: 'Institucional' } as Record<string,string>)[c.variant] || c.variant]}</option>)}</select>
+        <select aria-label={uiText('Modelo de cartão')} disabled={mode !== 'idle' || busy} value={selected} onChange={e => setSelected(e.target.value)} className="w-full rounded border bg-background p-3">{activeCards.map(c => <option key={c.token} value={c.token}>{cardLabel(c.variant)}</option>)}</select>
         {selectedCard && <AfroCard side="front" variant={selectedCard.variant as CardVariant} name={profile?.display_name || profile?.username || ''} live={ready && (mode === 'host' || mode === 'auto')}
-          label={`AFROFINTEK CARD · ${copy[({ personal: 'Pessoal', business: 'Empresarial', institution: 'Institucional' } as Record<string,string>)[selectedCard.variant]] || selectedCard.variant}`} />}
-        {selectedCard && <div className="kumosi-qr relative bg-white p-3 w-fit mx-auto rounded-xl border"><QRCodeSVG value={cardUrl(selectedCard.token)} size={190} includeMargin /></div>}
-        <p className="text-xs">{uiText('Quem guardar esta ligação pode consultar o perfil após iniciar sessão. Pode suspender ou revogar o cartão no perfil.')}</p>
+          designation={cardLabel(selectedCard.variant).toUpperCase()} label={`AFROFINTEK CARD · ${cardLabel(selectedCard.variant)}`} />}
       </>}
       {hasKumosi() ? <div className="grid gap-2">
         {automaticEnabled && <Button className="kumosi-action" disabled={busy || !listenerReady || !selectedCard || mode !== 'idle'} onClick={() => void start('auto')}><Bluetooth aria-hidden="true"/>{uiText('Ligar por perto')}</Button>}
@@ -199,6 +200,10 @@ function KumosiBody() {
       {mode !== 'idle' && <>
         <p className="kumosi-radio-status" role="status">{!ready ? uiText('A preparar Bluetooth…') : mode === 'auto' ? proximity.automatic : mode === 'host' ? proximity.hosting : uiText('Procurar por perto')}</p>
         <Button className="kumosi-action kumosi-outline" variant="outline" onClick={() => { void stop(); setNotice('Descoberta terminada. Pode iniciar novamente.'); }}>{uiText('Parar')}</Button>
+      </>}
+      {selectedCard && <>
+        <div className="kumosi-qr relative bg-white p-3 w-fit mx-auto rounded-xl border"><QRCodeSVG value={cardUrl(selectedCard.token)} size={190} includeMargin /></div>
+        <p className="text-xs">{uiText('Quem guardar esta ligação pode consultar o perfil após iniciar sessão. Pode suspender ou revogar o cartão no perfil.')}</p>
       </>}
     </section>
     {tapPilot && mode==='host' && <TapPanel mode="nearby" key={user?.id}/>}
