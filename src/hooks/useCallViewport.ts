@@ -22,6 +22,13 @@ export function useCallViewport(rootRef: RefObject<HTMLDivElement>) {
       baseline = Math.max(baseline, window.innerHeight, height);
       const root = rootRef.current;
       if (!root) return;
+      // The desktop shell already bounds the call. Percentages follow mode
+      // changes even when the browser viewport itself does not resize.
+      if (root.closest('.muxi-content') && !root.matches(':fullscreen')) {
+        Object.assign(root.style, { width: '100%', height: '100%', left: '0px', right: 'auto', top: '0px' });
+        setCompact(false);
+        return;
+      }
       // Keep the whole call aligned when WebKit pans the visual viewport.
       root.style.width = `${visual?.width || width}px`;
       root.style.left = `${visual?.offsetLeft ?? 0}px`;

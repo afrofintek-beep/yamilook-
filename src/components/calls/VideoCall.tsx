@@ -73,7 +73,6 @@ export function VideoCall({
   useEffect(() => setEnlargeSelf(false), [callId]);
   const [isPipMode, setIsPipMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showControls, setShowControls] = useState(true);
   const [showChat, setShowChat] = useState(true);
   const compactChat = showChat && compactViewport;
   // Keep the composer mounted after first opening so drafts survive switching back to the call.
@@ -179,24 +178,6 @@ export function VideoCall({
       setActiveReactions(prev => prev.filter(r => r.id !== id));
     }, 3000);
   };
-
-  // Auto-hide controls
-  useEffect(() => {
-    // Keep essential controls available on touch devices without hover/mousemove.
-    if (window.matchMedia('(pointer: coarse)').matches) return;
-    let timeout: ReturnType<typeof setTimeout>;
-    const handleMouseMove = () => {
-      setShowControls(true);
-      clearTimeout(timeout);
-      timeout = setTimeout(() => setShowControls(false), 4000);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      clearTimeout(timeout);
-    };
-  }, []);
 
   const handleEndCall = () => {
     endCall();
@@ -339,14 +320,8 @@ export function VideoCall({
         </SheetContent>
       </Sheet>
 
-      {/* Call Controls */}
-      <AnimatePresence>
-        {(showControls || compactChat) && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            data-testid="call-controls" className={cn("relative shrink-0 z-30", compactChat ? "order-3" : "order-5")}
+      {/* Keep essential controls mounted and reachable, including while typing. */}
+      <div data-testid="call-controls" className={cn("relative shrink-0 z-30", compactChat ? "order-3" : "order-5")}
           >
             <div className={compactChat ? "bg-black px-2 py-1" : "bg-black p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]"}>
               {/* Main Controls */}
@@ -561,9 +536,7 @@ export function VideoCall({
                 </Button>
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </div>
 
       {/* Reactions Bar */}
 

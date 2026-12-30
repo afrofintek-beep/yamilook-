@@ -353,6 +353,22 @@ test('call chat, media and hangup occupy separate areas through keyboard resize'
   }
   expect(errors).toEqual([]);
   await page.screenshot({ path: 'test-results/call-layout-mobile.png' });
+
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto(`/call/${callId}`);
+  await expect(composer).toBeVisible();
+  await composer.fill('Mensagem em curso');
+  await page.mouse.move(510, 405);
+  await page.waitForTimeout(4200); // previous idle timeout was four seconds
+  for (const mode of ['normal', 'expand', 'full']) {
+    if (mode !== 'normal') await page.locator('[data-mode="' + mode + '"]').click();
+    const panel = (await page.locator('.muxi-content').boundingBox())!;
+    const call = (await layout.boundingBox())!;
+    expect(Math.abs(call.width - panel.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(call.height - panel.height)).toBeLessThanOrEqual(2);
+    await expect(composer).toHaveValue('Mensagem em curso');
+    await controls.getByRole('button', {name:'Desligar chamada', exact:true}).click({trial:true, timeout:4000});
+  }
 });
 
 for (const count of [0, 30]) {
