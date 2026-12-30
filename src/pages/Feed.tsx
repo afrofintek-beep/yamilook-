@@ -162,7 +162,7 @@ export default function Feed() {
             <Search size={18} /> {uiText('Pesquisar')} · YAMILOOK
           </button>}
           <div className="flex items-center gap-0">
-            {webMuxi && <div className="hidden lg:block"><ThemeSwitch /></div>}
+            {webMuxi && <ThemeSwitch />}
             <Button size="icon" aria-label={uiText("Criar publicação")} className="h-11 w-11 rounded-full shrink-0" onClick={() => handleCreateOpenChange(true)}>
               <Plus className="w-5 h-5" />
             </Button>
@@ -184,7 +184,7 @@ export default function Feed() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-full"
+              className={webMuxi ? "hidden" : "h-11 w-11 rounded-full"}
               aria-label={uiText("Pesquisar")}
               onClick={() => navigate('/discover')}
             >
@@ -250,7 +250,7 @@ export default function Feed() {
           <div className="mt-2 flex flex-wrap items-center justify-between lg:hidden">
             <Button variant="ghost" size="sm" onClick={() => navigate('/kumosi')}><Bluetooth size={16} /> KUMOSI</Button>
             <Button variant="ghost" size="sm" onClick={() => navigate('/afrofintek-card')}><CreditCard size={16} /> AFROFINTEK CARD</Button>
-            <ThemeSwitch />
+            <Button size="icon" variant="ghost" aria-label={uiText("Pesquisar")} onClick={() => setWebSearch(true)}><Search size={18} /></Button>
           </div>
         </section>}
         {/* Feed posts */}
