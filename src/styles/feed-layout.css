@@ -95,3 +95,23 @@
   .feed-logo > div { width: 100px !important; }
   .feed-shell .feed-photo { max-height: 70vh !important; }
 }
+
+@media (min-width: 1024px) {
+  .feed-shell header > div, .feed-grid { max-width: 1416px; }
+  .feed-logo > div { width: 142px !important; }
+  .feed-grid { grid-template-columns: 240px minmax(0, 776px); }
+  .feed-column { max-width: 776px; }
+  .feed-primary-nav { width: 240px; inset-inline-start: max(16px, calc(50vw - 520px)); }
+  .feed-primary-nav > div { gap: 3px; }
+  .feed-primary-nav a { font-size: 16px; border-radius: 14px; }
+  .feed-primary-nav a[aria-current=page], .feed-primary-nav a:first-child {
+    background: hsl(var(--primary) / .15);
+    font-weight: 700;
+  }
+  .feed-primary-nav a > span { font-size: inherit; line-height: 1.3; }
+  .feed-right-rail { max-height: calc(100dvh - 120px); overflow-y: auto; }
+}
+@media (min-width: 1280px) {
+  .feed-grid { grid-template-columns: 240px minmax(0, 776px) 320px; }
+  .feed-primary-nav { inset-inline-start: max(16px, calc(50vw - 692px)); }
+}
