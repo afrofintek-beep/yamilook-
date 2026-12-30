@@ -401,3 +401,36 @@ test('desktop Muxi keeps its header visible during feed and document scroll', as
   await expect.poll(async () => (await header.boundingBox())?.y).toBe(0);
   await expect(header.getByRole('button', { name: 'Criar publicação' })).toBeInViewport();
 });
+
+test('desktop modes preserve the mounted section and reset on navigation', async ({page}) => {
+  await mockAccount(page);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/muxi');
+  const expand = page.locator('[data-mode="expand"]');
+  const full = page.locator('[data-mode="full"]');
+  const nav = page.locator('.feed-primary-nav');
+  const rail = page.locator('.feed-right-rail');
+  await expect(rail).toBeVisible();
+  await expect(full).toHaveCount(0);
+  await expand.click();
+  await expect(rail).toBeHidden();
+  await nav.locator('a[href="/papos"]').click();
+  await expect(rail).toBeVisible();
+  const content = page.locator('.muxi-content');
+  await content.evaluate(el => el.setAttribute('data-same', 'yes'));
+  await expand.click();
+  await full.click();
+  await expect(nav).toBeHidden();
+  await expect(full).toBeVisible();
+  await expect.poll(async () => (await content.boundingBox())?.width).toBe(1440);
+  await page.keyboard.press('Escape');
+  await expect(nav).toBeVisible();
+  await expect(rail).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(rail).toBeVisible();
+  await expect(content).toHaveAttribute('data-same','yes');
+  await full.click();
+  await page.goBack();
+  await expect(rail).toBeVisible();
+  await expect(nav).toBeVisible();
+});

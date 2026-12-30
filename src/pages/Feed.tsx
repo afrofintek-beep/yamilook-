@@ -1,6 +1,6 @@
 import { useMuxiDesktop } from '@/hooks/useMuxiDesktop';
 import { muxiLabels } from '@/i18n/muxi-labels';
-import { Moon, Sun, CreditCard, Bluetooth } from 'lucide-react';
+import { Maximize, Minimize, PanelRightClose, PanelRightOpen, Moon, Sun, CreditCard, Bluetooth } from 'lucide-react';
 import { useSettings } from '@/hooks/useSettings';
 import { applyTheme } from '@/lib/theme';
 import { GlobalSearch } from '@/components/chat/GlobalSearch';
@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import {FriendNotificationBell} from '@/features/friend-requests/alerts';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import KosololaLogo from '@/components/brand/KosololaLogo';
 import { Plus, Search, MessageCircle, Radio, Loader2, ArrowUp } from 'lucide-react';
@@ -304,6 +304,7 @@ function MuxiHeader({ webMuxi, setWebSearch, handleCreateOpenChange, activeStrea
 }) {
   const navigate = useNavigate();
   const desktop = useMuxiDesktop();
+  const { pathname } = useLocation();
   return <>
     {/* Header - Clean, minimal */}
       <header className="relative z-50 shrink-0 bg-card border-b border-border safe-top safe-inline">
@@ -314,6 +315,7 @@ function MuxiHeader({ webMuxi, setWebSearch, handleCreateOpenChange, activeStrea
             <Search size={18} /> {uiText('Pesquisar')} · YAMILOOK
           </button>}
           <div className="flex items-center gap-0">
+            {webMuxi && desktop && <ViewModes key={pathname} path={pathname} />}
             {webMuxi && <ThemeSwitch />}
             <Button size="icon" aria-label={uiText("Criar publicação")} className="h-11 w-11 rounded-full shrink-0" onClick={() => handleCreateOpenChange(true)}>
               <Plus className="w-5 h-5" />
@@ -381,4 +383,47 @@ export function DesktopSection({ children }: { children: React.ReactNode }) {
       </Suspense>}
     </div>
   );
+}
+
+const immersive = /^\/(mokubico|academia|papos|chat|kumosi|afroloc|meus-negocios|live|banda|call|calls|scheduled-call)(\/|$)/;
+const viewLabels: Record<string, string[]> = {
+  pt: ['Expandir', 'Restaurar', 'Ecrã inteiro', 'Sair do ecrã inteiro'],
+  en: ['Expand', 'Restore', 'Full screen', 'Exit full screen'],
+  fr: ['Agrandir', 'Rétablir', 'Plein écran', 'Quitter le plein écran'],
+  ar: ['توسيع','استعادة','ملء الشاشة','الخروج من ملء الشاشة'],
+  sw: ['Panua','Rejesha','Skrini nzima','Ondoka kwenye skrini nzima'],
+  am: ['አስፋ','መልስ','ሙሉ ማያ','ከሙሉ ማያ ውጣ'],
+  ln: ['Kómisa monene','Zongisa','Ekrá mobimba','Bima na ekrá mobimba'],
+  yo: ['Fẹ̀ sí i','Dá padà','Gbogbo ojú ìbojú','Jáde kúrò ní gbogbo ojú ìbojú'],
+  sn: ['Wedzera','Dzorera','Sikirini yose','Buda musikirini yose'],
+  zu: ['Nweba','Buyisela','Isikrini esigcwele','Phuma esikrinini esigcwele'],
+};
+
+function ViewModes({ path }: { path: string }) {
+  const [expanded, expand] = useState(false);
+  const [full, fill] = useState(false);
+  const labels = viewLabels[useUiLocale()] ?? viewLabels.pt;
+  useEffect(() => {
+    if (!expanded && !full) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.repeat || event.defaultPrevented ||
+          document.fullscreenElement || document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]')) return;
+      if (full) fill(false);
+      else expand(false);
+    }
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [expanded, full]);
+  const widthLabel = labels[expanded ? 1 : 0];
+  const fullLabel = labels[full ? 3 : 2];
+  return <div className="muxi-modes flex items-center" data-view={full ? 'full' : expanded ? 'expanded' : 'normal'}>
+    {!full && <Button variant="ghost" size="icon" data-mode="expand" title={widthLabel}
+      aria-label={widthLabel} aria-pressed={expanded} onClick={() => expand(!expanded)}>
+      {expanded ? <PanelRightOpen /> : <PanelRightClose />}
+    </Button>}
+    {immersive.test(path) && <Button variant="ghost" size="icon" data-mode="full" title={fullLabel}
+      aria-label={fullLabel} aria-pressed={full} onClick={() => fill(!full)}>
+      {full ? <Minimize /> : <Maximize />}
+    </Button>}
+  </div>;
 }
