@@ -1,0 +1,34 @@
+name: Réveillon · isolated A/V rehearsal
+on:
+  push:
+    branches: [test/reveillon-2027-ensaio-av]
+    paths: ['tests/ci27-rehearsal.mjs', '.github/workflows/reveillon-av.yml']
+  pull_request:
+    paths: ['tests/ci27-rehearsal.mjs', '.github/workflows/reveillon-av.yml']
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    if: ${{ github.event_name == 'pull_request' || contains(github.event.head_commit.message, 'rehearsal.mjs') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: In-memory guest admission and quota checks
+        run: node tests/guest-check-reveillon.mjs --capacity
+      - run: npx playwright install --with-deps chromium
+      - name: Start disposable loopback-only LiveKit
+        run: |
+          docker run -d --network host --name ci27-lk livekit/livekit-server:v1.8.4 --dev --bind 127.0.0.1
+          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:7880/ >/dev/null
+      - name: Two rooms with synthetic video and audio
+        run: node tests/ci27-rehearsal.mjs
+      - if: always()
+        run: docker rm -f ci27-lk || true
