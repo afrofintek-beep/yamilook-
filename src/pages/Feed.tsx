@@ -1,3 +1,8 @@
+import { Moon, Sun, CreditCard, Bluetooth } from 'lucide-react';
+import { useSettings } from '@/hooks/useSettings';
+import { applyTheme } from '@/lib/theme';
+import { GlobalSearch } from '@/components/chat/GlobalSearch';
+import { toast } from 'sonner';
 import {FriendNotificationBell} from '@/features/friend-requests/alerts';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
@@ -37,8 +42,32 @@ const CreatePostSheet = lazy(() => import('@/components/feed/CreatePostSheet').t
 const CommentsSheet = lazy(() => import('@/components/feed/CommentsSheet').then(m => ({ default: m.CommentsSheet })));
 
 
+function ThemeSwitch() {
+  const { loading, updateSettings } = useSettings();
+  const [saving, setSaving] = useState(false);
+  async function toggle() {
+    const theme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    setSaving(true);
+    applyTheme(theme);
+    try {
+      const { error } = await updateSettings({ theme });
+      if (error) throw error;
+    } catch {
+      toast.error(uiText('Não foi possível sincronizar o tema.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return <Button variant="ghost" size="icon" disabled={loading || saving} onClick={toggle}
+    aria-label={uiText('Alternar entre modo claro e escuro')} className="rounded-full">
+    <Moon className="dark:hidden" /><Sun className="hidden dark:block" />
+  </Button>;
+}
+
 export default function Feed() {
   useUiLocale();
+  const [webSearch, setWebSearch] = useState(false);
+  const webMuxi = window.location.pathname !== '/kosolola-muxi' && import.meta.env.VITE_NATIVE_EVENT !== 'true';
   const navigate = useNavigate();
   const { feedPosts, loading, feedError, loadMoreError, retryLoadMorePosts, fetchFeedPosts, loadMoreFeedPosts, hasMoreFeed, loadingMoreFeed, newPostsCount } = usePosts({ loadDiscovery: false });
   const { fetchActiveAdsForFeed, interleaveAdsInFeed } = useAdvertising();
@@ -128,7 +157,12 @@ export default function Feed() {
       <header className="relative z-50 shrink-0 bg-card border-b border-border safe-top safe-inline">
         <div className="flex items-center justify-between px-3 py-1 mx-auto w-full max-w-[1440px]">
           <YamilookLogo className="feed-logo" size="sm" showTagline={false} animate={false} bgClassName="bg-card" />
+          {webMuxi && <button onClick={() => setWebSearch(true)}
+            className="hidden lg:flex w-2/5 items-center gap-3 rounded-full border bg-muted px-5 py-3 text-muted-foreground hover:text-foreground">
+            <Search size={18} /> {uiText('Pesquisar')} · YAMILOOK
+          </button>}
           <div className="flex items-center gap-0">
+            {webMuxi && <ThemeSwitch />}
             <Button size="icon" aria-label={uiText("Criar publicação")} className="h-11 w-11 rounded-full shrink-0" onClick={() => handleCreateOpenChange(true)}>
               <Plus className="w-5 h-5" />
             </Button>
@@ -150,7 +184,7 @@ export default function Feed() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-full"
+              className={webMuxi ? "hidden" : "h-11 w-11 rounded-full"}
               aria-label={uiText("Pesquisar")}
               onClick={() => navigate('/discover')}
             >
@@ -168,6 +202,7 @@ export default function Feed() {
           </div>
         </div>
       </header>
+      {webSearch && <GlobalSearch open={webSearch} onOpenChange={setWebSearch} />}
 
       {/* New-posts pill (realtime) */}
       {newPostsCount > 0 && (
@@ -203,6 +238,21 @@ export default function Feed() {
           <StatusList />
         </div>
 
+        {webMuxi && <section className="mb-4 rounded-2xl border bg-card p-3">
+          <div className="flex items-center gap-2">
+            <button className="flex flex-1 items-center gap-3 rounded-full bg-muted px-4 py-3 text-left hover:text-primary" onClick={() => handleCreateOpenChange(true)}>
+              <Plus size={20} /> {uiText('O que se passa na tua banda?')}
+            </button>
+            <Button className="rounded-full" variant="ghost" onClick={() => navigate('/live')}>
+              <Radio className="mr-2 text-red-500" size={18} />{uiText('Ao vivo')}
+            </Button>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between lg:hidden">
+            <Button variant="ghost" size="sm" onClick={() => navigate('/kumosi')}><Bluetooth size={16} /> KUMOSI</Button>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/afrofintek-card')}><CreditCard size={16} /> AFROFINTEK CARD</Button>
+            <Button size="icon" variant="ghost" aria-label={uiText("Pesquisar")} onClick={() => setWebSearch(true)}><Search size={18} /></Button>
+          </div>
+        </section>}
         {/* Feed posts */}
         <div className="feed-posts">
           {feedError && (

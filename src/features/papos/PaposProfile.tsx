@@ -131,7 +131,7 @@ type CardWriter = new () => {
     options: { overwrite: false; signal: AbortSignal }): Promise<void>;
 };
 
-function TapCard({ id, name }: { id: string; name: string }) {
+export function TapCard({ id, name }: { id: string; name: string }) {
   const [variant,setVariant] = useState<Variant>('personal');
   const {data,refetch,isFetching,isError} = useQuery({
     queryKey:['afro-card',id],queryFn:()=>cards<Card[]>('list'),retry:false, gcTime:0

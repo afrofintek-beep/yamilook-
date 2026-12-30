@@ -21,15 +21,15 @@ export function FeedSidebar({ activeStreams }: { activeStreams: ActiveStream[] }
       <button
         onClick={() => navigate('/payment-point')}
         aria-label={uiText("Abrir a carteira")}
-        className="group relative block w-full overflow-hidden rounded-2xl bg-gradient-primary p-5 text-left text-white shadow-md transition-transform hover:scale-[1.02]"
+        className="group relative block w-full overflow-hidden rounded-2xl bg-gradient-to-br from-yellow-300 to-amber-500 p-5 text-left text-zinc-950 shadow-md transition-transform hover:scale-[1.02]"
       >
         {/* soft glow + oversized coin motif */}
         <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/15 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-3 -right-1 select-none text-7xl leading-none opacity-20 rotate-12">🪙</div>
         <div className="relative">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/75">Yamilook</div>
+          <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-950">Yamilook</div>
           <div className="mt-0.5 text-3xl font-extrabold tracking-tight drop-shadow-sm">{uiText("KUMBU")}</div>
-          <div className="mt-1 text-xs text-white/85">{uiText("Kumbu é valor")}</div>
+          <div className="mt-1 text-xs text-zinc-950">{uiText("Kumbu é valor")}</div>
           <div className="mt-3 inline-flex items-center gap-1 text-xs font-semibold">{uiText("Abrir a tua carteira")}<ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </div>
         </div>
@@ -39,21 +39,21 @@ export function FeedSidebar({ activeStreams }: { activeStreams: ActiveStream[] }
       <button
         onClick={() => navigate('/live')}
         aria-label={uiText("Ver as bandas ao vivo")}
-        className="group relative block w-full overflow-hidden rounded-2xl bg-gradient-to-br from-red-500 via-red-600 to-red-700 p-5 text-left text-white shadow-md transition-transform hover:scale-[1.02]"
+        className={`group relative block w-full overflow-hidden rounded-2xl p-5 text-left shadow-sm transition-colors ${activeStreams.length ? 'bg-gradient-to-br from-red-600 to-red-800 text-white' : 'border bg-card text-foreground hover:bg-muted'}`}
       >
         {/* soft glow + oversized radio motif */}
         <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/20 blur-2xl" />
         <Radio className="pointer-events-none absolute -bottom-4 -right-3 h-24 w-24 opacity-10 rotate-12" />
         <div className="relative">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/85">
+          {activeStreams.length > 0 && <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/85">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
-            </span>{uiText("Ao vivo")}</div>
+            </span>{uiText("Ao vivo")}</div>}
           <div className="mt-0.5 text-2xl font-extrabold tracking-tight drop-shadow-sm">{uiText("Bandas ao vivo")}</div>
 
           {activeStreams.length === 0 ? (
-            <div className="mt-1 text-xs text-white/85">{uiText("Ninguém ao vivo agora. Sê o primeiro a abrir a tua banda!")}</div>
+            <div className="mt-1 text-sm text-muted-foreground">{uiText("Ninguém ao vivo agora. Sê o primeiro a abrir a tua banda!")}</div>
           ) : (
             <div className="mt-3 space-y-2">
               {activeStreams.slice(0, 3).map((s) => (
@@ -83,7 +83,17 @@ export function FeedSidebar({ activeStreams }: { activeStreams: ActiveStream[] }
         </div>
       </button>
 
-      <p className="text-[10px] text-muted-foreground/50 px-1">{uiText("Yamilook · a vida na tua banda")}</p>
+      <section className="rounded-2xl border bg-card p-4">
+        <h2 className="font-semibold">{uiText("Eventos")}</h2>
+        <button onClick={() => navigate('/reveillon')} className="my-3 flex w-full items-center gap-3 rounded-xl bg-muted p-3 text-left hover:underline">
+          <span className="rounded-lg bg-amber-400 px-2 py-1 text-center font-bold text-black">31<br/>DEZ</span>
+          <span>Réveillon 2027<br/><small>Futungo de Belas</small></span>
+        </button>
+        <button className="flex w-full items-center gap-2 py-2 hover:underline" onClick={() => navigate('/contacts')}>
+          <Users size={18} />{uiText("Contactos")}<ChevronRight size={16} />
+        </button>
+      </section>
+      <p className="text-xs text-muted-foreground px-1">{uiText("Yamilook · a vida na tua banda")}</p>
     </div>
   );
 }
