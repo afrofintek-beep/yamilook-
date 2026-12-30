@@ -118,7 +118,11 @@ for (const base of ['', '/papos-app']) {
       await page.setViewportSize({width,height});
       await mockAccount(page);
       await page.goto(`${base}/papos`);
-      await expect(page.locator('header')).toBeVisible();
+      // The desktop conversation list has its own header below the shared Muxi banner.
+      const banners = page.locator('header');
+      const count = !base && width >= 1024 ? 2 : 1;
+      await expect(banners).toHaveCount(count);
+      for (let i = 0; i < count; i++) await expect(banners.nth(i)).toBeVisible();
       await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute('content','black');
       await simulateInsets(page,insets);
       for (const button of await page.locator('header button').all()) {

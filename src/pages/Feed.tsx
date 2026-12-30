@@ -1,3 +1,5 @@
+import { useMuxiDesktop } from '@/hooks/useMuxiDesktop';
+import { muxiLabels } from '@/i18n/muxi-labels';
 import { Moon, Sun, CreditCard, Bluetooth } from 'lucide-react';
 import { useSettings } from '@/hooks/useSettings';
 import { applyTheme } from '@/lib/theme';
@@ -43,6 +45,7 @@ const CommentsSheet = lazy(() => import('@/components/feed/CommentsSheet').then(
 
 
 function ThemeSwitch() {
+  const labels = muxiLabels(useUiLocale());
   const { loading, updateSettings } = useSettings();
   const [saving, setSaving] = useState(false);
   async function toggle() {
@@ -53,19 +56,19 @@ function ThemeSwitch() {
       const { error } = await updateSettings({ theme });
       if (error) throw error;
     } catch {
-      toast.error(uiText('Não foi possível sincronizar o tema.'));
+      toast.error(labels.themeError);
     } finally {
       setSaving(false);
     }
   }
   return <Button variant="ghost" size="icon" disabled={loading || saving} onClick={toggle}
-    aria-label={uiText('Alternar entre modo claro e escuro')} className="rounded-full">
+    aria-label={labels.toggle} className="rounded-full">
     <Moon className="dark:hidden" /><Sun className="hidden dark:block" />
   </Button>;
 }
 
 export default function Feed() {
-  useUiLocale();
+  const labels = muxiLabels(useUiLocale());
   const [webSearch, setWebSearch] = useState(false);
   const webMuxi = window.location.pathname !== '/kosolola-muxi' && import.meta.env.VITE_NATIVE_EVENT !== 'true';
   const navigate = useNavigate();
@@ -193,7 +196,7 @@ export default function Feed() {
         {webMuxi && <section className="mb-4 rounded-2xl border bg-card p-3">
           <div className="flex items-center gap-2">
             <button className="flex flex-1 items-center gap-3 rounded-full bg-muted px-4 py-3 text-left hover:text-primary" onClick={() => handleCreateOpenChange(true)}>
-              <Plus size={20} /> {uiText('O que se passa na tua banda?')}
+              <Plus size={20} /> {labels.composer}
             </button>
             <Button className="rounded-full" variant="ghost" onClick={() => navigate('/live')}>
               <Radio className="mr-2 text-red-500" size={18} />{uiText('Ao vivo')}
@@ -202,7 +205,7 @@ export default function Feed() {
           <div className="mt-2 flex flex-wrap items-center justify-between lg:hidden">
             <Button variant="ghost" size="sm" onClick={() => navigate('/kumosi')}><Bluetooth size={16} /> KUMOSI</Button>
             <Button variant="ghost" size="sm" onClick={() => navigate('/afrofintek-card')}><CreditCard size={16} /> AFROFINTEK CARD</Button>
-            <Button size="icon" variant="ghost" aria-label={uiText("Pesquisar")} onClick={() => setWebSearch(true)}><Search size={18} /></Button>
+            <Button size="icon" variant="ghost" aria-label={uiText("Pesquisar")} onClick={() => navigate('/discover')}><Search size={18} /></Button>
           </div>
         </section>}
         {/* Feed posts */}
@@ -300,12 +303,13 @@ function MuxiHeader({ webMuxi, setWebSearch, handleCreateOpenChange, activeStrea
   hasActiveStreams: boolean;
 }) {
   const navigate = useNavigate();
+  const desktop = useMuxiDesktop();
   return <>
     {/* Header - Clean, minimal */}
       <header className="relative z-50 shrink-0 bg-card border-b border-border safe-top safe-inline">
         <div className="flex items-center justify-between px-3 py-1 mx-auto w-full max-w-[1440px]">
           <YamilookLogo className="feed-logo" size="sm" showTagline={false} animate={false} bgClassName="bg-card" />
-          {webMuxi && <button onClick={() => setWebSearch(true)}
+          {webMuxi && desktop && <button onClick={() => setWebSearch(true)}
             className="hidden lg:flex w-2/5 items-center gap-3 rounded-full border bg-muted px-5 py-3 text-muted-foreground hover:text-foreground">
             <Search size={18} /> {uiText('Pesquisar')} · YAMILOOK
           </button>}
@@ -329,15 +333,15 @@ function MuxiHeader({ webMuxi, setWebSearch, handleCreateOpenChange, activeStrea
               </div>
             </LivePreviewTooltip>
             <FriendNotificationBell />
-            <Button
+            {!webMuxi && <Button
               variant="ghost"
               size="icon"
-              className={webMuxi ? "hidden" : "h-11 w-11 rounded-full"}
+              className="h-11 w-11 rounded-full"
               aria-label={uiText("Pesquisar")}
               onClick={() => navigate('/discover')}
             >
               <Search className="w-5 h-5" />
-            </Button>
+            </Button>}
             <Button
               variant="ghost"
               size="icon"

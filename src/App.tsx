@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useMuxiDesktop } from '@/hooks/useMuxiDesktop';
 import { useAppSurface } from '@/lib/app-surface';
 import Reveillon, { ResumeReveillon } from "@/features/trusted-invites/Reveillon";
 import { uiText } from '@/i18n/ui-copy';
@@ -351,15 +351,9 @@ const sectionPaths = new Set([
   '/kumosi', '/afrofintek-card', '/afroloc', '/meus-negocios', '/reveillon',
   '/notifications', '/discover', '/payment-point', '/kumbu',
 ]);
-const desktopQuery = '(min-width: 1024px)';
-function subscribeDesktop(change: () => void) {
-  const media = window.matchMedia(desktopQuery);
-  media.addEventListener('change', change);
-  return () => media.removeEventListener('change', change);
-}
 function SectionLayout({ path, children }: { path: string; children: ReactNode }) {
   const surface = useAppSurface();
-  const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(desktopQuery).matches);
+  const desktop = useMuxiDesktop();
   if (desktop && surface === 'yamilook' && import.meta.env.VITE_NATIVE_EVENT !== 'true') {
     return <DesktopSection key={path}>{children}</DesktopSection>;
   }

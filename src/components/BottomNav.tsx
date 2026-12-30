@@ -1,3 +1,5 @@
+import { useMuxiDesktop } from '@/hooks/useMuxiDesktop';
+import { muxiLabels } from '@/i18n/muxi-labels';
 import { Bluetooth, CreditCard, MapPin, Store, CalendarDays } from 'lucide-react';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import KosololaLogo from '@/components/brand/KosololaLogo';
@@ -17,7 +19,8 @@ const navItems = [
 ];
 
 export default function BottomNav({ layout = 'default' }: { layout?: 'default' | 'feed' }) {
-  useUiLocale();
+  const labels = muxiLabels(useUiLocale());
+  const desktop = useMuxiDesktop();
   useTranslation();
   const { pathname } = useLocation();
   const surface = useAppSurface();
@@ -62,12 +65,12 @@ export default function BottomNav({ layout = 'default' }: { layout?: 'default' |
             )}
           </NavLink>
         ))}
-        {layout === 'feed' && surface !== 'papos' && [
+        {layout === 'feed' && surface !== 'papos' && desktop && [
           { to: '/contacts', label: uiText('Contactos'), Icon: Users },
           { to: '/kumosi', label: 'KUMOSI', Icon: Bluetooth },
           { to: '/afrofintek-card', label: 'AFROFINTEK CARD', Icon: CreditCard },
           { to: '/afroloc', label: 'AFROLOC', Icon: MapPin },
-          { to: '/meus-negocios', label: uiText('Negócios'), Icon: Store },
+          { to: '/meus-negocios', label: labels.business, Icon: Store },
           { to: '/reveillon', label: 'Réveillon 2027', Icon: CalendarDays },
         ].map(({to, label, Icon}) => (
           <NavLink key={to} to={to} className="hidden lg:flex items-center rounded-xl">
