@@ -456,6 +456,7 @@ export function CreatePostSheet({ open, initialContent = '', onOpenChange }: Cre
     <Sheet open={open} onOpenChange={value => { if (!isSubmitting) onOpenChange(value); }}>
       <SheetContent
         side="bottom"
+        overlayClassName="muxi-panel-backdrop"
         hideCloseButton
         style={{
           ...viewport.style,
@@ -463,7 +464,7 @@ export function CreatePostSheet({ open, initialContent = '', onOpenChange }: Cre
           height: 'min(640px, calc(var(--group-viewport-height, 100dvh) * 0.9))',
           maxHeight: 'calc(var(--group-viewport-height, 100dvh) - env(safe-area-inset-top, 0px))',
         }}
-        className="rounded-t-3xl p-0 bg-card flex flex-col gap-0 overflow-hidden"
+        className="muxi-panel rounded-t-3xl p-0 bg-card flex flex-col gap-0 overflow-hidden"
         onInteractOutside={(e) => { if (editingVideoIndex !== null || editorGuardRef.current) e.preventDefault(); }}
         onPointerDownOutside={(e) => { if (editingVideoIndex !== null || editorGuardRef.current) e.preventDefault(); }}
         onEscapeKeyDown={(e) => { if (editingVideoIndex !== null || editorGuardRef.current) e.preventDefault(); }}

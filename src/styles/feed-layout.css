@@ -97,11 +97,15 @@
 }
 
 @media (min-width: 1024px) {
-  .feed-shell header > div, .feed-grid { max-width: 1416px; }
+  .feed-shell > header > div, .feed-grid { max-width: 1416px; }
   .feed-logo > div { width: 142px !important; }
   .feed-grid { grid-template-columns: 240px minmax(0, 776px); }
   .feed-column { max-width: 776px; }
-  .feed-primary-nav { width: 240px; inset-inline-start: max(16px, calc(50vw - 520px)); }
+  :root {
+    --muxi-nav-start: max(16px, calc(50vw - 520px));
+    --muxi-column-size: min(776px, calc(100vw - 296px));
+  }
+  .feed-primary-nav { width: 240px; inset-inline-start: var(--muxi-nav-start); }
   .feed-primary-nav > div { gap: 3px; }
   .feed-primary-nav a { font-size: 16px; border-radius: 14px; }
   .feed-primary-nav a[aria-current=page], .feed-primary-nav a[data-feed-current] {
@@ -113,7 +117,10 @@
 }
 @media (min-width: 1280px) {
   .feed-grid { grid-template-columns: 240px minmax(0, 776px) 320px; }
-  .feed-primary-nav { inset-inline-start: max(16px, calc(50vw - 692px)); }
+  :root {
+    --muxi-nav-start: max(16px, calc(50vw - 692px));
+    --muxi-column-size: min(776px, calc(100vw - 640px));
+  }
 }
 
 @media (min-width: 1024px) {
@@ -132,4 +139,20 @@
   .muxi-section .feed-right-rail { position: static; max-height: 100%; }
   .muxi-section .feed-right-rail > div { position: static; }
   body:has(.muxi-section) .app-bottom-nav:not(.feed-primary-nav) { display: none; }
+}
+
+/* Radix mounts these two sheets in body. Keep the side rails visible
+   and preserve the modal focus trap and outside-click dismissal. */
+@media (min-width: 1024px) {
+  body:has([data-web-muxi]) .muxi-panel {
+    inset-inline: calc(var(--muxi-nav-start) + 240px + 24px) auto;
+    top: calc(6rem + env(safe-area-inset-top, 0px));
+    bottom: auto !important;
+    width: var(--muxi-column-size);
+    max-height: calc(100dvh - 7rem - env(safe-area-inset-top, 0px)) !important;
+    border-radius: 16px;
+    border: 1px solid hsl(var(--border));
+    animation: none;
+  }
+  body:has([data-web-muxi]) .muxi-panel-backdrop { background-color: rgb(0 0 0 / .35); }
 }

@@ -49,7 +49,7 @@ test('feed adapts across mobile, tablet, desktop and rotation without losing scr
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const m = await main.boundingBox();
     const n = await nav.boundingBox();
-    expect(m!.width).toBeLessThanOrEqual(680);
+    expect(m!.width).toBeLessThanOrEqual(size.width >= 1024 ? 776 : 680);
     expect(m!.x).toBeGreaterThanOrEqual(0);
     expect(m!.x + m!.width).toBeLessThanOrEqual(size.width);
     if (size.width >= 1024) {
@@ -336,3 +336,47 @@ test('desktop preserves the reading position and loaded pages after renewing the
   expect(Math.abs(await viewport.evaluate(el => el.scrollTop) - scrollBefore)).toBeLessThanOrEqual(2);
   expect(firstPageReads).toBe(readsBefore);
 });
+
+for (const width of [1024, 1280, 1440, 2048]) {
+  test('Muxi header keeps the desktop frame at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockAccount(page);
+    await page.goto('/muxi');
+    const header = page.locator('.feed-shell > header');
+    const column = page.locator('.feed-column');
+    const rail = page.locator('.feed-right-rail');
+    const menu = page.locator('.feed-primary-nav');
+    await expect(menu).toBeVisible();
+    const measure = async () => {
+      const bounds = await Promise.all([header, menu, column, rail].map(el => el.boundingBox()));
+      return bounds.map(box => box && [box.x, box.y, box.width]);
+    };
+    const baseline = await measure();
+    expect(Boolean(baseline[3])).toBe(width >= 1280);
+    const center = baseline[2]!;
+    for (const trigger of [
+      header.getByRole('button', { name: 'Criar publicação' }),
+      header.getByRole('button', { name: /Pesquisar/ }),
+    ]) {
+      await trigger.click();
+      const sheet = page.locator('[role="dialog"].muxi-panel');
+      await expect(sheet).toBeVisible();
+      await expect.poll(async () => {
+        const box = await sheet.boundingBox();
+        return box && [box.x, box.width];
+      }).toEqual([center[0], center[2]]);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+    }
+    for (const [icon, path] of [['.lucide-radio', '/live'], ['.lucide-bell', '/notifications'], ['[aria-label="Abrir conversas"]', '/papos']]) {
+      await header.locator(icon).click();
+      await expect(page).toHaveURL(url => url.pathname === path);
+      await expect(page.locator('.muxi-content')).toBeVisible();
+      await expect(page.locator('.app-bottom-nav:visible')).toHaveCount(1);
+      await expect.poll(measure).toEqual(baseline);
+    }
+    await menu.locator('a[href="/muxi"]').click();
+    await expect(page.locator('.feed-stories')).toBeVisible();
+    await expect.poll(measure).toEqual(baseline);
+  });
+}

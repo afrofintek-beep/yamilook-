@@ -252,7 +252,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="top" className="h-[90dvh] w-full max-w-full overflow-y-auto px-4 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] rounded-b-3xl">
+      <SheetContent side="top" overlayClassName="muxi-panel-backdrop" className="muxi-panel h-[90dvh] w-full max-w-full overflow-y-auto px-4 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] rounded-b-3xl">
         <SheetHeader className="pb-4">
           <SheetTitle>{uiText("Search Messages")}</SheetTitle>
         </SheetHeader>
