@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+import { useAppSurface } from '@/lib/app-surface';
 import Reveillon, { ResumeReveillon } from "@/features/trusted-invites/Reveillon";
 import { uiText } from '@/i18n/ui-copy';
 import {ReleaseInbox} from '@/features/ReleaseCenter';
@@ -337,6 +339,27 @@ function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.Rea
     return <Navigate to={(protectedLocation.pathname.startsWith("/afroloc/acesso/") || protectedLocation.pathname.startsWith("/afroloc/partilhar/") || (protectedLocation.pathname==="/notifications" || protectedLocation.pathname==="/meus-negocios")) ? `/onboarding?next=${encodeURIComponent(protectedLocation.pathname+protectedLocation.search+(protectedLocation.hash==='#njila'?'#njila':''))}` : "/onboarding"} replace />;
   }
   
+  return <SectionLayout path={protectedLocation.pathname}>{children}</SectionLayout>;
+}
+
+const DesktopSection = lazy(() => import('./pages/Feed').then(m => ({ default: m.DesktopSection })));
+const sectionPaths = new Set([
+  '/mokubico', '/academia', '/papos', '/perfil', '/profile', '/contacts',
+  '/kumosi', '/afrofintek-card', '/afroloc', '/meus-negocios', '/reveillon',
+]);
+const desktopQuery = '(min-width: 1024px)';
+function subscribeDesktop(change: () => void) {
+  const media = window.matchMedia(desktopQuery);
+  media.addEventListener('change', change);
+  return () => media.removeEventListener('change', change);
+}
+function SectionLayout({ path, children }: { path: string; children: ReactNode }) {
+  const surface = useAppSurface();
+  const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(desktopQuery).matches);
+  if (desktop && surface === 'yamilook' && import.meta.env.VITE_NATIVE_EVENT !== 'true'
+    && sectionPaths.has(path.replace(/\/+$/, ''))) {
+    return <DesktopSection key={path}>{children}</DesktopSection>;
+  }
   return <>{children}</>;
 }
 
