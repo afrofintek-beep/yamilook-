@@ -1,3 +1,4 @@
+import { Bluetooth, CreditCard, MapPin, Store, CalendarDays } from 'lucide-react';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import KosololaLogo from '@/components/brand/KosololaLogo';
 import { useTranslation } from 'react-i18next';
@@ -54,6 +55,18 @@ export default function BottomNav({ layout = 'default' }: { layout?: 'default' |
                 <span className="leading-none">{label}</span>
               </>
             )}
+          </NavLink>
+        ))}
+        {layout === 'feed' && surface !== 'papos' && [
+          { to: '/contacts', label: uiText('Contactos'), Icon: Users },
+          { to: '/kumosi', label: 'KUMOSI', Icon: Bluetooth },
+          { to: '/afrofintek-card', label: 'AFROFINTEK CARD', Icon: CreditCard },
+          { to: '/afroloc', label: 'AFROLOC', Icon: MapPin },
+          { to: '/meus-negocios', label: uiText('Negócios'), Icon: Store },
+          { to: '/reveillon', label: 'Réveillon 2027', Icon: CalendarDays },
+        ].map(({to, label, Icon}) => (
+          <NavLink key={to} to={to} className="hidden lg:flex items-center rounded-xl">
+            <Icon size={20} className="shrink-0" /><span>{label}</span>
           </NavLink>
         ))}
       </div>
