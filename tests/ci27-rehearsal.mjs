@@ -17,7 +17,7 @@ function testToken(room,sub,publish) {
   const time=Math.floor(Date.now()/1000);
   const content=encode({alg:'HS256',typ:'JWT'})+'.'+encode({
     iss:'devkey',sub,name:sub,nbf:time-10,exp:time+420,
-    video:{room,roomJoin:true,canPublish:publish,canSubscribe:!publish,canPublishData:false}
+    video:{room,roomJoin:true,canPublish:publish,canSubscribe:true,canPublishData:true}
   });
   return content+'.'+createHmac('sha256','secret').update(content).digest('base64url');
 }
