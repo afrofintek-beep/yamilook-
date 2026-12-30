@@ -11,7 +11,10 @@ import type { ActiveStream } from '@/hooks/useActiveStreams';
  * the wallet, no balance exposed) and the bandas that are live right now.
  */
 export function FeedSidebar({ activeStreams }: { activeStreams: ActiveStream[] }) {
-  useUiLocale();
+  const locale = useUiLocale();
+  const openKumbu = locale === 'pt' || locale === 'pt-banda'
+    ? 'Abrir o meu KUMBU'
+    : uiText("Abrir a tua carteira");
   const navigate = useNavigate();
 
   return (
@@ -20,7 +23,7 @@ export function FeedSidebar({ activeStreams }: { activeStreams: ActiveStream[] }
       <WalletAccessGate silent>
       <button
         onClick={() => navigate('/kumbu')}
-        aria-label={`${uiText("Abrir a carteira")} KUMBU`}
+        aria-label={openKumbu}
         className="group relative block w-full overflow-hidden rounded-2xl bg-gradient-to-br from-yellow-300 to-amber-500 p-5 text-left text-zinc-950 shadow-md transition-transform hover:scale-[1.02]"
       >
         {/* soft glow + oversized coin motif */}
@@ -30,7 +33,7 @@ export function FeedSidebar({ activeStreams }: { activeStreams: ActiveStream[] }
           <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-950">Yamilook</div>
           <div className="mt-0.5 text-3xl font-extrabold tracking-tight drop-shadow-sm">{uiText("KUMBU")}</div>
           <div className="mt-1 text-xs text-zinc-950">{uiText("Kumbu é valor")}</div>
-          <div className="mt-3 inline-flex items-center gap-1 text-xs font-semibold">{uiText("Abrir a tua carteira")}<ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+          <div className="mt-3 inline-flex items-center gap-1 text-xs font-semibold">{openKumbu}<ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </div>
         </div>
       </button></WalletAccessGate>
