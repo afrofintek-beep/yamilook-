@@ -340,7 +340,7 @@ function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.Rea
   }
   
   const path = protectedLocation.pathname.replace(/\/+$/, '');
-  return sectionPaths.has(path)
+  return sectionPaths.has(path) || /^\/(call|scheduled-call|chat|mokubico|academia)\/[^/]+$/.test(path) || path === '/calls'
     ? <SectionLayout path={path}>{children}</SectionLayout>
     : <>{children}</>;
 }
@@ -515,7 +515,7 @@ function AnimatedRoutes() {
             {/* Keep the frame inside the provider. Entering a room must not remount it. */}
             <Route path="/banda" element={<SectionLayout path="/banda"><BandaHub /></SectionLayout>} />
             <Route path="/live" element={<SectionLayout path="/live"><LiveHub /></SectionLayout>} />
-            <Route path="/live/:sessionId" element={<Live />} />
+            <Route path="/live/:sessionId" element={<SectionLayout path="/live"><Live /></SectionLayout>} />
           </Route>
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/maguela-login" element={<MaguelaAuthorization />} />

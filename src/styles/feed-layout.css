@@ -185,3 +185,49 @@
   }
   .feed-shell[data-web-muxi] .feed-stories .py-4 { padding-block: 8px; }
 }
+
+@media (min-width: 1024px) {
+  .muxi-modes { border-inline-end: 1px solid hsl(var(--border)); margin-inline-end: 6px; padding-inline-end: 6px; }
+  .muxi-modes [aria-pressed=true] { background: hsl(var(--primary) / .16); }
+  body:has(.muxi-modes[data-view=expanded]) {
+    --muxi-nav-start: max(16px, calc(50vw - 692px));
+    --muxi-column-size: min(1120px, calc(100vw - 296px));
+  }
+  .feed-shell:has(.muxi-modes[data-view=expanded]) .feed-grid {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .feed-shell:has(.muxi-modes:not([data-view=normal])) .feed-column { max-width: none; }
+  .feed-shell:has(.muxi-modes:not([data-view=normal])) .feed-right-rail,
+  body:has(.muxi-modes[data-view=full]) .feed-primary-nav { display: none; }
+  .feed-shell:has(.muxi-modes[data-view=full]) .feed-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+    max-width: none;
+  }
+  .feed-shell:has(.muxi-modes[data-view=full]) .muxi-content {
+    grid-column: 1;
+    border: none;
+    border-radius: 0;
+  }
+  .feed-shell:has(.muxi-modes[data-view=full]) > header { height: 0; border: 0; }
+  .feed-shell:has(.muxi-modes[data-view=full]) > header > div > :not(:has(.muxi-modes)),
+  .feed-shell:has(.muxi-modes[data-view=full]) > header > div > div:has(.muxi-modes) > :not(.muxi-modes) { display: none; }
+  .muxi-modes[data-view=full] {
+    position: fixed;
+    inset-inline-end: 16px;
+    top: 50%;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: 12px;
+    padding: 0;
+    margin: 0;
+    box-shadow: 0 2px 10px #0002;
+  }
+  .muxi-content { --kosolola-height: 100%; }
+  .muxi-content > .min-h-screen.relative { height: 100%; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  body:has(.muxi-modes[data-view=expanded]) .feed-primary-nav { width: 176px; }
+  .feed-shell:has(.muxi-modes[data-view=expanded]) .feed-grid { grid-template-columns: 176px minmax(0,1fr); }
+  body:has(.muxi-modes[data-view=expanded]) .muxi-panel { inset-inline-start: 216px; width: calc(100vw - 232px); }
+}
