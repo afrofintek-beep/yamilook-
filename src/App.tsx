@@ -1,3 +1,4 @@
+import Reveillon, { ResumeReveillon } from "@/features/trusted-invites/Reveillon";
 import { uiText } from '@/i18n/ui-copy';
 import {ReleaseInbox} from '@/features/ReleaseCenter';
 import { NativePushRuntime } from '@/features/native-push/NativePush';
@@ -47,6 +48,7 @@ const Home = lazy(() => import("./pages/Home"));
 const Login = lazy(() => import("./pages/Login"));
 const MaguelaAuthorization = lazy(() => import("./features/maguela-login/Authorization"));
 const Register = lazy(() => import("./pages/Register"));
+const ReveillonProjection = lazy(() => import("./features/mokubico/components/ReveillonProjection"));
 const TrustedInviteRegistration = lazy(() => import("./features/trusted-invites/TrustedInviteRegistration"));
 const ResumeRegistration = lazy(() => import("./pages/ResumeRegistration"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
@@ -484,6 +486,8 @@ function AnimatedRoutes() {
           <Route path="/maguela-login" element={<MaguelaAuthorization />} />
           <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
           {/* Keep the recovery code visible after a trusted account establishes its session. */}
+          <Route path="/reveillon/projeccao" element={<ProtectedRoute><Suspense fallback={null}><ReveillonProjection /></Suspense></ProtectedRoute>} />
+          <Route path="/reveillon" element={<ProtectedRoute><Reveillon /></ProtectedRoute>} />
           <Route path="/convite-confianca" element={<TrustedInviteRegistration />} />
           <Route path="/welcome" element={<PublicRoute><Welcome /></PublicRoute>} />
           <Route path="/app/retomar" element={<PublicRoute><ResumeRegistration /></PublicRoute>} />
@@ -545,6 +549,7 @@ function AppContent() {
       <GlobalMessageNotifier /><NativePushRuntime />
       <GlobalLiveInviteNotifier />
       <GlobalMokubicoSalaInvites />
+      <ResumeReveillon />
       <WalletAccessGate silent><KumbuEarnNotifier /></WalletAccessGate>
       <ThemeSync />
       <AutomaticAccountBackup />
