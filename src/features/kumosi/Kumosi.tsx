@@ -108,7 +108,11 @@ function KumosiBody() {
     let disposed = false; let listener: { remove(): Promise<void> } | undefined;
     if (hasKumosi()) void kumosi.addListener('nearby', e => receive.current(e)).then(h => { if (disposed) void h.remove(); else { listener = h; setListenerReady(true); } }).catch(() => { if (!disposed) setNotice('Bluetooth indisponível. Verifique as permissões ou utilize o QR.'); });
     void refresh().catch(() => { if (!disposed) setNotice('Não foi possível carregar os cartões. Tente novamente.'); });
-    const hidden = () => { if (document.visibilityState === 'hidden') void stop(); };
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') {
+        setPeer(null); setSent(false); setNotice(''); void stop();
+      }
+    };
     document.addEventListener('visibilitychange', hidden);
     return () => { disposed = true; mounted.current = false; void stop(); void listener?.remove(); document.removeEventListener('visibilitychange', hidden); };
   }, [user?.id]);
@@ -205,7 +209,9 @@ function KumosiBody() {
     behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   useEffect(() => { if (scene) reveal(sceneBox.current); }, [scene]);
   useEffect(() => { if (peer) reveal(peerBox.current); }, [peer]);
-  const statusText = waiting ? 'Pedido enviado. Aguarde a aceitação.'
+  const statusText = notice === 'Operação não confirmada. Consulte os pedidos de contacto.' ? notice
+    : already ? (sent ? 'Contacto aceite.' : 'Já são contactos.')
+    : waiting ? 'Pedido enviado. Aguarde a aceitação.'
     : received ? 'Pedidos recebidos' : notice;
   const requestBox = useRef<HTMLElement>(null);
   const firstRequest = !peer && otherRequests[0]?.id;
@@ -262,14 +268,14 @@ function KumosiBody() {
       void kumosi.connect({ id }).catch(() => { if (running.current && seq === epoch.current) { void stop(); setNotice('Não foi possível ler. Tente novamente.'); } });
     }}>{uiText('Ver cartão')} {i+1}</Button>)}</section>}
     {peer && <section ref={peerBox} className="rounded-2xl border p-4 space-y-3"><div className="kumosi-arrive" key={peer.token}><AfroCard side="front" name={peer.display_name || peer.username || ''} label={`AFROFINTEK CARD · @${peer.username}`} /><i className="kumosi-sheen" aria-hidden="true" /></div><h2 className="font-bold">{peer.display_name}</h2><p>@{peer.username}</p>
-      {already ? <p>{uiText('Já são contactos.')}</p> : received ? <>
+      {already ? (sent ? <p>{uiText('Já são contactos.')}</p> : null) : received ? <>
         <p>{uiText('É a pessoa com quem quer ligar-se?')}</p>
         {decision(received)}
       </> : waiting ? <p>{uiText('Pedido enviado. A outra pessoa deve aceitar.')}</p> : <>
         <p>{uiText('É a pessoa com quem quer ligar-se?')}</p>
         <Button disabled={busy} onClick={() => void action(async () => {
           await exchange('request', peer.token);
-          if (mounted.current) setSent(true);
+          if (mounted.current && document.visibilityState === 'visible') setSent(true);
           return { error: null };
         }, 'Pedido enviado. Aguarde a aceitação.')}>{uiText('Confirmar e pedir contacto')}</Button>
       </>}
