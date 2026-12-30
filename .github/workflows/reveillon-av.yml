@@ -16,10 +16,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: In-memory guest admission and quota checks
         run: node tests/guest-check-reveillon.mjs --capacity
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
       - name: Start disposable loopback-only LiveKit
         run: |
           cat > "$RUNNER_TEMP/rtc.yml" <<'YAML'
@@ -31,11 +31,11 @@ jobs:
           YAML
           docker run -d --network host --name ci27-lk \
             -v "$RUNNER_TEMP/rtc.yml:/etc/rtc.yml:ro" \
-            livekit/livekit-server:v1.8.4 --dev --config /etc/rtc.yml --bind 127.0.0.1
+            livekit/livekit-server:latest --dev --config /etc/rtc.yml --bind 127.0.0.1
           curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:7880/ >/dev/null
       - name: Two rooms with synthetic video and audio
         run: node tests/ci27-rehearsal.mjs
       - if: failure()
-        run: docker logs --tail 30 ci27-lk 2>&1 | sed -E 's/eyJ[A-Za-z0-9_=-]+[.][A-Za-z0-9_=-]+[.][A-Za-z0-9_=-]+/[omitted]/g' || true
+        run: docker logs --tail 70 ci27-lk 2>&1 | sed -E 's/eyJ[A-Za-z0-9_=-]+[.][A-Za-z0-9_=-]+[.][A-Za-z0-9_=-]+/[omitted]/g' || true
       - if: always()
         run: docker rm -f ci27-lk || true
