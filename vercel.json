@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": { "pilot/kumosi-automatic-staging": false } },
+  "git": { "deploymentEnabled": { "pilot/kumosi-automatic-staging": false, "pilot/kumosi-contact-flow-staging": false } },
   "rewrites": [
     { "source": "/app/dangereux", "destination": "/app/dangereux/index.html" },
     { "source": "/app/dangereux/", "destination": "/app/dangereux/index.html" },

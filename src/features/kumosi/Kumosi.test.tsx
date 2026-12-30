@@ -137,3 +137,20 @@ it('withdraws a host token returned after the user already stopped', async () =>
  await waitFor(()=>expect(mock.rpc.mock.calls.filter(([,args])=>args.op==='stop').length).toBeGreaterThanOrEqual(3));
  expect(mock.start).not.toHaveBeenCalled();
 });
+
+it('allows rejecting directly on the card without sending or accepting', async () => {
+ mock.incoming = [{ id:'r', receiver_id:'alice', sender_id:'bob', status:'pending' }];
+ mount(); await screen.findByRole('option',{name:'Pessoal'});
+ fireEvent.click(screen.getByText('Procurar por perto'));
+ await waitFor(() => expect(mock.start).toHaveBeenCalled());
+ act(() => mock.listener({kind:'found',id:'device'}));
+ fireEvent.click(await screen.findByText('Ver cartão 1'));
+ act(() => mock.listener({kind:'token',token:other}));
+ await screen.findByText('Bruno');
+ expect(screen.queryByText('Confirmar e pedir contacto')).toBeNull();
+ fireEvent.click(screen.getByText('Recusar'));
+ await screen.findByText('Pedido recusado.');
+ expect(mock.reject).toHaveBeenCalledWith('r');
+ expect(mock.accept).not.toHaveBeenCalled();
+ expect(mock.rpc.mock.calls.some(([,args]) => args.op === 'request')).toBe(false);
+});
