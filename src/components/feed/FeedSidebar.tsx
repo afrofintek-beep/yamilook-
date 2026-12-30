@@ -19,8 +19,8 @@ export function FeedSidebar({ activeStreams }: { activeStreams: ActiveStream[] }
       {/* Wallet pilot access */}
       <WalletAccessGate silent>
       <button
-        onClick={() => navigate('/payment-point')}
-        aria-label={uiText("Abrir a carteira")}
+        onClick={() => navigate('/kumbu')}
+        aria-label={`${uiText("Abrir a carteira")} KUMBU`}
         className="group relative block w-full overflow-hidden rounded-2xl bg-gradient-to-br from-yellow-300 to-amber-500 p-5 text-left text-zinc-950 shadow-md transition-transform hover:scale-[1.02]"
       >
         {/* soft glow + oversized coin motif */}
