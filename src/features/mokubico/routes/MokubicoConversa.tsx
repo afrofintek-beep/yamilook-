@@ -88,7 +88,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
   // (a free Quintal is text-only → no media session at all).
   useEffect(() => {
     if (state === 'ok' && conversa?.status === 'live' && conversa?.media_enabled && !directBusy && !paused) {
-      void room.connect(resumeMic ?? !joinedByInvite.current);
+      void room.connect(resumeMic ?? (!joinedByInvite.current && conversa.title !== 'Réveillon 2027'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, conversa?.status, conversa?.media_enabled, directBusy, paused]);
@@ -175,7 +175,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
                 : mediaStatus}
           </p>
         </div>
-        {isHost && !ended && conversa?.space === 'sala' && (
+        {isHost && !ended && conversa?.space === 'sala' && conversa.title !== 'Réveillon 2027' && (
           <div className="ml-auto flex min-w-0 max-w-full [&>button]:h-auto [&>button]:min-h-10 [&>button]:max-w-full [&>button]:whitespace-normal">
             <MokubicoSalaInviteButton conversaId={id} present={new Set(room.connected ? room.peers.map(peer => peer.id) : [])} />
           </div>
@@ -186,6 +186,8 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
           </Button>
         )}
       </header>
+      {!ended && conversa?.space === 'sala' && conversa.title === 'Réveillon 2027' &&
+        <p className="shrink-0 border-b p-2 text-center text-sm">Sala {id.slice(0,8).toUpperCase()} · A chamada poderá ser projectada no salão.</p>}
 
       {media && !ended && (
         room.error ? (
