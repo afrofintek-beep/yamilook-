@@ -104,7 +104,7 @@
   .feed-primary-nav { width: 240px; inset-inline-start: max(16px, calc(50vw - 520px)); }
   .feed-primary-nav > div { gap: 3px; }
   .feed-primary-nav a { font-size: 16px; border-radius: 14px; }
-  .feed-primary-nav a[aria-current=page], .feed-primary-nav a:first-child {
+  .feed-primary-nav a[aria-current=page], .feed-primary-nav a[data-feed-current] {
     background: hsl(var(--primary) / .15);
     font-weight: 700;
   }
@@ -114,4 +114,22 @@
 @media (min-width: 1280px) {
   .feed-grid { grid-template-columns: 240px minmax(0, 776px) 320px; }
   .feed-primary-nav { inset-inline-start: max(16px, calc(50vw - 692px)); }
+}
+
+@media (min-width: 1024px) {
+  .muxi-section .feed-grid { grid-template-rows: minmax(0, 1fr); }
+  .muxi-content {
+    height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    contain: layout paint;
+  }
+  .muxi-content > :is(.h-screen-safe, .h-screen, .h-dvh) {
+    height: 100% !important;
+    padding-bottom: 0;
+  }
+  .muxi-content > :is(.min-h-screen, .min-h-dvh) { min-height: 100%; }
+  .muxi-section .feed-right-rail { position: static; max-height: 100%; }
+  .muxi-section .feed-right-rail > div { position: static; }
+  body:has(.muxi-section) .app-bottom-nav:not(.feed-primary-nav) { display: none; }
 }

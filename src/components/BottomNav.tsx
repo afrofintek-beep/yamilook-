@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 import { useAppSurface } from "@/lib/app-surface";
 import { createPortal } from "react-dom";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { Home, Flame, GraduationCap, User, Users, Phone, Settings, Wallet } from "lucide-react";
 
 const navItems = [
@@ -19,6 +19,7 @@ const navItems = [
 export default function BottomNav({ layout = 'default' }: { layout?: 'default' | 'feed' }) {
   useUiLocale();
   useTranslation();
+  const { pathname } = useLocation();
   const surface = useAppSurface();
   const items = surface === 'papos' ? [
     { to: '/papos', label: i18n.t('settingsScreen.text1'), Icon: KosololaLogo },
@@ -33,6 +34,7 @@ export default function BottomNav({ layout = 'default' }: { layout?: 'default' |
         {items.map(({ to, label, Icon }) => (
           <NavLink
             key={to}
+            data-feed-current={layout === 'feed' && to === '/muxi' && ['/feed', '/kosolola-muxi'].includes(pathname) || undefined}
             data-wallet={surface === 'papos' && to === '/payment-point' || undefined}
             to={to}
             className={({ isActive }) =>
