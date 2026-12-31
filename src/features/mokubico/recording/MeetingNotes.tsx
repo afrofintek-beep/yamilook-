@@ -30,7 +30,7 @@ export function MeetingNotes({owner,clip}: {owner:string; clip:Clip}) {
   async function run(task:'speech'|'draft'|'save'|'review') {
     if (!grant || busy) return;
     if (task==='speech' && !confirm(uiText("Enviar apenas o áudio à OpenAI para transcrição? O serviço pode ter custos."))) return;
-    if (task==='draft' && !confirm(uiText("Enviar a transcrição à OpenAI para gerar uma nova minuta? A minuta anterior será substituída."))) return;
+    if (task==='draft' && !confirm(uiText("Confirmas que verificaste os nomes, os prazos e as decisões com o áudio? A OpenAI receberá o texto e a nova minuta substituirá a anterior."))) return;
     setError('');
     setBusy(uiText("A guardar…"));
     try {
