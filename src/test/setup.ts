@@ -28,6 +28,8 @@ if (!i18n.isInitialized) {
   });
 }
 
+// Node-only recording tests use native Blob and FormData without a DOM.
+if (typeof window !== "undefined") {
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
@@ -142,4 +144,5 @@ if (!Element.prototype.releasePointerCapture) {
 }
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = vi.fn();
+}
 }

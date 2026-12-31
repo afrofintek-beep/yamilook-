@@ -130,10 +130,11 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     setMicStream(previous => previous?.getAudioTracks()[0] === mic ? previous : mic ? new MediaStream([mic]) : null);
     const speaking = new Set(room.activeSpeakers.map((p) => p.identity));
     const all: Participant[] = [room.localParticipant, ...room.remoteParticipants.values()];
-    setPeers(all.map((p) => {
+    const presenters = new Map(all.filter(p => p.identity.startsWith('screen:')).map(p => [p.identity.slice(7), p]));
+    setPeers(all.filter(p => !p.identity.startsWith('screen:')).map((p) => {
       const camPub = p.getTrackPublication(Track.Source.Camera);
       return {
-        screenTrack: p.getTrackPublication(Track.Source.ScreenShare)?.track,
+        screenTrack: presenters.get(p.identity)?.getTrackPublication(Track.Source.ScreenShare)?.track ?? p.getTrackPublication(Track.Source.ScreenShare)?.track,
         id: p.identity,
         name: p.name || 'Alguém',
         speaking: speaking.has(p.identity),
@@ -142,7 +143,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     }));
   }, []);
 
-  const getToken = useCallback(async (): Promise<{ token: string; url: string } | null> => {
+  const getToken = useCallback(async (screenOnly = false): Promise<{ token: string; url: string } | null> => {
     if (!user || !roomName) return null;
     let { data: { session } } = await supabase.auth.getSession();
     if (session?.expires_at && session.expires_at * 1000 < Date.now() + 5000) {
@@ -150,10 +151,10 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     }
     if (!session?.access_token) return null;
     const { data, error: fnErr } = await supabase.functions.invoke('generate-livekit-token', {
-      body: { roomName, participantName: profile?.display_name || 'User', participantIdentity: user.id, isHost: false },
+      body: { roomName, participantName: profile?.display_name || 'User', participantIdentity: user.id, isHost: false, screenOnly },
       headers: { Authorization: `Bearer ${session.access_token}` },
     });
-    if (fnErr || !data?.token) return null;
+    if (fnErr || !data?.token || (screenOnly && data.screenOnly !== true)) return null;
     return { token: data.token, url: data.url };
   }, [user, profile, roomName]);
 
@@ -236,6 +237,23 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
 
   useEffect(() => leave, [leave]);
 
+  useEffect(() => {
+    if (!connected) return;
+    const resume = () => {
+      const room = roomRef.current;
+      if (!room || document.hidden) return;
+      void room.startAudio().catch(() => {});
+      const mic = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
+      if (mic && micOn && !mic.isMuted && mic.mediaStreamTrack.readyState === 'ended') {
+        void mic.restartTrack().then(() => {
+          if (roomRef.current === room) refreshPeers(room);
+        }).catch(() => setError(uiText("Verifique o microfone.")));
+      }
+    };
+    document.addEventListener('visibilitychange', resume);
+    return () => document.removeEventListener('visibilitychange', resume);
+  }, [connected, micOn, refreshPeers]);
+
   const recoverAudio = async () => {
     const room = roomRef.current;
     if (!room) return;
@@ -245,5 +263,5 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     refreshPeers(room);
   };
 
-  return { liveRoom: connected ? roomRef.current : null, micStream, recoverAudio, connect, leave, toggleMic, toggleCamera, sendMessage, connected, connecting, error, micOn, camOn, peers, messages, reads, avatars, selfId: user?.id ?? '' };
+  return { screenGrant: () => getToken(true), liveRoom: connected ? roomRef.current : null, micStream, recoverAudio, connect, leave, toggleMic, toggleCamera, sendMessage, connected, connecting, error, micOn, camOn, peers, messages, reads, avatars, selfId: user?.id ?? '' };
 }

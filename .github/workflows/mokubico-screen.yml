@@ -1,0 +1,38 @@
+name: MOKUBICO presentation
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mokubico-screen.yml'
+      - 'scripts/kosolola-ios/MokubicoScreen.swift'
+      - 'scripts/kosolola-ios/broadcast.rb'
+      - 'src/features/mokubico/presentation/**'
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: test-key
+      MOKUBICO_SCREEN: '1'
+      MOKUBICO_BROADCAST: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/features/mokubico/
+      - run: ruby -rxcodeproj -e 'puts Xcodeproj::VERSION' || gem install --user-install xcodeproj -v 1.27.0 --no-document
+      - run: bash scripts/prepare-kosolola-ios.sh
+      - name: Compile unsigned app with broadcast extension
+        run: |
+          set -eo pipefail
+          grep -q 'MokubicoScreenPlugin()' ios-kosolola/App/App/AppDelegate.swift
+          xcodebuild -project ios-kosolola/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/moku" -quiet CODE_SIGNING_ALLOWED=NO build
+          test -d "$RUNNER_TEMP/moku/Build/Products/Release-iphoneos/App.app/PlugIns/Broadcast.appex"

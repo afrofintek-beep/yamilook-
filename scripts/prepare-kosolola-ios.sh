@@ -112,3 +112,24 @@ echo 'KOSOLOLA native iOS project generated. Yamilook iOS sources are unchanged.
 if [[ "${KUMOSI_PILOT:-0}" == 1 ]]; then
   python3 scripts/kosolola-ios/identity.py prepare
 fi
+
+# Opt in for the MOKUBICO test build only, independent of KUMOSI signing.
+if [[ "${MOKUBICO_SCREEN:-0}" == 1 && "${KUMOSI_PILOT:-0}" != 1 ]]; then
+  python3 - <<'PY'
+from pathlib import Path
+import plistlib
+p = Path('ios-kosolola/App/App')
+app = p/'AppDelegate.swift'
+marker = 'controller.bridge?.registerPluginInstance(KosololaCallKitPlugin())'
+src = app.read_text()
+assert src.count(marker) == 1
+app.write_text(src.replace(marker,marker+'\n            controller.bridge?.registerPluginInstance(MokubicoScreenPlugin())')+'\n'+Path('scripts/kosolola-ios/MokubicoScreen.swift').read_text())
+plist = p/'Info.plist'
+cfg = plistlib.loads(plist.read_bytes())
+cfg['UIBackgroundModes'] = sorted(set(cfg['UIBackgroundModes']) | {'screen-capture','audio'})
+plist.write_bytes(plistlib.dumps(cfg))
+PY
+  if [[ "${MOKUBICO_BROADCAST:-0}" == 1 ]]; then
+    ruby scripts/kosolola-ios/broadcast.rb
+  fi
+fi

@@ -13,12 +13,14 @@ interface TokenRequest {
   participantName: string;
   participantIdentity: string;
   isHost?: boolean;
+  screenOnly?: boolean;
 }
 
 interface VideoGrant {
   room?: string;
   roomJoin?: boolean;
   canPublish?: boolean;
+  canPublishSources?: string[];
   canSubscribe?: boolean;
   canPublishData?: boolean;
   roomCreate?: boolean;
@@ -138,7 +140,7 @@ serve(async (req) => {
       );
     }
 
-    const { roomName, participantName, participantIdentity, isHost = false }: TokenRequest = await req.json();
+    const { roomName, participantName, participantIdentity, screenOnly = false, isHost = false }: TokenRequest = await req.json();
 
     if (!roomName || !participantName || !participantIdentity) {
       console.error('Missing required fields:', { roomName, participantName, participantIdentity });
@@ -206,26 +208,32 @@ serve(async (req) => {
     // broadcasts stay host-only.
     const canPublish = isCall ? true : isMokubico ? access.media_enabled === true : dbIsHost;
 
+    // The companion publisher must never replace the host's microphone session.
+    if (screenOnly && (!isMokubico || !dbIsHost || !canPublish || sanitizedRoomName !== roomName)) {
+      return new Response(JSON.stringify({ error: 'forbidden' }), { status: 403, headers: corsHeaders });
+    }
     // Create grants based on role
     const grants: ClaimGrants = {
-      identity: secureIdentity,
+      identity: screenOnly ? `screen:${secureIdentity}` : secureIdentity,
       name: participantName,
       video: {
         room: sanitizedRoomName,
         roomJoin: true,
         canPublish, // conversa: everyone talks; live: host only
-        canSubscribe: true, // Everyone allowed in can subscribe/hear
-        canPublishData: true, // Everyone allowed in can send chat messages
-        roomCreate: dbIsHost, // Only the real host can create rooms
+        ...(screenOnly ? { canPublishSources: ["screen_share"] } : {}),
+        canSubscribe: !screenOnly,
+        canPublishData: !screenOnly,
+        roomCreate: !screenOnly && dbIsHost, // Only the real host can create rooms
       },
     };
 
-    const livekitToken = await createLiveKitToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, grants, isCall ? 600 : 6 * 60 * 60);
+    const livekitToken = await createLiveKitToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, grants, screenOnly ? 120 : isCall ? 600 : 6 * 60 * 60);
 
     console.log(`Generated token for ${participantName} (${isHost ? 'host' : 'viewer'}) in room ${sanitizedRoomName} [user: ${userId}]`);
 
     return new Response(
       JSON.stringify({ 
+        screenOnly: !!screenOnly,
         token: livekitToken, 
         url: LIVEKIT_URL,
         roomName: sanitizedRoomName,
