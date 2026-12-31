@@ -17,7 +17,7 @@ function testToken(room,sub,publish) {
   const time=Math.floor(Date.now()/1000);
   const content=encode({alg:'HS256',typ:'JWT'})+'.'+encode({
     iss:'devkey',sub,name:sub,nbf:time-10,exp:time+420,
-    video:{room,roomJoin:true,canPublish:publish,canSubscribe:!publish,canPublishData:false}
+    video:{room,roomJoin:true,canPublish:publish,canSubscribe:true,canPublishData:true}
   });
   return content+'.'+createHmac('sha256','secret').update(content).digest('base64url');
 }
@@ -50,6 +50,7 @@ const app=await build({
     };
     window.startSource=async({url,token,hz,tint})=>{
       const source=new Room({adaptiveStream:false,dynacast:false});
+      window.source=source;
       await source.connect(url,token,{autoSubscribe:false});
       await audio.resume();
       const canvas=document.createElement('canvas');
@@ -108,12 +109,15 @@ const root='http://127.0.0.1:'+server.address().port;
 const palette=['#dd3333','#33dd33','#3333dd','#dddd33','#dd33dd','#33dddd','#eb893b','#973b69'];
 let browser;
 try {
- browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
- const context=await browser.newContext({viewport:{width:1280,height:720}});
+ browser=await chromium.launch({headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
+ const context=await browser.newContext({permissions:['microphone','camera'],viewport:{width:1280,height:720}});
  const publishers=[];
+ context.on('page',p=>p.on('pageerror',e=>console.log(e.name,e.message.slice(0,130))));
  for(let i=0;i<8;i++){const p=await context.newPage();await p.goto(root+'/source');publishers.push(p);}
  async function addSource(index,slot) {
   const p=publishers[index];
+  p.on('console',m=>{if(m.type()==='error'||m.type()==='warning') console.log('publisher',index,m.text().split('http')[0].slice(0,90));});
+  console.log('Joining source',index);
   await p.evaluate(a=>window.startSource(a),{url:endpoint,token:testToken(media[slot],'test-'+index,true),hz:400+index*150,tint:palette[index]});
  }
  const desk=await context.newPage();
@@ -133,8 +137,10 @@ try {
   assert.equal(media[selected],name);
   return {data:{token:testToken(name,'operator',false),url:endpoint}};
  });
+ desk.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log('desk',m.text().split('http')[0].slice(0,100));});
  await desk.goto(root+'/booth');
  async function show(slot,indices) {
+  console.log('Viewing',groups[slot].code);
   await desk.bringToFront();
   await desk.getByText('Sala '+groups[slot].code,{exact:true}).locator('..').getByRole('button').click();
   await desk.getByRole('button',{name:'Projectar em ecrã inteiro'}).click({timeout:25000});
