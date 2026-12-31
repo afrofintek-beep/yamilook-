@@ -55,6 +55,8 @@ export default function Reveillon({proof,embedded=false,saved=true}:{
 }) {
   const {user} = useAuth();
   const uid = user?.id;
+  const {search} = useLocation();
+  const direct = !embedded && search === '?sala=1';
   const [pack,setPack]=useState<{uid:string;data:Pack}|null>(null);
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
@@ -64,13 +66,29 @@ export default function Reveillon({proof,embedded=false,saved=true}:{
     if (!uid) return;
     let active=true;
     setPack(null);setBusy(true);setMessage('A consultar os teus acessos…');
+    if (direct) {
+      setMessage('A abrir a tua sala do Réveillon…');
+      // Defer one microtask so a cancelled StrictMode mount cannot open twice.
+      void Promise.resolve().then(async()=>{
+        if (!active) return;
+        if ((await supabase.auth.getSession()).data.session?.user.id!==uid || !active) throw Error();
+        const result = await receive(null,true);
+        if (!active) return;
+        if ((await supabase.auth.getSession()).data.session?.user.id!==uid || !active) throw Error();
+        if (!result.room || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(result.room)) throw Error();
+        window.location.replace('/mokubico/conversa/'+result.room);
+      }).catch(()=>{
+        if (active) setMessage('Não foi possível abrir a sala. Confirma que activaste os cinco acessos na mesma conta e que não tens outra chamada em curso.');
+      }).finally(()=>{if(active) setBusy(false);});
+      return ()=>{active=false;};
+    }
     void receive(proof || pending(),false).then(result=>{
       if (active) { setPack({uid,data:result});setMessage(''); }
     }).catch(()=>{
       if (active) setMessage('Não foi possível consultar os acessos. Volta ao Guest Check no mesmo telemóvel ou fala com a recepção. Não precisas de criar outra conta.');
     }).finally(()=>{if(active) setBusy(false);});
     return ()=>{active=false;};
-  },[uid,proof,attempt]);
+  },[uid,proof,attempt,direct]);
   async function enter() {
     if (!uid || busy) return;
     setBusy(true);
@@ -99,6 +117,7 @@ export default function Reveillon({proof,embedded=false,saved=true}:{
   return <section className="mx-auto max-w-lg space-y-4 rounded-2xl border p-5">
     <h2 className="text-xl font-semibold">Réveillon 2027 · MOKUBICO</h2>
     <p role="status" className="text-sm">{message}</p>
+    {direct && !busy && <p><Link to="/reveillon" className="underline">Consultar os meus acessos</Link> · <a href="https://events.afrofintek.com/checkin/" rel="noreferrer" className="underline">Guest Check</a></p>}
     {!data && uid && !busy && <Button type="button" onClick={()=>retry(n=>n+1)}>Tentar novamente</Button>}
     {data && <><p>Os teus cinco acessos digitais estão disponíveis. Cada ligação serve para uma pessoa e não dá entrada na festa.</p>
       <p className="text-sm">O sexto acesso pertence à equipa de projecção. A chamada poderá aparecer na tela do salão. Entras com a câmara e o microfone desligados.</p>
