@@ -31,7 +31,8 @@ async function receive(proof: string|null,open: boolean) {
     rpc: (name:'ci27_receive',args:{p_proof:string|null;p_open:boolean}) => Promise<{data:Pack|null;error:unknown}>;
   };
   const { data, error } = await client.rpc('ci27_receive',{p_proof:proof,p_open:open});
-  if (error || !data || data.tickets?.length !== 5 || data.venue !== 'reserved') throw Error();
+  if (error) throw error;
+  if (!data || data.tickets?.length !== 5 || data.venue !== 'reserved') throw Error();
   if (proof && proof===pending()) rememberGuestProof(null);
   return data;
 }
@@ -50,13 +51,25 @@ export function ResumeReveillon() {
   return null;
 }
 
+function explain(error:unknown) {
+  const code=(error as {message?:string}|null)?.message;
+  switch(code){
+    case 'guest_check_required': return 'Falta associar o Guest Check a esta conta. No mesmo separador, abre o Guest Check, mostra a referência à recepção e toca em «Verificar confirmação». Depois escolhe a opção para quem já tem conta.';
+    case 'different_guest': return 'Esta conta já está associada a outro convite. Confirma a conta com a recepção.';
+    case 'another_live_room': return 'Já tens uma sala aberta. Encerra-a no MOKUBICO e tenta novamente.';
+    case 'event_unavailable': return 'A campanha não está disponível para esta conta. Confirma com a recepção.';
+    case 'quota_unavailable': case 'incomplete_batch': return 'A recepção precisa de verificar os teus acessos. Não cries outra conta.';
+    default: return 'Não foi possível concluir o pedido. Verifica a ligação à Internet e tenta novamente.';
+  }
+}
+
 export default function Reveillon({proof,embedded=false,saved=true}:{
   proof?:string|null;embedded?:boolean;saved?:boolean
 }) {
   const {user} = useAuth();
   const uid = user?.id;
   const {search} = useLocation();
-  const direct = !embedded && search === '?sala=1';
+  const direct = !embedded && (search === '?sala=1' || (!!proof && search === '?lang=pt&sala=1'));
   const [pack,setPack]=useState<{uid:string;data:Pack}|null>(null);
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
@@ -72,20 +85,27 @@ export default function Reveillon({proof,embedded=false,saved=true}:{
       void Promise.resolve().then(async()=>{
         if (!active) return;
         if ((await supabase.auth.getSession()).data.session?.user.id!==uid || !active) throw Error();
+        const confirmation=proof || pending();
+        if (confirmation) {
+          // Keep activation even if the room is temporarily unavailable.
+          await receive(confirmation,false);
+          if (!active || (await supabase.auth.getSession()).data.session?.user.id!==uid) return;
+          if (!active) return;
+        }
         const result = await receive(null,true);
         if (!active) return;
         if ((await supabase.auth.getSession()).data.session?.user.id!==uid || !active) throw Error();
         if (!result.room || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(result.room)) throw Error();
         window.location.replace('/mokubico/conversa/'+result.room);
-      }).catch(()=>{
-        if (active) setMessage('Não foi possível abrir a sala. Confirma que activaste os cinco acessos na mesma conta e que não tens outra chamada em curso.');
+      }).catch(error=>{
+        if (active) setMessage(explain(error));
       }).finally(()=>{if(active) setBusy(false);});
       return ()=>{active=false;};
     }
     void receive(proof || pending(),false).then(result=>{
       if (active) { setPack({uid,data:result});setMessage(''); }
-    }).catch(()=>{
-      if (active) setMessage('Não foi possível consultar os acessos. Volta ao Guest Check no mesmo telemóvel ou fala com a recepção. Não precisas de criar outra conta.');
+    }).catch(error=>{
+      if (active) setMessage(explain(error));
     }).finally(()=>{if(active) setBusy(false);});
     return ()=>{active=false;};
   },[uid,proof,attempt,direct]);
@@ -117,7 +137,7 @@ export default function Reveillon({proof,embedded=false,saved=true}:{
   return <section className="mx-auto max-w-lg space-y-4 rounded-2xl border p-5">
     <h2 className="text-xl font-semibold">Réveillon 2027 · MOKUBICO</h2>
     <p role="status" className="text-sm">{message}</p>
-    {direct && !busy && <p><Link to="/reveillon" className="underline">Consultar os meus acessos</Link> · <a href="https://events.afrofintek.com/checkin/" rel="noreferrer" className="underline">Guest Check</a></p>}
+    {!embedded && !busy && !data && <p><Button asChild><a href={direct?'https://events.afrofintek.com/checkin/?sala=1':'https://events.afrofintek.com/checkin/'} rel="noreferrer">Abrir Guest Check</a></Button>{direct && <> · <Link to="/reveillon" className="underline">Consultar os meus acessos</Link></>}</p>}
     {!data && uid && !busy && <Button type="button" onClick={()=>retry(n=>n+1)}>Tentar novamente</Button>}
     {data && <><p>Os teus cinco acessos digitais estão disponíveis. Cada ligação serve para uma pessoa e não dá entrada na festa.</p>
       <p className="text-sm">O sexto acesso pertence à equipa de projecção. A chamada poderá aparecer na tela do salão. Entras com a câmara e o microfone desligados.</p>
