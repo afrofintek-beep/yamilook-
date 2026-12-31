@@ -1,3 +1,4 @@
+import BenvindoFive from '@/components/settings/BenvindoFive';
 import CallChecks from '@/features/papos/CallChecks';
 import { supportsVibration, testPulse } from '@/lib/vibration';
 import { NativePushSettings } from '@/features/native-push/NativePush';
@@ -14,7 +15,7 @@ import { genderCtx } from '@/lib/i18n-gender';
 import { canUsePaidPromotions } from '@/lib/paid-promotions';
 import React, { useState, useCallback } from 'react';
 import { VISIBILITY_OPTIONS } from '@/lib/visibility-options';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -134,6 +135,7 @@ const getLanguageFlag = (code: string): string => {
 };
 
 export default function Settings() {
+  const eventSearch = useLocation().search;
   useUiLocale();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
@@ -363,6 +365,7 @@ export default function Settings() {
   );
 
 
+  if (user && new URLSearchParams(eventSearch).get('evento') === 'benvindo2027') return <BenvindoFive key={user.id} />;
   return (
     <div className="h-screen-safe overflow-hidden pb-[env(safe-area-inset-bottom,0px)] bg-background flex flex-col">
       {/* Header */}
