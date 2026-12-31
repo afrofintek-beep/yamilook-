@@ -3,6 +3,7 @@ import {communityReturn} from '../academia/community-links';
 import {maguelaLoginReturn} from '../maguela-login/request';
 export function afrolocReturn(search:string){
  const next=new URLSearchParams(search).get('next')||'';
+ if(next === '/reveillon?sala=1') return next;
  const maguela=maguelaLoginReturn(next);
  if(maguela) return maguela;
  const sharedAddress=next.match(/^\/afroloc\/partilhar\/([A-Za-z0-9-]+)$/);
