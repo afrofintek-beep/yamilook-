@@ -1,3 +1,4 @@
+import { processMeeting, minutesReady } from './service';
 import { useEffect, useRef, useState } from 'react';
 import { type Room } from 'livekit-client';
 import { toast } from 'sonner';
@@ -13,9 +14,19 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
   const control = useRef<ReturnType<typeof session> | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [mode, setMode] = useState<Mode>('audio');
+  const [enabled, setEnabled] = useState(false);
+  const [ai, setAi] = useState(false);
+  const [voting, setVoting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const host = room?.localParticipant.identity === hostId;
+  useEffect(() => {
+    let active = true;
+    setAi(false);
+    setEnabled(false);
+    if (host && room) void minutesReady().then(ok => { if (active) setEnabled(ok); });
+    return () => { active = false; };
+  }, [host,room]);
   useEffect(() => {
     setView(null);
     if (!room || !hostId) return;
@@ -25,16 +36,16 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
       if (reason === 'changed') toast.info(uiText("A sala mudou. Para gravar é necessária nova autorização."));
       if (reason === 'expired') toast.info(uiText("O pedido expirou ou perdeu-se a confirmação de um participante."));
       if (reason === 'failed') toast.error(uiText("Gravação interrompida. Verifica a ligação, o microfone e a compatibilidade do dispositivo."));
-    }, async (id, result) => {
+    }, async (id, result, grant) => {
       setSaving(true);
       try {
         const blob = await result;
         if (!blob?.size) return void toast.error(uiText("Não foi possível obter a gravação."));
-        const stored = await saveClip(hostId, { id, title, date: Date.now(), blob });
+        const stored = await saveClip(hostId, { id, title, grant, date: Date.now(), blob });
         if (stored) toast.success(uiText("Guardada em MOKUBICO → As minhas gravações."));
         else toast.warning(uiText("Sem armazenamento. Descarrega já em As minhas gravações antes de fechar."));
       } finally { setSaving(false); }
-    });
+    }, processMeeting);
     control.current = controller;
     return () => { control.current = null; controller.dispose(); };
   }, [room, hostId, title, start, stop, update, pause]);
@@ -55,9 +66,14 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
             <option value="video">{uiText("Áudio e vídeo")}</option>
             {sharing && <option value="full">{uiText("Áudio, vídeo e ecrã")}</option>}
           </select>
+          {enabled && <label className="flex items-center gap-2 p-1">
+            <input type="checkbox" checked={ai} onChange={e => setAi(e.target.checked)}/>
+            {uiText("Pedir transcrição e acta por IA")}
+          </label>}
+          {ai && <p>{uiText("O áudio e o texto poderão ser enviados à OpenAI com autorização de todos. Usa Parar e guardar para permitir o processamento.")}</p>}
           <button className={button} disabled={count < 2 || choosing} onClick={() => {
             unlockCallAudio();
-            control.current?.request(selected);
+            control.current?.request(selected, enabled && ai);
           }}><span className="text-red-500">● </span>{uiText("Gravar")}</button>
         </>}
       {(sharing || canShare) && <button className={button} disabled={choosing} onClick={async () => {
@@ -75,11 +91,15 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
   const label = view.mode === 'audio' ? uiText("Apenas áudio") :
     view.mode === 'video' ? uiText("Áudio e vídeo") : uiText("Áudio, vídeo e ecrã");
   return <div className={bar + (pending ? ' bg-secondary' : ' bg-red-700 text-white')} role="region" aria-label={uiText("Gravação")}>
+    {view.ai && <p className="font-semibold">{uiText("IA · O anfitrião poderá enviar o áudio e a transcrição à OpenAI para preparar a acta.")}</p>}
     {pending ? <>
       <p role="status">{label} · {uiText("A cópia fica no dispositivo do anfitrião.")} {host ?
         uiText("A aguardar autorizações · 60 s") + ' (' + view.waiting + ')' :
         view.accepted ? uiText("A aguardar os restantes participantes.") : uiText("Autoriza a gravação?")}</p>
-      {!host && !view.accepted && <button className={button} onClick={() => control.current?.accept()}>{uiText("Aceitar gravação")}</button>}
+      {!host && !view.accepted && <button className={button} disabled={voting} onClick={async () => {
+        setVoting(true);
+        try { await control.current?.accept(); } finally { setVoting(false); }
+      }}>{view.ai ? uiText("Autorizar gravação e IA") : uiText("Aceitar gravação")}</button>}
     </> : <>
       <strong role="status">● {view.phase === 'paused' ? uiText("Em pausa") : uiText("A gravar")} · {label}</strong>
       {host && <button className={button} onClick={() => control.current?.pause()}>

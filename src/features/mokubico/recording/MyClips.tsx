@@ -1,3 +1,4 @@
+import { MeetingNotes } from './MeetingNotes';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { uiText } from '@/i18n/ui-copy';
@@ -24,6 +25,7 @@ function Player({ owner, clip }: { owner: string; clip: Clip }) {
         }
       }}>{uiText("Apagar")}</button>
     </div>
+    <MeetingNotes owner={owner} clip={clip}/>
   </article>;
 }
 

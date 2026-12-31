@@ -1,10 +1,12 @@
+import type { Permission } from './meeting';
 import { RoomEvent, type Room, type RemoteParticipant } from 'livekit-client';
 import type { useCallRecorder } from '@/hooks/useCallRecorder';
 import { inputs, modes, roster, type Mode } from './media';
 
 const topic = 'mokubico.record.v1';
+const aiTopic = 'mokubico.record.ai.v1';
 type Phase = 'pending' | 'recording' | 'paused';
-export type View = { mode: Mode; phase: Phase; accepted: boolean; waiting: number };
+export type View = { ai: boolean; mode: Mode; phase: Phase; accepted: boolean; waiting: number };
 type Session = View & { id: string; group: string; deadline: number; seen: Map<string, number> };
 type Reason = 'expired' | 'changed' | 'failed' | 'stopped' | 'refused';
 type Recorder = ReturnType<typeof useCallRecorder>;
@@ -13,18 +15,23 @@ type Recorder = ReturnType<typeof useCallRecorder>;
 // Only use the sender supplied by LiveKit. Never read a user ID from the payload.
 export function session(room: Room, hostId: string, recorder: Recorder,
   render: (view: View | null, reason?: Reason) => void,
-  save: (id: string, data: Promise<Blob | null>) => void) {
+  save: (id: string, data: Promise<Blob | null>, grant?: Permission) => void,
+  vote?: (grant: Permission, action: 'allow' | 'withdraw') => Promise<string>) {
   const host = room.localParticipant.identity === hostId;
   let current: Session | null = null;
   let lastSent = 0;
   const seenIds = new Set<string>();
+  function grant(s: Session): Permission {
+    return { room: room.name, recording: s.id,
+      members:[room.localParticipant.identity, ...room.remoteParticipants.keys()].sort() };
+  }
   function show(s: Session) {
-    render({ mode: s.mode, phase: s.phase, accepted: s.accepted, waiting: room.remoteParticipants.size - s.seen.size });
+    render({ ai:s.ai, mode: s.mode, phase: s.phase, accepted: s.accepted, waiting: room.remoteParticipants.size - s.seen.size });
   }
   function send(s: Session, action: string) {
     const bytes = new TextEncoder().encode(JSON.stringify({ id: s.id, mode: s.mode, action }));
     lastSent = Date.now();
-    void room.localParticipant.publishData(bytes, { topic, reliable: true,
+    void room.localParticipant.publishData(bytes, { topic:s.ai ? aiTopic : topic, reliable: true,
       destinationIdentities: host ? undefined : [hostId] }).catch(() => {
       if (current === s) end('failed', false);
     });
@@ -33,13 +40,15 @@ export function session(room: Room, hostId: string, recorder: Recorder,
     const s = current;
     if (!s) return;
     current = null;
-    if (host && s.phase !== 'pending') save(s.id, recorder.stop());
+    if (host && s.phase !== 'pending') save(s.id, recorder.stop(),
+      s.ai && reason==='stopped' && s.group===roster(room) && room.state==='connected' ? grant(s) : undefined);
+    if (!host && notify && s.ai && s.accepted) void vote?.(grant(s),'withdraw').catch(() => {});
     if (notify) send(s, host ? 'stop' : 'no');
     render(null, reason);
   }
-  function begin(id: string, mode: Mode): Session {
+  function begin(id: string, mode: Mode, ai: boolean): Session {
     seenIds.add(id);
-    const s: Session = { id, mode, group: roster(room), phase: 'pending', accepted: host,
+    const s: Session = { ai, id, mode, group: roster(room), phase: 'pending', accepted: host,
       deadline: Date.now() + 60000, seen: new Map(), waiting: room.remoteParticipants.size };
     current = s;
     show(s);
@@ -71,16 +80,16 @@ export function session(room: Room, hostId: string, recorder: Recorder,
     } catch { end('failed'); }
   }
   function receive(data: Uint8Array, peer?: RemoteParticipant, _kind?: unknown, channel?: string) {
-    if (channel !== topic || !peer || data.length > 512 || room.remoteParticipants.get(peer.identity)?.sid !== peer.sid) return;
+    if ((channel !== topic && channel !== aiTopic) || !peer || data.length > 512 || room.remoteParticipants.get(peer.identity)?.sid !== peer.sid) return;
     let msg;
     try { msg = JSON.parse(new TextDecoder().decode(data)); } catch { return; }
     if (!msg || typeof msg.id !== 'string' || !msg.id || !modes.includes(msg.mode)) return;
     const s = current;
     if (!host && peer.identity === hostId && msg.action === 'ask' && !s && !seenIds.has(msg.id)) {
-      begin(msg.id, msg.mode);
+      begin(msg.id, msg.mode, channel===aiTopic);
       return;
     }
-    if (!s || msg.id !== s.id || msg.mode !== s.mode || !valid(s)) return;
+    if (!s || (channel===aiTopic)!==s.ai || msg.id !== s.id || msg.mode !== s.mode || !valid(s)) return;
     if (host) {
       if (msg.action === 'no') return end('refused');
       if (msg.action !== 'yes') return;
@@ -118,13 +127,26 @@ export function session(room: Room, hostId: string, recorder: Recorder,
   for (const event of events) room.on(event, media);
   room.on(RoomEvent.DataReceived, receive);
   return {
-    request(mode: Mode) {
+    request(mode: Mode, ai=false) {
       if (!host || current || !room.remoteParticipants.size || room.state !== 'connected') return;
-      send(begin(crypto.randomUUID(), mode), 'ask');
+      send(begin(crypto.randomUUID(), mode, ai), 'ask');
     },
-    accept() {
+    async accept() {
       const s = current;
       if (!s || host || s.phase !== 'pending' || !valid(s)) return;
+      if (s.ai) {
+        const permission = grant(s);
+        try {
+          if (!vote || await vote(permission,'allow') !== 'ok') throw new Error('consent');
+        } catch {
+          if (s === current) end('failed');
+          return;
+        }
+        if (!valid(s)) {
+          void vote(permission,'withdraw').catch(() => {});
+          return;
+        }
+      }
       s.accepted = true;
       show(s);
       send(s, 'yes');
@@ -137,14 +159,16 @@ export function session(room: Room, hostId: string, recorder: Recorder,
       show(s);
       send(s, s.phase);
     },
-    stop: () => end(),
+    stop: () => {
+      if (current && valid(current)) end();
+    },
     dispose() {
       clearInterval(timer);
       if (typeof window !== 'undefined') window.removeEventListener('pagehide', changed);
       for (const event of boundaries) room.off(event, changed);
       for (const event of events) room.off(event, media);
       room.off(RoomEvent.DataReceived, receive);
-      end();
+      end('changed');
     },
   };
 }

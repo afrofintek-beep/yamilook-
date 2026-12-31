@@ -1,4 +1,5 @@
-export type Clip = { id: string; title: string; date: number; blob: Blob };
+import type { Notes, Permission } from './meeting';
+export type Clip = { id: string; title: string; date: number; blob: Blob; grant?: Permission; notes?: Notes };
 export const changed = 'mokubico:clips';
 const fallback = new Map<string, Clip[]>();
 
@@ -39,5 +40,26 @@ export async function removeClip(owner: string, clip: Clip) {
   const temp = fallback.get(owner) ?? [];
   if (temp.includes(clip)) fallback.set(owner, temp.filter(c => c !== clip));
   else await transaction(owner, s => s.delete(clip.id));
+  window.dispatchEvent(new Event(changed));
+}
+
+// Update only an existing clip. An in-flight response must never undo deletion.
+export async function saveNotes(owner: string, id: string, notes: Notes) {
+  const temp = fallback.get(owner)?.find(c => c.id === id);
+  if (temp) temp.notes = notes;
+  else {
+    let found = false;
+    await transaction(owner, store => {
+      const read = store.get(id);
+      read.onsuccess = () => {
+        if (read.result?.grant) {
+          found = true;
+          store.put({...read.result,notes});
+        }
+      };
+      return read;
+    });
+    if (!found) throw new Error('missing');
+  }
   window.dispatchEvent(new Event(changed));
 }
