@@ -9,7 +9,7 @@ import { session, type View } from './session';
 import { saveClip } from './archive';
 import type { Mode } from './media';
 
-export function useGroupRecording(room: Room | null, hostId: string, title: string, count: number, sharing: boolean) {
+export function useGroupRecording(room: Room | null, hostId: string, title: string, count: number, sharing: boolean, presenting = false, content?: () => React.ReactNode) {
   const { start, stop, update, pause } = useCallRecorder();
   const control = useRef<ReturnType<typeof session> | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -54,9 +54,10 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
   const button = 'min-h-10 rounded-full border px-3 font-semibold disabled:opacity-50';
   const bar = 'flex shrink-0 flex-wrap items-center justify-center gap-2 border-b p-2 text-xs';
   if (!view) {
-    if (!host) return null;
+    if (!host) return <>{content?.()}</>;
     const canShare = !!navigator.mediaDevices?.getDisplayMedia;
     const selected = mode === 'full' && !sharing ? 'video' : mode;
+    const companion = room.remoteParticipants?.has('screen:' + hostId);
     return <div className={bar}>
       {saving ? <span role="status">{uiText("A guardar gravação…")}</span> :
         typeof MediaRecorder === 'undefined' ? <span>{uiText("Este dispositivo não suporta gravação.")}</span> : <>
@@ -71,12 +72,14 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
             {uiText("Pedir transcrição e acta por IA")}
           </label>}
           {ai && <p>{uiText("O áudio e o texto poderão ser enviados à OpenAI com autorização de todos. Usa Parar e guardar para permitir o processamento.")}</p>}
-          <button className={button} disabled={count < 2 || choosing} onClick={() => {
+          <button className={button} disabled={count < 2 || choosing || companion || (presenting && !sharing)} onClick={() => {
             unlockCallAudio();
             control.current?.request(selected, enabled && ai);
           }}><span className="text-red-500">● </span>{uiText("Gravar")}</button>
         </>}
-      {(sharing || canShare) && <button className={button} disabled={choosing} onClick={async () => {
+      {content?.()}
+      {companion && <span>Gravação indisponível durante a apresentação nativa.</span>}
+      {!presenting && !companion && (sharing || canShare) && <button className={button} disabled={choosing} onClick={async () => {
         setChoosing(true);
         try {
           await room.localParticipant.setScreenShareEnabled(!sharing, { audio: false });
@@ -105,7 +108,8 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
       {host && <button className={button} onClick={() => control.current?.pause()}>
         {view.phase === 'paused' ? uiText("Retomar") : uiText("Pausar")}</button>}
     </>}
-    {host && sharing && <button className={button} onClick={() => {
+    {presenting && content?.()}
+    {host && !presenting && sharing && <button className={button} onClick={() => {
       void room.localParticipant.setScreenShareEnabled(false).catch(() => toast.error(uiText("Não foi possível parar a partilha.")));
     }}>{uiText("Parar partilha")}</button>}
     <button className={button} onClick={() => control.current?.stop()}>

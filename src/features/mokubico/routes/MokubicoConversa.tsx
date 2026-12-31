@@ -1,3 +1,4 @@
+import { usePresentation } from '../presentation/usePresentation';
 import { useGroupRecording } from '../recording/useGroupRecording';
 import { EmojiInput } from '@/components/chat/EmojiTextField';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
@@ -45,13 +46,16 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
   const [conversa, setConversa] = useState<ConversaInfo | null>(null);
   const [text, setText] = useState('');
   const messagesViewportRef = useRef<HTMLDivElement>(null);
+  const [dockLeft, setDockLeft] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
   const isHost = !!conversa && conversa.host_id === user?.id;
   const room = useMokubicoRoom(state === 'ok' ? id : null, conversa?.livekit_room_name ?? null, !minimized && !expanded);
   const screen = room.connected ? room.peers.find(peer => peer.id === conversa?.host_id)?.screenTrack : undefined;
+  const presentation = usePresentation(conversa?.status === 'live' ? room.liveRoom : null,
+    conversa?.host_id ?? '', !!screen, room.screenGrant);
   const recording = useGroupRecording(conversa?.status === 'live' ? room.liveRoom : null,
-    conversa?.host_id ?? '', conversa?.title ?? 'MOKUBICO', room.peers.length, !!screen);
+    conversa?.host_id ?? '', conversa?.title ?? 'MOKUBICO', room.peers.length, !!screen, presentation.active, () => presentation.controls);
   const directBusy = useActiveCall()?.mediaBusy;
   const [paused, setPaused] = useState(false);
   const [resumeMic, setResumeMic] = useState<boolean | null>(null);
@@ -65,7 +69,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
     window.addEventListener('yamilook:direct-media', pause);
     return () => window.removeEventListener('yamilook:direct-media', pause);
   }, [room.connected, room.connecting, room.micOn, room.leave]);
-  const remotePreview = room.connected ? room.peers.find((peer) => peer.id !== room.selfId) : undefined;
+  const remotePreview = room.connected ? room.peers.find((peer) => peer.id !== room.selfId && peer.videoTrack) : undefined;
   const showExpanded = expanded && room.connected && conversa?.status === 'live';
 
   useEffect(() => {
@@ -125,12 +129,15 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
   const leave = () => { onPin(undefined); room.leave(); navigate(`/mokubico/${conversa?.space ?? ''}`); };
 
   if (minimized && directBusy) return null;
-  if (minimized) return <aside className="fixed right-3 top-[max(1rem,env(safe-area-inset-top))] z-[80] max-h-[80dvh] overflow-y-auto max-w-48 rounded-xl border bg-background p-2 shadow-lg">
-    {recording}
-    {remotePreview?.videoTrack && <VideoTrack track={remotePreview.videoTrack} className="h-24 w-full rounded-lg object-cover" />}
+  if (minimized) return <aside aria-label={uiText("Chamada minimizada")} className={cn(dockLeft ? 'left-3' : 'right-3', "fixed top-[max(1rem,env(safe-area-inset-top))] z-[80] max-h-[80dvh] overflow-y-auto w-48 rounded-xl border bg-background p-2 shadow-lg")}>
+    <button className="min-h-10 w-full text-xs" onClick={() => setDockLeft(v => !v)}>
+      {dockLeft ? 'Mover para a direita →' : '← Mover para a esquerda'}
+    </button>
+    {screen && !isHost ? <VideoTrack track={screen} muted className="h-24 w-full object-contain" /> : remotePreview?.videoTrack && <VideoTrack track={remotePreview.videoTrack} className="h-24 w-full rounded-lg object-cover" />}
     <button className="block p-2"
     onClick={() => navigate(`/mokubico/conversa/${id}`)}>{conversa?.title} · {uiText("Voltar à chamada")}</button>
     {room.connected && <Button variant="ghost" onClick={room.toggleMic}>{room.micOn ? uiText("Desligar microfone") : uiText("Ligar microfone")}</Button>}
+    {recording}
     <AudioInterruption stream={room.micStream} muted={!room.micOn || paused} recover={room.recoverAudio} />
   </aside>;
 
@@ -168,7 +175,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
       {directBusy && <p role="status">{uiText("Chamada em curso no KOSOLOLA")}</p>}
       {/* Header */}
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-1 sm:flex-nowrap sm:gap-3 sm:px-4 sm:pb-0 min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] border-b border-border safe-top shrink-0">
-        <button aria-label={uiText("Voltar")} onClick={() => navigate(`/mokubico/${conversa?.space ?? ''}`)} className="p-1 -ml-1"><ArrowLeft className="h-5 w-5" /></button>
+        <button aria-label={room.connected ? uiText("Minimizar chamada") : uiText("Voltar")} onClick={() => navigate(`/mokubico/${conversa?.space ?? ''}`)} className="p-1 -ml-1 flex items-center gap-1 min-h-11 text-xs"><ArrowLeft className="h-5 w-5" />{room.connected && uiText("Minimizar")}</button>
         <div className="min-w-0 basis-[calc(100%-2.5rem)] grow py-1 sm:flex-1">
           <h1 className="text-sm font-bold line-clamp-2 [overflow-wrap:anywhere] sm:line-clamp-1">{conversa?.title || uiText("Conversa")}</h1>
           <p className="text-[11px] text-muted-foreground flex items-center gap-1">
@@ -191,8 +198,9 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
           </Button>
         )}
       </header>
-      {recording}
-      {screen && <VideoTrack track={screen} muted className="h-[25dvh] w-full shrink-0 bg-black object-contain" />}
+      <div className="max-h-[34dvh] shrink-0 overflow-y-auto">{recording}</div>
+      {screen && isHost && <p role="status" className="text-center text-xs text-green-600">Partilha activa · Pode minimizar a chamada</p>}
+      {screen && (!isHost || presentation.gallery) && <VideoTrack track={screen} muted className="h-[25dvh] w-full shrink-0 bg-black object-contain" />}
       {!ended && conversa?.space === 'sala' && conversa.title === 'Réveillon 2027' &&
         <p className="shrink-0 border-b p-2 text-center text-sm">Sala {id.slice(0,8).toUpperCase()} · A chamada poderá ser projectada no salão.</p>}
 
