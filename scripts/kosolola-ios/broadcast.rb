@@ -26,7 +26,8 @@ target = project.new_target(:app_extension, 'Broadcast', :ios, '15.0')
 target.add_file_references([project.main_group.new_file('Broadcast/SampleHandler.swift')])
 target.build_configurations.each do |config|
   main = app.build_configurations.find { |c| c.name == config.name }.build_settings
-  config.build_settings.merge!({'PRODUCT_BUNDLE_IDENTIFIER'=>'com.kosolola.app.broadcast',
+  config.build_settings.merge!({'PRODUCT_NAME'=>'Broadcast','EXECUTABLE_NAME'=>'Broadcast','PRODUCT_MODULE_NAME'=>'Broadcast',
+    'PRODUCT_BUNDLE_IDENTIFIER'=>'com.kosolola.app.broadcast',
     'INFOPLIST_FILE'=>'Broadcast/Info.plist','SWIFT_VERSION'=>'5.0','SKIP_INSTALL'=>'YES',
     'CODE_SIGN_ENTITLEMENTS'=>'Broadcast/Broadcast.entitlements',
     'APPLICATION_EXTENSION_API_ONLY'=>'YES','LD_RUNPATH_SEARCH_PATHS'=>'$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks'})
