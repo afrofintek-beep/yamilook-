@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { uiText } from '@/i18n/ui-copy';
-import { type Clip, saveNotes } from './archive';
+import { archiveKey, type RecordingSpace, type Clip, saveNotes } from './archive';
 import { transcribe, type Notes } from './meeting';
 import { processMeeting } from './service';
 
-function download(clip: Clip, label: string, text: string) {
+function download(space: RecordingSpace, clip: Clip, label: string, text: string) {
   const heading = [clip.title, new Date(clip.date).toLocaleString(), label].join('\n');
   const href = URL.createObjectURL(new Blob(['\uFEFF', heading, '\n\n', text], {type:'text/plain;charset=utf-8'}));
   const a = document.createElement('a');
   a.href = href;
-  a.download = 'MOKUBICO-' + label + '-' + clip.date + '.txt';
+  a.download = space + '-' + label + '-' + clip.date + '.txt';
   a.click();
   setTimeout(() => URL.revokeObjectURL(href),30000);
 }
 
-export function MeetingNotes({owner,clip}: {owner:string; clip:Clip}) {
+export function MeetingNotes({owner,space,clip}: {owner:string; space:RecordingSpace; clip:Clip}) {
   const [notes,setNotes] = useState<Notes>(clip.notes ?? {transcript:'',minutes:'',reviewed:false});
   const [busy,setBusy] = useState('');
   const [error,setError] = useState('');
@@ -25,7 +25,8 @@ export function MeetingNotes({owner,clip}: {owner:string; clip:Clip}) {
     return () => { alive.current=false; };
   }, []);
   const grant = clip.grant;
-  if (!grant || grant.recording!==clip.id || !grant.members.includes(owner)) return null;
+  if (!grant || grant.recording!==clip.id || !grant.members.includes(owner) ||
+      !grant.room.startsWith(space === 'ACADEMIA' ? 'academia-' : 'mok-')) return null;
   const button = 'min-h-10 rounded-lg border px-3 font-semibold disabled:opacity-50';
   async function run(task:'speech'|'draft'|'save'|'review') {
     if (!grant || busy) return;
@@ -54,7 +55,7 @@ export function MeetingNotes({owner,clip}: {owner:string; clip:Clip}) {
       if (!alive.current) return;
       setNotes(next);
       setDirty(true);
-      await saveNotes(owner,clip.id,next);
+      await saveNotes(archiveKey(owner, space),clip.id,next);
       setDirty(false);
     } catch (e) {
       const code = e instanceof Error ? e.message : '';
@@ -81,17 +82,17 @@ export function MeetingNotes({owner,clip}: {owner:string; clip:Clip}) {
       <div className="flex flex-wrap gap-2">
         <button className={button} disabled={!!busy || !notes.transcript.trim()} onClick={() => void run('draft')}>
           {notes.minutes ? uiText("Gerar nova minuta") : uiText("Gerar acta")}</button>
-        <button className={button} onClick={() => download(clip,'Transcrição',notes.transcript)}>{uiText("Descarregar transcrição")}</button>
+        <button className={button} onClick={() => download(space,clip,'Transcrição',notes.transcript)}>{uiText("Descarregar transcrição")}</button>
       </div>
     </>}
     {!!notes.minutes && <>
-      <label className="block">{notes.reviewed && !dirty ? uiText("Acta revista pelo anfitrião") :
+      <label className="block">{notes.reviewed && !dirty ? (space === 'ACADEMIA' ? uiText("Acta revista pelo mentor") : uiText("Acta revista pelo anfitrião")) :
         uiText("Minuta gerada por IA · verifica decisões, responsáveis e prazos")}
         <textarea className="mt-1 w-full rounded border bg-background p-2" rows={12} disabled={!!busy} value={notes.minutes}
           onChange={e => { setNotes({...notes, minutes:e.target.value,reviewed:false}); setDirty(true); }}/>
       </label>
       {notes.reviewed && !dirty ?
-        <button className={button} onClick={() => download(clip,'Acta',notes.minutes)}>{uiText("Descarregar acta")}</button> :
+        <button className={button} onClick={() => download(space,clip,'Acta',notes.minutes)}>{uiText("Descarregar acta")}</button> :
         <button className={button} disabled={!!busy || !notes.minutes.trim() || !notes.transcript.trim()}
           onClick={() => void run('review')}>{uiText("Confirmar revisão e guardar")}</button>}
     </>}

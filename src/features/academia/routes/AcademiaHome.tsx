@@ -1,4 +1,5 @@
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
+import { MyClips } from '@/features/mokubico/recording/MyClips';
 import { MentorSettings } from '../components/MentorSettings';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdmin } from '@/hooks/useAdmin';
@@ -117,6 +118,7 @@ export default function AcademiaHome() {
           <p className="text-sm text-muted-foreground">{uiText("Transforma um objetivo num plano com o mentor. Entrega desafios e acompanha o teu progresso.")}</p>
           <div className="flex flex-wrap gap-2"><Button onClick={() => navigate('/academia/comunidades')}>{uiText("Descobrir comunidades e desafios")}</Button><Button variant="outline" onClick={() => navigate('/academia/percursos')}>{uiText("Explorar os meus percursos")}</Button></div>
         </section>
+        <div className="mx-4"><MyClips space="ACADEMIA" /></div>
         {/* Hero section */}
         <motion.section
           initial={{ opacity: 0, y: 15 }}
