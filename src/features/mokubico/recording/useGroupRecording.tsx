@@ -6,10 +6,11 @@ import { useCallRecorder } from '@/hooks/useCallRecorder';
 import { unlockCallAudio } from '@/lib/audio-context';
 import { uiText } from '@/i18n/ui-copy';
 import { session, type View } from './session';
-import { saveClip } from './archive';
+import { archiveKey, type RecordingSpace, saveClip } from './archive';
 import type { Mode } from './media';
 
-export function useGroupRecording(room: Room | null, hostId: string, title: string, count: number, sharing: boolean) {
+export function useGroupRecording(room: Room | null, hostId: string, title: string, count: number, sharing: boolean,
+  space: RecordingSpace = 'MOKUBICO') {
   const { start, stop, update, pause } = useCallRecorder();
   const control = useRef<ReturnType<typeof session> | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -24,9 +25,11 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
     let active = true;
     setAi(false);
     setEnabled(false);
-    if (host && room) void minutesReady().then(ok => { if (active) setEnabled(ok); });
+    if (host && room) {
+      void minutesReady(space === 'ACADEMIA' ? room.name : undefined).then(ok => { if (active) setEnabled(ok); });
+    }
     return () => { active = false; };
-  }, [host,room]);
+  }, [host, room, space]);
   useEffect(() => {
     setView(null);
     if (!room || !hostId) return;
@@ -41,21 +44,22 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
       try {
         const blob = await result;
         if (!blob?.size) return void toast.error(uiText("Não foi possível obter a gravação."));
-        const stored = await saveClip(hostId, { id, title, grant, date: Date.now(), blob });
-        if (stored) toast.success(uiText("Guardada em MOKUBICO → As minhas gravações."));
+        const stored = await saveClip(archiveKey(hostId, space), { id, title, grant, date: Date.now(), blob });
+        if (stored) toast.success(space === 'ACADEMIA' ? uiText("Guardada em ACADEMIA → As minhas gravações.") :
+          uiText("Guardada em MOKUBICO → As minhas gravações."));
         else toast.warning(uiText("Sem armazenamento. Descarrega já em As minhas gravações antes de fechar."));
       } finally { setSaving(false); }
     }, processMeeting);
     control.current = controller;
     return () => { control.current = null; controller.dispose(); };
-  }, [room, hostId, title, start, stop, update, pause]);
+  }, [room, hostId, title, start, stop, update, pause, space]);
 
   if (!room || !hostId) return null;
   const button = 'min-h-10 rounded-full border px-3 font-semibold disabled:opacity-50';
   const bar = 'flex shrink-0 flex-wrap items-center justify-center gap-2 border-b p-2 text-xs';
   if (!view) {
     if (!host) return null;
-    const canShare = !!navigator.mediaDevices?.getDisplayMedia;
+    const canShare = typeof navigator.mediaDevices?.getDisplayMedia === 'function';
     const selected = mode === 'full' && !sharing ? 'video' : mode;
     return <div className={bar}>
       {saving ? <span role="status">{uiText("A guardar gravação…")}</span> :
@@ -91,9 +95,13 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
   const label = view.mode === 'audio' ? uiText("Apenas áudio") :
     view.mode === 'video' ? uiText("Áudio e vídeo") : uiText("Áudio, vídeo e ecrã");
   return <div className={bar + (pending ? ' bg-secondary' : ' bg-red-700 text-white')} role="region" aria-label={uiText("Gravação")}>
-    {view.ai && <p className="font-semibold">{uiText("IA · O anfitrião poderá enviar o áudio e a transcrição à OpenAI para preparar a acta.")}</p>}
+    {view.ai && <p className="font-semibold">{space === 'ACADEMIA' ?
+      (host && !pending ? uiText("IA · Selecciona «Parar e guardar» antes de encerrar a aula para poderes transcrevê-la.") :
+        uiText("IA · O mentor poderá enviar o áudio e a transcrição à OpenAI para preparar a acta.")) :
+      uiText("IA · O anfitrião poderá enviar o áudio e a transcrição à OpenAI para preparar a acta.")}</p>}
     {pending ? <>
-      <p role="status">{label} · {uiText("A cópia fica no dispositivo do anfitrião.")} {host ?
+      <p role="status">{label} · {space === 'ACADEMIA' ?
+        uiText("A cópia fica no dispositivo do mentor.") : uiText("A cópia fica no dispositivo do anfitrião.")} {host ?
         uiText("A aguardar autorizações · 60 s") + ' (' + view.waiting + ')' :
         view.accepted ? uiText("A aguardar os restantes participantes.") : uiText("Autoriza a gravação?")}</p>
       {!host && !view.accepted && <button className={button} disabled={voting} onClick={async () => {

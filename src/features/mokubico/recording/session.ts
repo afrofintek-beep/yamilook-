@@ -7,7 +7,7 @@ const topic = 'mokubico.record.v1';
 const aiTopic = 'mokubico.record.ai.v1';
 type Phase = 'pending' | 'recording' | 'paused';
 export type View = { ai: boolean; mode: Mode; phase: Phase; accepted: boolean; waiting: number };
-type Session = View & { id: string; group: string; deadline: number; seen: Map<string, number> };
+type Session = View & { id: string; group: string; members: string[]; deadline: number; seen: Map<string, number> };
 type Reason = 'expired' | 'changed' | 'failed' | 'stopped' | 'refused';
 type Recorder = ReturnType<typeof useCallRecorder>;
 
@@ -23,7 +23,7 @@ export function session(room: Room, hostId: string, recorder: Recorder,
   const seenIds = new Set<string>();
   function grant(s: Session): Permission {
     return { room: room.name, recording: s.id,
-      members:[room.localParticipant.identity, ...room.remoteParticipants.keys()].sort() };
+      members: s.members };
   }
   function show(s: Session) {
     render({ ai:s.ai, mode: s.mode, phase: s.phase, accepted: s.accepted, waiting: room.remoteParticipants.size - s.seen.size });
@@ -48,7 +48,8 @@ export function session(room: Room, hostId: string, recorder: Recorder,
   }
   function begin(id: string, mode: Mode, ai: boolean): Session {
     seenIds.add(id);
-    const s: Session = { ai, id, mode, group: roster(room), phase: 'pending', accepted: host,
+    const s: Session = { ai, id, mode, group: roster(room),
+      members: [room.localParticipant.identity, ...room.remoteParticipants.keys()].sort(), phase: 'pending', accepted: host,
       deadline: Date.now() + 60000, seen: new Map(), waiting: room.remoteParticipants.size };
     current = s;
     show(s);

@@ -1,4 +1,12 @@
 import type { Notes, Permission } from './meeting';
+export type RecordingSpace = 'MOKUBICO' | 'ACADEMIA';
+
+// Preserve the original MOKUBICO database and keep both persistent and
+// in-memory archives separate, even for the same account on one device.
+export function archiveKey(owner: string, space: RecordingSpace) {
+  return space === 'ACADEMIA' ? 'academia:' + owner : owner;
+}
+
 export type Clip = { id: string; title: string; date: number; blob: Blob; grant?: Permission; notes?: Notes };
 export const changed = 'mokubico:clips';
 const fallback = new Map<string, Clip[]>();

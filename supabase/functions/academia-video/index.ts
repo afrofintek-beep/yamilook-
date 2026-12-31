@@ -41,7 +41,11 @@ serve(async req => {
     if (error) return respond({error:'access_check_failed'},500);
     if (!access?.allowed) return respond({error:access?.reason || 'forbidden'},403);
     const {data:profile}=await db.from('public_profiles').select('display_name').eq('id',user.id).maybeSingle();
-    const token=await new SignJWT({name:profile?.display_name || 'Participante',video:{room:roomName,roomJoin:true,canPublish:true,canSubscribe:true,canPublishData:true,roomCreate:access.is_host===true}})
+    // Only the mentor may present. No system audio is requested or published.
+    const canPublishSources = access.is_host === true ? ['camera','microphone','screen_share'] : ['camera','microphone'];
+    const token=await new SignJWT({name:profile?.display_name || 'Participante',video:{
+      room:roomName,roomJoin:true,canPublish:true,canPublishSources,canSubscribe:true,canPublishData:true,roomCreate:access.is_host===true,
+    }})
       .setProtectedHeader({alg:'HS256',typ:'JWT'}).setIssuer(key).setSubject(user.id).setIssuedAt().setNotBefore('0s').setExpirationTime('5m').sign(new TextEncoder().encode(secret));
     return respond({token,url,roomName,isMentor:access.is_host===true});
   } catch (e) {

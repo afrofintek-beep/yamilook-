@@ -28,12 +28,20 @@ Deno.serve(async req => {
     if (action === 'ready') return reply(200, key ? 'ready' : 'disabled');
     if (!key && action!=='withdraw') return reply(503);
     const room = String(form.get('room'));
+    const academia = room.startsWith('academia-') && uuid.test(room.slice('academia-'.length));
+    if (action === 'ready-academia') {
+      if (!academia) return reply(400);
+      const {data, error} = await client.rpc('academia_ai_check', {
+        p_room:room, p_recording:null, p_members:[], p_action:'ready',
+      });
+      return reply(200, !error && data === true ? 'ready' : 'disabled');
+    }
     const recording = String(form.get('recording'));
     const members = String(form.get('members')).split(',');
     if (!['allow','withdraw','minutes','transcribe'].includes(action) || !uuid.test(recording) ||
-      !room.startsWith('mok-') || room.length>200 || members.length>200 || !members.every(id=>uuid.test(id)) ||
+      (!academia && !room.startsWith('mok-')) || room.length>200 || members.length>200 || !members.every(id=>uuid.test(id)) ||
       !members.includes(user.id)) return reply(400);
-    const {data, error} = await client.rpc('mokubico_ai_check',{
+    const {data, error} = await client.rpc(academia ? 'academia_ai_check' : 'mokubico_ai_check',{
       p_room:room,p_recording:recording,p_members:members,p_action:action,
     });
     if (error || data !== true) return reply(403);
@@ -44,7 +52,7 @@ Deno.serve(async req => {
     if (action === 'transcribe' ? !(input instanceof File) : typeof input !== 'string') return reply(400);
     if (input === null) return reply(400);
     const text = await generate(typeof input === 'string' ? input : new Uint8Array(await input.arrayBuffer()),
-      { key, speech:Deno.env.get('MOKUBICO_SPEECH_MODEL') || 'gpt-transcribe',
+      { key, academia, speech:Deno.env.get('MOKUBICO_SPEECH_MODEL') || 'gpt-transcribe',
         writer:Deno.env.get('MOKUBICO_MINUTES_MODEL') || 'gpt-4.1-mini' });
     return reply(200, text);
   } catch { return reply(502); }

@@ -11,10 +11,13 @@ export function roster(room: Room) {
 export function inputs(room: Room, mode: Mode) {
   const stream = (p: Participant) => {
     const tracks: MediaStreamTrack[] = [];
+    // Old Academia tokens may still allow a learner screen. Record only the
+    // mentor's presentation, matching what the class actually sees.
+    const screenAllowed = p === room.localParticipant || !room.name.startsWith('academia-');
     for (const pub of p.trackPublications.values()) {
       if (pub.isMuted) continue;
       if (pub.source !== Track.Source.Microphone && !(mode !== 'audio' && pub.source === Track.Source.Camera)
-        && !(mode === 'full' && pub.source === Track.Source.ScreenShare)) continue;
+        && !(mode === 'full' && screenAllowed && pub.source === Track.Source.ScreenShare)) continue;
       const t = pub.track?.mediaStreamTrack;
       if (t && t.readyState === 'live') tracks.push(t);
       else if (pub.source === Track.Source.Microphone) throw new Error('missing microphone');

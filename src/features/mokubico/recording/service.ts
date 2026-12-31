@@ -14,10 +14,12 @@ export async function processMeeting(grant: Permission, action: Operation, input
   return String(data.text);
 }
 
-export async function minutesReady() {
+export async function minutesReady(academiaRoom?: string) {
   try {
     const body = new FormData();
-    body.set('action','ready');
+    // Older servers only support MOKUBICO. Never infer that a class is eligible.
+    body.set('action', academiaRoom ? 'ready-academia' : 'ready');
+    if (academiaRoom) body.set('room', academiaRoom);
     const {data,error} = await supabase.functions.invoke('mokubico-minutes',{body});
     return !error && data?.text==='ready';
   } catch { return false; }

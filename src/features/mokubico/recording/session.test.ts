@@ -93,3 +93,13 @@ it('registers separate AI consent and withdrawal, failing closed on service erro
   other.receive('host','ask'); await other.controller.accept();
   expect(other.current()).toBeNull();
 });
+
+it('withdraws consent for the original group after a participant leaves', async () => {
+  const vote = vi.fn().mockResolvedValue('ok');
+  const t = setup('a',true,vote);
+  t.receive('host','ask');
+  await t.controller.accept();
+  t.remoteParticipants.delete('b');
+  t.handlers.get(RoomEvent.ParticipantDisconnected)?.();
+  expect(vote).toHaveBeenLastCalledWith({room:'mok-test',recording:'request1',members:['a','b','host']},'withdraw');
+});

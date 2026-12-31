@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { encodeAudio, transcribe } from './meeting';
 import { generate, validAudio } from '../../../../supabase/functions/mokubico-minutes/provider';
@@ -51,4 +50,15 @@ it('orders audio blocks and labels the offset of each one',async()=>{
     });
     expect(result).toBe('[00:00] Parte 1\n\n[05:00] Parte 2');
   } finally { vi.unstubAllGlobals(); }
+});
+
+it('distinguishes teaching content and assignments without inferring grades or attendance', async () => {
+  const request = vi.fn(async (_url:unknown, options?:RequestInit) => {
+    const body = JSON.parse(String(options?.body));
+    expect(body.instructions).toContain('exercícios');
+    expect(body.instructions).toContain('Não atribuas presenças');
+    expect(body.instructions).toContain('Distingue propostas de decisões');
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:'Aula [00:00] [01:15]'}]}]});
+  });
+  expect(await generate('[00:00] Texto da aula.',{...config,academia:true},request as unknown as typeof fetch)).toBe('Aula [00:00]');
 });

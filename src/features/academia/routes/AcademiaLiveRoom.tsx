@@ -12,6 +12,7 @@ import { VideoTrack } from '@/components/live/VideoTrack';
 import { AudioTrack } from '@/components/live/AudioTrack';
 import { EmptyStateBack } from '@/components/common/EmptyStateBack';
 import { downloadAcademiaDiagnostics } from '../hooks/academia-call-diagnostics';
+import { useGroupRecording } from '@/features/mokubico/recording/useGroupRecording';
 import { SessionClock } from '../components/SessionClock';
 import { requestAcademiaVideo, useAcademiaVideo } from '../hooks/useAcademiaVideo';
 
@@ -42,7 +43,18 @@ export default function AcademiaLiveRoom() {
   const opensAt=new Date(new Date(session?.scheduled_at || '').getTime()-15*60*1000);
   const tooEarly=isMentor && session?.status==='scheduled' && opensAt.getTime()>Math.max(Date.now(),dataUpdatedAt);
   const closed=!!session && ['ended','completed','cancelled'].includes(session.status);
-  useEffect(()=>{if(closed)video.leave();},[closed,video.leave]);
+  const room = session?.id === sessionId && session?.status === 'live' && video.connection === ConnectionState.Connected &&
+    video.room?.name === `academia-${sessionId}` && video.room.localParticipant.identity === user?.id
+    ? video.room : null;
+  const mentor = room && video.participants.find(p => p.identity === session?.mentor_id);
+  const screen = mentor?.getTrackPublication(Track.Source.ScreenShare);
+  const presentation = screen && !screen.isMuted ? screen.track : undefined;
+  const recording = useGroupRecording(room, session?.mentor_id ?? '', session?.title ?? 'ACADEMIA',
+    video.participants.length, !!mentor?.isScreenShareEnabled, 'ACADEMIA');
+  const { room: connectedRoom, leave } = video;
+  useEffect(() => {
+    if (closed || (connectedRoom && connectedRoom.localParticipant.identity !== user?.id)) leave();
+  }, [closed, connectedRoom, user?.id, leave]);
   const exit=()=>{video.leave();navigate('/academia',{replace:true});};
   const end=async()=>{
     if(!sessionId||ending)return;setEnding(true);setEndError('');
@@ -53,7 +65,7 @@ export default function AcademiaLiveRoom() {
   if(isLoading)return <div className="h-screen-safe bg-background grid place-items-center">{uiText("A carregar sessão…")}</div>;
   if(error&&!session)return <EmptyStateBack message={uiText("Não foi possível carregar a sessão.")} fallbackRoute="/academia" />;
   if(!session)return <EmptyStateBack message={uiText("Sessão não encontrada.")} fallbackRoute="/academia" />;
-  return <main className="fixed inset-0 h-screen-safe overflow-hidden flex flex-col bg-background">
+  return <main className="fixed inset-0 h-screen-safe overflow-hidden flex flex-col bg-background pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] [@media(max-height:540px)]:overflow-y-auto [@media(max-height:540px)]:[&>section]:min-h-32">
     <header className="shrink-0 safe-top border-b border-border bg-background"><div className="h-14 px-3 flex items-center gap-2">
       <Button variant="ghost" size="icon" aria-label={uiText("Sair da sala")} onClick={exit}><ArrowLeft /></Button>
       <h1 className="min-w-0 flex-1 truncate font-semibold">{session.title}</h1>
@@ -61,6 +73,9 @@ export default function AcademiaLiveRoom() {
     </div>
       <SessionClock session={session} isMentor={isMentor} onUpdated={async()=>{await refetch();}} />
     </header>
+    {recording && <div className="max-h-[32dvh] shrink-0 overflow-y-auto overscroll-contain bg-background">
+      {recording}
+    </div>}
     <section className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4">
       {error && <p role="status" className="text-sm text-muted-foreground">{uiText("Não foi possível atualizar os dados da sessão. A tentar novamente…")}</p>}
       {(video.error||endError) && <p role="alert" className="rounded-xl border border-destructive p-3 text-sm">{endError||video.error}<Button variant="outline" className="mt-2 block" onClick={downloadAcademiaDiagnostics}>{uiText("Descarregar diagnóstico")}</Button>{video.error.includes('Inicia sessão novamente') && <Button className="mt-3 block" onClick={async()=>{video.leave();await supabase.auth.signOut({scope:'local'});navigate('/login');}}>{uiText("Entrar novamente")}</Button>}</p>}
@@ -69,10 +84,13 @@ export default function AcademiaLiveRoom() {
         <p className="text-sm text-muted-foreground">{isMentor?(tooEarly?uiText("Esta sala abre em {{value1}}. Podes entrar 15 minutos antes da hora marcada.", { value1: (opensAt.toLocaleString(uiLocale(),{dateStyle:'short',timeStyle:'short'})) ?? "" }):uiText("Podes abrir a sala 15 minutos antes da hora marcada.")):uiText("A entrada está disponível após o mentor iniciar a sessão, para quem tem uma reserva válida.")}</p>
         <label className="flex items-center gap-3"><input type="checkbox" checked={camera} onChange={e=>setCamera(e.target.checked)} />{uiText("Entrar com câmara")}</label>
         <label className="flex items-center gap-3"><input type="checkbox" checked={microphone} onChange={e=>setMicrophone(e.target.checked)} />{uiText("Entrar com microfone")}</label>
-        <Button className="w-full" disabled={video.loading||tooEarly||(!isMentor&&session.status!=='live')} onClick={()=>void video.join(isMentor,camera,microphone)}>{video.loading?uiText("A ligar…"):isMentor?uiText("Iniciar / entrar"):uiText("Entrar na sala")}</Button>
+        <Button className="w-full" disabled={video.loading||tooEarly||(!isMentor&&session.status!=='live')} onClick={async()=>{await video.join(isMentor,camera,microphone);if(isMentor)void refetch();}}>{video.loading?uiText("A ligar…"):isMentor?uiText("Iniciar / entrar"):uiText("Entrar na sala")}</Button>
       </div> : <>
         {video.connection===ConnectionState.Reconnecting && <p role="status">{uiText("A religar à sala… Mantém esta página aberta.")}</p>}
         {video.audioBlocked && <Button className="w-full" onClick={()=>void video.room?.startAudio()}><Volume2 className="mr-2 h-4 w-4" />{uiText("Ativar som")}</Button>}
+        {presentation && <section aria-label={uiText("Ecrã do mentor")} className="overflow-hidden rounded-xl bg-black">
+          <VideoTrack track={presentation} muted className="mx-auto aspect-video max-h-[65dvh] w-full object-contain" />
+        </section>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{video.participants.map(p=><ParticipantTile key={p.identity} participant={p} local={p===video.room?.localParticipant} />)}</div>
         <p className="text-sm text-muted-foreground">{uiText("{{value1}} participante(s) ligado(s)", { value1: (video.participants.length) ?? "" })}</p>
         <section aria-label={uiText("Chat da sessão")} className="border border-border rounded-xl p-3 space-y-3">
