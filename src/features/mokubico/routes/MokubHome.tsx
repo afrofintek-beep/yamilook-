@@ -1,3 +1,4 @@
+import { MyClips } from '../recording/MyClips';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { SpaceCard } from '../components/SpaceCard';
 import { LiveSummaryCard } from '../components/LiveSummaryCard';
@@ -36,6 +37,7 @@ export default function MokubHome() {
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-6 px-4 pt-5">
         {/* Live summary */}
         <LiveSummaryCard />
+        <MyClips />
 
         {/* Spaces grid - visual cards */}
         <section className="space-y-3">

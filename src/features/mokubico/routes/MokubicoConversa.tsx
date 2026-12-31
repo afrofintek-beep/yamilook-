@@ -1,3 +1,4 @@
+import { useGroupRecording } from '../recording/useGroupRecording';
 import { EmojiInput } from '@/components/chat/EmojiTextField';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { scrollChatToEnd } from '@/lib/chat-scroll';
@@ -48,6 +49,9 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
 
   const isHost = !!conversa && conversa.host_id === user?.id;
   const room = useMokubicoRoom(state === 'ok' ? id : null, conversa?.livekit_room_name ?? null, !minimized && !expanded);
+  const screen = room.connected ? room.peers.find(peer => peer.id === conversa?.host_id)?.screenTrack : undefined;
+  const recording = useGroupRecording(conversa?.status === 'live' ? room.liveRoom : null,
+    conversa?.host_id ?? '', conversa?.title ?? 'MOKUBICO', room.peers.length, !!screen);
   const directBusy = useActiveCall()?.mediaBusy;
   const [paused, setPaused] = useState(false);
   const [resumeMic, setResumeMic] = useState<boolean | null>(null);
@@ -121,7 +125,8 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
   const leave = () => { onPin(undefined); room.leave(); navigate(`/mokubico/${conversa?.space ?? ''}`); };
 
   if (minimized && directBusy) return null;
-  if (minimized) return <aside className="fixed right-3 top-[max(1rem,env(safe-area-inset-top))] z-[80] max-w-48 rounded-xl border bg-background p-2 shadow-lg">
+  if (minimized) return <aside className="fixed right-3 top-[max(1rem,env(safe-area-inset-top))] z-[80] max-h-[80dvh] overflow-y-auto max-w-48 rounded-xl border bg-background p-2 shadow-lg">
+    {recording}
     {remotePreview?.videoTrack && <VideoTrack track={remotePreview.videoTrack} className="h-24 w-full rounded-lg object-cover" />}
     <button className="block p-2"
     onClick={() => navigate(`/mokubico/conversa/${id}`)}>{conversa?.title} · {uiText("Voltar à chamada")}</button>
@@ -186,6 +191,8 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
           </Button>
         )}
       </header>
+      {recording}
+      {screen && <VideoTrack track={screen} muted className="h-[25dvh] w-full shrink-0 bg-black object-contain" />}
       {!ended && conversa?.space === 'sala' && conversa.title === 'Réveillon 2027' &&
         <p className="shrink-0 border-b p-2 text-center text-sm">Sala {id.slice(0,8).toUpperCase()} · A chamada poderá ser projectada no salão.</p>}
 

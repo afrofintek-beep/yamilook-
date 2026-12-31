@@ -38,7 +38,7 @@ export function useCallRecorder() {
   const stateRef = useRef<RecorderState | null>(null);
   const stoppingRef = useRef<Promise<Blob | null> | null>(null);
 
-  const start = useCallback((localStream: MediaStream | null, remoteStreams: Map<string, MediaStream>, localScreen: MediaStream | null = null, remoteScreens: Map<string, MediaStream> = new Map()): boolean => {
+  const start = useCallback((localStream: MediaStream | null, remoteStreams: Map<string, MediaStream>, localScreen: MediaStream | null = null, remoteScreens: Map<string, MediaStream> = new Map(), groupVideo = false): boolean => {
     if (stateRef.current || stoppingRef.current || typeof MediaRecorder === "undefined") return false;
     let allocatedStream: MediaStream | null = null;
     let allocatedInputs: CallRecordingInputs | null = null;
@@ -77,7 +77,7 @@ export function useCallRecorder() {
           const cx = (i % cols) * cw;
           const cy = Math.floor(i / cols) * ch;
           // cover-fit
-          const scale = Math.max(cw / v.videoWidth, ch / v.videoHeight);
+          const scale = (groupVideo ? Math.min : Math.max)(cw / v.videoWidth, ch / v.videoHeight);
           const dw = v.videoWidth * scale, dh = v.videoHeight * scale;
           ctx.drawImage(v, cx + (cw - dw) / 2, cy + (ch - dh) / 2, dw, dh);
         });
@@ -85,7 +85,7 @@ export function useCallRecorder() {
         if (st) st.raf = requestAnimationFrame(drawFrame);
       };
 
-      const canvasStream = inputs.videos.length ? canvas.captureStream(30) : new MediaStream();
+      const canvasStream = groupVideo || inputs.videos.length ? canvas.captureStream(30) : new MediaStream();
       const combined = new MediaStream([
         ...canvasStream.getVideoTracks(),
         ...dest.stream.getAudioTracks(),
@@ -147,14 +147,18 @@ export function useCallRecorder() {
 
   const pause = useCallback((paused: boolean) => {
     const st = stateRef.current;
-    if (!st) return;
-    try { if (paused) st.recorder.pause(); else st.recorder.resume(); } catch { /* noop */ }
+    if (!st) return false;
+    try {
+      if (paused) st.recorder.pause(); else st.recorder.resume();
+      return st.recorder.state === (paused ? "paused" : "recording");
+    } catch { return false; }
   }, []);
 
   const update = useCallback((local: MediaStream | null, remote: Map<string, MediaStream>,
     localScreen: MediaStream | null = null, remoteScreens: Map<string, MediaStream> = new Map()): boolean => {
     const st = stateRef.current;
     if (!st || stoppingRef.current) return true;
+    if (st.recorder.state === "inactive" || st.audioCtx.state !== "running") return false;
     try { st.inputs.sync(local, remote, localScreen, remoteScreens); return true; }
     catch { return false; }
   }, []);

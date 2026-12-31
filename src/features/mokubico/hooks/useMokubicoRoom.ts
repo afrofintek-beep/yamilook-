@@ -20,6 +20,7 @@ export interface MokubicoPeer {
   name: string;
   speaking: boolean;
   videoTrack?: Track;
+  screenTrack?: Track;
 }
 
 /** Group voice (LiveKit) + persistent text chat (mokubico_messages + realtime)
@@ -132,6 +133,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     setPeers(all.map((p) => {
       const camPub = p.getTrackPublication(Track.Source.Camera);
       return {
+        screenTrack: p.getTrackPublication(Track.Source.ScreenShare)?.track,
         id: p.identity,
         name: p.name || 'Alguém',
         speaking: speaking.has(p.identity),
@@ -243,5 +245,5 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     refreshPeers(room);
   };
 
-  return { micStream, recoverAudio, connect, leave, toggleMic, toggleCamera, sendMessage, connected, connecting, error, micOn, camOn, peers, messages, reads, avatars, selfId: user?.id ?? '' };
+  return { liveRoom: connected ? roomRef.current : null, micStream, recoverAudio, connect, leave, toggleMic, toggleCamera, sendMessage, connected, connecting, error, micOn, camOn, peers, messages, reads, avatars, selfId: user?.id ?? '' };
 }
