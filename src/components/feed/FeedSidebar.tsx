@@ -88,7 +88,7 @@ export function FeedSidebar({ activeStreams }: { activeStreams: ActiveStream[] }
 
       <section className="rounded-2xl border bg-card p-4">
         <h2 className="font-semibold">{uiText("Eventos")}</h2>
-        <button onClick={() => navigate('/reveillon')} className="my-3 flex w-full items-center gap-3 rounded-xl bg-muted p-3 text-left hover:underline">
+        <button onClick={() => navigate('/eventos/reveillon-2027')} className="my-3 flex w-full items-center gap-3 rounded-xl bg-muted p-3 text-left hover:underline">
           <span className="rounded-lg bg-amber-400 px-2 py-1 text-center font-bold text-black">31<br/>DEZ</span>
           <span>Réveillon 2027<br/><small>Futungo de Belas</small></span>
         </button>
