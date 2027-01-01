@@ -15,7 +15,7 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
   const control = useRef<ReturnType<typeof session> | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [mode, setMode] = useState<Mode>('audio');
-  const director = useDirector(room, (view?.mode ?? mode) === 'full' && sharing);
+  const director = useDirector(room, (view?.mode ?? mode) === 'full' && sharing, !!view && view.phase !== 'pending');
   const { start, stop, update, pause } = useCallRecorder(director.composition);
   const [enabled, setEnabled] = useState(false);
   const [ai, setAi] = useState(false);
