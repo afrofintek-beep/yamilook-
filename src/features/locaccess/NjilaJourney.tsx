@@ -17,7 +17,6 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
   const [driving, setDriving] = useState(false);
   const [routing,setRouting]=useState(planRoute);
   const [destination,setDestination]=useState<Point|null>(null);
-  const overview=destination && !routing && !driving && message==='Acesso autorizado.' && typeof window.matchMedia==='function' && window.matchMedia('(min-width: 768px)').matches;
   const fullScreen = expanded || driving;
   useEffect(() => {
     if (!fullScreen) return;
@@ -40,6 +39,7 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
   const startCompass=compass.request;
   const permission=useRef(journeyCompassPermission());
   const [message, setMessage] = useState('A verificar a autorização…');
+  const overview=destination && !routing && !driving && message==='Acesso autorizado.' && typeof window.matchMedia==='function' && window.matchMedia('(min-width: 768px)').matches;
   useEffect(() => {
     let active=true, connected=navigator.onLine, generation=0, connectionGeneration=0;
     let audience:string|null=null, fix:Fix|null=null, pending: symbol|null=null;
