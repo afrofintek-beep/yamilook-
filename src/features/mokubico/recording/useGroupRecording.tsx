@@ -61,7 +61,7 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
         const valid = await playable(blob).catch(() => false);
         const stored = await saveClip(hostId, { id, title, grant: valid ? grant : undefined,
           date: Date.now(), blob, partial: !valid });
-        if (stored) await clearParts(hostId, id).catch(() => {});
+        if (stored && valid) await clearParts(hostId, id).catch(() => {});
         if (!stored) toast.warning(uiText("Sem armazenamento. Descarrega já em As minhas gravações antes de fechar."));
         else if (valid) toast.success(uiText("Guardada em MOKUBICO → As minhas gravações."));
         else toast.warning(uiText("Não foi possível validar a reprodução. O original está em As minhas gravações."));

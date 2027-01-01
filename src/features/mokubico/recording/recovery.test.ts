@@ -16,3 +16,15 @@ it('restores only contiguous data and never duplicates a final clip or inherits 
   expect(clips[0].blob.size).toBe(2);
   expect(clips[0].blob.type).toBe('audio/webm');
 });
+
+it('retains the last segment time and reconstructs a long contiguous prefix without a grant', () => {
+  const parts = Array.from({length:510}, (_, i) => ({
+    id: ['recording', i] as [string,number], title:'Local', date:1000+i,
+    blob:new Blob(['ab'], {type:'video/mp4'})
+  }));
+  const [copy] = recover(parts, new Set());
+  expect(copy.segments).toBe(510);
+  expect(copy.date).toBe(1509);
+  expect(copy.blob.size).toBe(1020);
+  expect(copy.grant).toBeUndefined();
+});
