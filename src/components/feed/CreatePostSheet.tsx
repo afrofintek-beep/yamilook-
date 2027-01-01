@@ -57,15 +57,16 @@ import {
 interface CreatePostSheetProps {
   open: boolean;
   initialContent?: string;
+  initialRecording?: { id: string; file: File };
   onOpenChange: (open: boolean) => void;
 }
 
-export function CreatePostSheet({ open, initialContent = '', onOpenChange }: CreatePostSheetProps) {
+export function CreatePostSheet({ open, initialContent = '', initialRecording, onOpenChange }: CreatePostSheetProps) {
   useUiLocale();
   const viewport = useKeyboardViewport(open);
   const { t } = useTranslation();
   const { user, profile } = useAuth();
-  const draftId = user && initialContent ? `${user.id}:shared:${initialContent}` : user?.id;
+  const draftId = user && initialRecording ? `${user.id}:mokubico:${initialRecording.id}` : user && initialContent ? `${user.id}:shared:${initialContent}` : user?.id;
   const { createPost } = usePosts({ autoLoad: false });
   const { toast } = useToast();
 
@@ -77,9 +78,9 @@ export function CreatePostSheet({ open, initialContent = '', onOpenChange }: Cre
   ];
 
   const [content, setContent] = useState(initialContent);
-  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>(() => initialRecording ? [initialRecording.file] : []);
   const [filePreviews, setFilePreviews] = useState<string[]>([]);
-  const [privacy, setPrivacy] = useState<'everyone' | 'contacts' | 'close_friends' | 'only_me'>('contacts');
+  const [privacy, setPrivacy] = useState<'everyone' | 'contacts' | 'close_friends' | 'only_me'>(initialRecording ? 'only_me' : 'contacts');
   const [location, setLocation] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPreparingFiles, setIsPreparingFiles] = useState(false);
@@ -96,6 +97,17 @@ export function CreatePostSheet({ open, initialContent = '', onOpenChange }: Cre
     previewUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
     previewUrlsRef.current = [];
   }, []);
+  const initialFile = initialRecording?.file;
+  useEffect(() => {
+    if (!initialFile) return;
+    const preview = URL.createObjectURL(initialFile);
+    previewUrlsRef.current.push(preview);
+    setFilePreviews([preview]);
+    return () => {
+      URL.revokeObjectURL(preview);
+      previewUrlsRef.current = previewUrlsRef.current.filter(url => url !== preview);
+    };
+  }, [initialFile]);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const [isGettingLocation, setIsGettingLocation] = useState(false);
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
@@ -108,9 +120,13 @@ export function CreatePostSheet({ open, initialContent = '', onOpenChange }: Cre
     void loadPostDraft(draftId).then(draft => {
       if (!current || !draft) return;
       setContent(draft.content);
-      setPrivacy(draft.privacy);
+      setPrivacy(initialFile ? 'only_me' : draft.privacy);
       setLocation(draft.location);
       setSelectedTopics(draft.selectedTopics);
+      if (initialFile && !draft.files.length && !draft.hadMedia) {
+        setSelectedFiles([]);
+        setFilePreviews([]);
+      }
       if (draft.files.length) {
         const previews = draft.files.map(file => URL.createObjectURL(file));
         previewUrlsRef.current.push(...previews);
@@ -125,7 +141,7 @@ export function CreatePostSheet({ open, initialContent = '', onOpenChange }: Cre
       });
     });
     return () => { current = false; };
-  }, [open, t, toast, draftId]);
+  }, [open, t, toast, draftId, initialFile]);
   // Fechar o editor propaga um clique/foco para fora da Sheet DEPOIS de o
   // estado mudar; sem esta janela de guarda, a Sheet interpretava-o como
   // "interagiu fora" e fechava, perdendo o post inteiro.
