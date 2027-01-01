@@ -1,0 +1,107 @@
+import { useEffect, useRef, useState } from 'react';
+import { RoomEvent, Track, type Room } from 'livekit-client';
+import { uiText } from '@/i18n/ui-copy';
+import { arrange, frames, paint, type Settings, type Shot, type Source } from './composition';
+
+function sources(room: Room, includeScreen: boolean) {
+  const map = new Map<MediaStreamTrack, Source>();
+  for (const p of [room.localParticipant, ...room.remoteParticipants.values()]) {
+    for (const pub of p.trackPublications.values()) {
+      const screen = pub.source === Track.Source.ScreenShare;
+      const track = pub.track?.mediaStreamTrack;
+      if (!track || track.readyState !== 'live' || pub.isMuted ||
+          !(pub.source === Track.Source.Camera || (includeScreen && screen))) continue;
+      const label = p === room.localParticipant ? uiText("Eu") : p.name || p.identity;
+      map.set(track, { key: (screen ? 's:' : 'c:') + p.identity, person:p.identity, screen,
+        label:screen ? label + ' · ' + uiText("Ecrã") : label });
+    }
+  }
+  return map;
+}
+
+export function useDirector(room: Room | null, includeScreen: boolean) {
+  const [settings, set] = useState<Settings>({portrait:true, shot:'gallery', focus:'', solo:false});
+  const [tracks, setTracks] = useState(new Map<MediaStreamTrack, Source>());
+  const preview = useRef<HTMLCanvasElement>(null);
+  const speaker = useRef({id:'', time:0});
+  useEffect(() => {
+    speaker.current = {id:'',time:0};
+    set(s => ({ ...s, focus:'', solo:false }));
+    if (!room) { setTracks(new Map()); return; }
+    const update = () => setTracks(sources(room, includeScreen));
+    update();
+    const events = [RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.TrackMuted,
+      RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished,
+      RoomEvent.ParticipantDisconnected, RoomEvent.Reconnected] as const;
+    for (const event of events) room.on(event, update);
+    return () => { for (const event of events) room.off(event, update); };
+  }, [room, includeScreen]);
+
+  const composition = useRef({ portrait:true, draw: (_ctx: CanvasRenderingContext2D, _videos: HTMLVideoElement[]) => {} });
+  useEffect(() => {
+    let last = 0;
+    composition.current = { portrait:settings.portrait, draw(ctx, videos) {
+      const now = performance.now();
+      const who = room?.activeSpeakers[0]?.identity;
+      if (who && who !== speaker.current.id && (!speaker.current.id || now-speaker.current.time > 1800))
+        speaker.current = {id:who,time:now};
+      // Only use elements already admitted by the recorder's consent-scoped mixer.
+      const active = videos.flatMap(video => {
+        const track = (video.srcObject as MediaStream | null)?.getVideoTracks()[0];
+        const source = track && tracks.get(track);
+        return source && track.readyState === 'live' && !track.muted ? [{...source, video}] : [];
+      });
+      const ordered = arrange(active, settings, speaker.current.id);
+      const {width:w,height:h} = ctx.canvas;
+      ctx.fillStyle = '#101319';
+      ctx.fillRect(0,0,w,h);
+      const boxes = frames(ordered.length,w,h,settings.shot !== 'gallery' || !!ordered[0]?.screen);
+      ordered.forEach((item,i) => paint(ctx,item.video,boxes[i],item.screen));
+      if (!ordered.length) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '26px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(uiText("Sem imagem disponível"), w/2,h/2);
+      }
+      const small = preview.current;
+      if (small && now-last > 200) {
+        last = now;
+        small.getContext('2d')?.drawImage(ctx.canvas,0,0,small.width,small.height);
+      }
+    }};
+  }, [room, settings, tracks]);
+
+  function controls(live: boolean) {
+    const options = [...tracks.values()];
+    const css = 'min-h-10 max-w-full rounded-lg bg-background text-foreground p-1';
+    const chosen = options.some(s => s.key === settings.focus);
+    return <>
+      {!live && <select className={css} aria-label={uiText("Formato do vídeo")} value={settings.portrait?'v':'h'}
+        onChange={e => set({...settings,portrait:e.target.value === 'v'})}>
+        <option value="v">{uiText("Vertical")} 9:16</option>
+        <option value="h">{uiText("Horizontal")} 16:9</option>
+      </select>}
+      <select className={css} aria-label={uiText("Composição")} value={settings.shot}
+        onChange={e => set({...settings, shot:e.target.value as Shot, solo:false})}>
+        <option value="gallery">{uiText("Galeria")}</option>
+        <option value="speaker">{uiText("Orador")}</option>
+        <option value="director">{uiText("Realizador")}</option>
+      </select>
+      {settings.shot === 'director' && <>
+        <select className={css} aria-label={uiText("Câmara principal")} value={settings.focus}
+          onChange={e => set({...settings,focus:e.target.value,solo:!!e.target.value && settings.solo})}>
+          <option value="">{uiText("Escolher câmara")}</option>
+          {!chosen && settings.focus && <option value={settings.focus}>{uiText("Câmara indisponível")}</option>}
+          {options.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+        </select>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={settings.solo}
+          disabled={!settings.focus} onChange={e => set({...settings,solo:e.target.checked})}/>
+          {uiText("Só esta imagem")}</label>
+        {settings.solo && <span>{uiText("O áudio de todos continua a ser gravado.")}</span>}
+      </>}
+      {live && <canvas ref={preview} aria-label={uiText("Pré-visualização da gravação")}
+        width={settings.portrait?54:96} height={settings.portrait?96:54} className="rounded"/>}
+    </>;
+  }
+  return { composition, controls };
+}

@@ -50,8 +50,9 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
   const isHost = !!conversa && conversa.host_id === user?.id;
   const room = useMokubicoRoom(state === 'ok' ? id : null, conversa?.livekit_room_name ?? null, !minimized && !expanded);
   const screen = room.connected ? room.peers.find(peer => peer.id === conversa?.host_id)?.screenTrack : undefined;
+  const finishRecording = useRef<(() => Promise<void>) | null>(null);
   const recording = useGroupRecording(conversa?.status === 'live' ? room.liveRoom : null,
-    conversa?.host_id ?? '', conversa?.title ?? 'MOKUBICO', room.peers.length, !!screen);
+    conversa?.host_id ?? '', conversa?.title ?? 'MOKUBICO', room.peers.length, !!screen, finishRecording);
   const directBusy = useActiveCall()?.mediaBusy;
   const [paused, setPaused] = useState(false);
   const [resumeMic, setResumeMic] = useState<boolean | null>(null);
@@ -111,6 +112,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
     if (!id || !isHost || endingRef.current) return;
     endingRef.current = true;
     try {
+      await finishRecording.current?.();
       await endMutation.mutateAsync(id);
       onPin(undefined); room.leave();
       toast.success(uiText("Conversa terminada."));
@@ -122,7 +124,17 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
     }
   };
 
-  const leave = () => { onPin(undefined); room.leave(); navigate(`/mokubico/${conversa?.space ?? ''}`); };
+  const leave = async () => {
+    if (endingRef.current) return;
+    endingRef.current = true;
+    try {
+      const saved = finishRecording.current?.();
+      room.leave();
+      await saved;
+      onPin(undefined);
+      navigate(`/mokubico/${conversa?.space ?? ''}`);
+    } finally { endingRef.current = false; }
+  };
 
   if (minimized && directBusy) return null;
   if (minimized) return <aside className="fixed right-3 top-[max(1rem,env(safe-area-inset-top))] z-[80] max-h-[80dvh] overflow-y-auto max-w-48 rounded-xl border bg-background p-2 shadow-lg">

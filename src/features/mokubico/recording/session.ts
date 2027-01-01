@@ -8,17 +8,19 @@ const aiTopic = 'mokubico.record.ai.v1';
 type Phase = 'pending' | 'recording' | 'paused';
 export type View = { ai: boolean; mode: Mode; phase: Phase; accepted: boolean; waiting: number };
 type Session = View & { solo: boolean; finishing?: boolean; id: string; group: string; deadline: number; seen: Map<string, number> };
-type Reason = 'expired' | 'changed' | 'failed' | 'stopped' | 'refused';
+type Reason = 'expired' | 'changed' | 'failed' | 'stopped' | 'refused' | 'leaving';
 type Recorder = ReturnType<typeof useCallRecorder>;
 
 // All messages are scoped to the LiveKit room and a fresh consent round.
 // Only use the sender supplied by LiveKit. Never read a user ID from the payload.
 export function session(room: Room, hostId: string, recorder: Recorder,
   render: (view: View | null, reason?: Reason) => void,
-  save: (id: string, data: Promise<Blob | null>, grant?: Permission) => void,
-  vote?: (grant: Permission, action: 'allow' | 'withdraw') => Promise<string>) {
+  save: (id: string, data: Promise<Blob | null>, grant?: Permission) => void | Promise<void>,
+  vote?: (grant: Permission, action: 'allow' | 'withdraw') => Promise<string>,
+  checkpoint?: (id: string, chunk: Blob) => void) {
   const host = room.localParticipant.identity === hostId;
   let current: Session | null = null;
+  const saves = new Set<Promise<void>>();
   let lastSent = 0;
   const seenIds = new Set<string>();
   function grant(s: Session): Permission {
@@ -42,8 +44,13 @@ export function session(room: Room, hostId: string, recorder: Recorder,
     if (!s) return;
     current = null;
     const data = host && s.phase !== 'pending' ? recorder.stop() : undefined;
-    if (data) save(s.id, data,
-      s.ai && reason==='stopped' && s.group===roster(room) && room.state==='connected' ? grant(s) : undefined);
+    if (data) {
+      const task = Promise.resolve(save(s.id, data,
+        s.ai && reason==='stopped' && s.group===roster(room) && room.state==='connected' ? grant(s) : undefined));
+      saves.add(task);
+      const done = () => { saves.delete(task); };
+      void task.then(done, done);
+    }
     if (!host && notify && s.ai && s.accepted) void vote?.(grant(s),'withdraw').catch(() => {});
     if (notify) send(s, host ? 'stop' : 'no');
     render(null, reason);
@@ -74,7 +81,8 @@ export function session(room: Room, hostId: string, recorder: Recorder,
         const streams = [local, ...remote.values()];
         if (!streams.some(x => x.getAudioTracks().length) ||
           (s.mode === 'full' && !room.localParticipant.isScreenShareEnabled) ||
-          !recorder.start(local, remote, null, new Map(), s.mode !== 'audio')) return end('failed');
+          !recorder.start(local, remote, null, new Map(), s.mode !== 'audio',
+            checkpoint ? chunk => checkpoint(s.id, chunk) : undefined)) return end('failed');
         s.phase = 'recording';
         s.deadline = Infinity;
         show(s);
@@ -185,6 +193,10 @@ export function session(room: Room, hostId: string, recorder: Recorder,
     },
     stop: () => {
       if (current && valid(current)) end();
+    },
+    async finish() {
+      if (current) end('leaving');
+      await Promise.all([...saves]);
     },
     dispose() {
       clearInterval(timer);
