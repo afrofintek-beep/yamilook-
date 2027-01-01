@@ -2,30 +2,33 @@ import { useEffect, useRef, useState } from 'react';
 import { RoomEvent, type Room, type RemoteParticipant } from 'livekit-client';
 import { uiText } from '@/i18n/ui-copy';
 import { validateCommand, type Grant, type RemoteShot } from './remoteDirectorProtocol';
-import type { Source } from './composition';
+import type { Source, Settings } from './composition';
+import { RemoteMonitor } from './RemoteMonitor';
 
 const topic='mokubico.studio.director.v1';
 type Lease={token:string;expires:number};
-export function RemoteDirector({room,hostId,enabled,sources,apply}:{room:Room;hostId:string;enabled:boolean;sources:Source[];apply:(shot:RemoteShot)=>void}) {
+export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speaker}:{room:Room;hostId:string;enabled:boolean;sources:Source[];apply:(shot:RemoteShot)=>void;settings:Settings;speaker:{current:{id:string}}}) {
   const host=room.localParticipant.identity===hostId;
   const [selected,setSelected]=useState('');
   const [assigned,setAssigned]=useState('');
   const [lease,setLease]=useState<Lease|null>(null);
   const [status,setStatus]=useState('');
+  const [program,setProgram]=useState<{settings:Settings;speaker:string;received:number}|null>(null);
+  const [clock,setClock]=useState(Date.now());
   const [shot,setShot]=useState<RemoteShot>({shot:'gallery',focus:'',solo:false});
   const grant=useRef<Grant|null>(null);
   const remote=useRef<Lease|null>(null);
   const seq=useRef(0);
   const last=useRef(0);
-  const latest=useRef({enabled,sources,apply});
-  latest.current={enabled,sources,apply};
+  const latest=useRef({enabled,sources,apply,settings,speaker});
+  latest.current={enabled,sources,apply,settings,speaker};
   const send=(to:string,msg:object)=>room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(msg)),{topic,reliable:true,destinationIdentities:[to]});
   function revoke() {
     const g=grant.current;grant.current=null;setAssigned('');
     if(g) void send(g.peer,{type:'revoke',token:g.token}).catch(()=>{});
   }
   useEffect(()=>{
-    function reset(){revoke();remote.current=null;setLease(null);setStatus('');}
+    function reset(){revoke();remote.current=null;setLease(null);setProgram(null);setStatus('');}
     function receive(data:Uint8Array,peer?:RemoteParticipant,_kind?:unknown,channel?:string){
       if(channel!==topic || !peer || data.length>1024 || room.state!=='connected' || room.remoteParticipants.get(peer.identity)?.sid!==peer.sid) return;
       let m;try{m=JSON.parse(new TextDecoder().decode(data));}catch{return;}
@@ -39,12 +42,25 @@ export function RemoteDirector({room,hostId,enabled,sources,apply}:{room:Room;ho
         void send(peer.identity,{type:'ack',token:g.token,seq:g.seq}).catch(()=>{});
       }else if(peer.identity===hostId){
         if(m.type==='grant' && typeof m.token==='string' && m.token.length<=80 && typeof m.expires==='number' && Number.isFinite(m.expires) && m.expires>Date.now() && m.expires<=Date.now()+46*60000){
-          remote.current={token:m.token,expires:m.expires};seq.current=0;setLease(remote.current);setStatus('');
+          remote.current={token:m.token,expires:m.expires};seq.current=0;setLease(remote.current);setProgram(null);setStatus('');
         }else if(m.token===remote.current?.token && m.type==='revoke'){remote.current=null;setLease(null);setStatus('');}
+        else if(remote.current && m.token===remote.current.token && m.type==='state' && remote.current.expires>Date.now() &&
+          typeof m.portrait==='boolean' && ['gallery','speaker','director'].includes(m.shot) &&
+          typeof m.focus==='string' && m.focus.length<=200 && typeof m.solo==='boolean' && typeof m.speaker==='string' && m.speaker.length<=200){
+          const received=Date.now();setClock(received);setProgram({settings:{portrait:m.portrait,shot:m.shot,focus:m.focus,solo:m.solo},speaker:m.speaker,received});
+        }
         else if(m.token===remote.current?.token && m.type==='ack' && m.seq===seq.current)setStatus(uiText("Composição confirmada pelo anfitrião"));
       }
     }
-    const timer=setInterval(()=>{if(grant.current && grant.current.expires<=Date.now())revoke();if(remote.current && remote.current.expires<=Date.now()){remote.current=null;setLease(null);}},1000);
+    const timer=setInterval(()=>{
+      const now=Date.now();setClock(now);
+      const g=grant.current;
+      if(g && g.expires<=now)revoke();
+      else if(host && g && latest.current.enabled && room.state==='connected' && room.remoteParticipants.get(g.peer)?.sid===g.sid){
+        void send(g.peer,{type:'state',token:g.token,...latest.current.settings,speaker:latest.current.speaker.current.id}).catch(()=>{});
+      }
+      if(remote.current && remote.current.expires<=now){remote.current=null;setLease(null);setProgram(null);}
+    },1000);
     room.on(RoomEvent.DataReceived,receive);
     const boundaries=[RoomEvent.ParticipantConnected,RoomEvent.ParticipantDisconnected,RoomEvent.Reconnecting,RoomEvent.Disconnected] as const;
     for(const event of boundaries)room.on(event,reset);
@@ -79,6 +95,14 @@ export function RemoteDirector({room,hostId,enabled,sources,apply}:{room:Room;ho
   if(!lease)return null;
   return <section className="flex w-full flex-wrap items-center gap-2">
     <strong>{uiText("Mesa de realização · piloto")}</strong>
+    <div className="flex w-full gap-2">
+      <RemoteMonitor room={room} sources={sources} settings={program && clock-program.received<4000?{...program.settings,...shot}:null}
+        speaker={program?.speaker||''} label={uiText("Pré-visualização")}/>
+      <RemoteMonitor room={room} sources={sources} settings={program && clock-program.received<4000?program.settings:null}
+        speaker={program?.speaker||''} label={uiText("Programa · reconstrução local")}/>
+    </div>
+    <p>{uiText("Monitores reconstruídos com as câmaras recebidas neste dispositivo; não são uma cópia exacta do ficheiro gravado.")}</p>
+    {(!program || clock-program.received>=4000)&&<p role="status">{uiText("A aguardar sincronização do programa")}</p>}
     <select className={css} aria-label={uiText("Composição")} value={shot.shot} onChange={e=>setShot({shot:e.target.value as RemoteShot['shot'],focus:'',solo:false})}>
       <option value="gallery">{uiText("Galeria")}</option><option value="speaker">{uiText("Orador")}</option><option value="director">{uiText("Realizador")}</option>
     </select>
