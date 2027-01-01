@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-AO"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Réveillon 2027 · Vídeos da festa | YAMILOOK</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4eb;color:#113e31;font:17px/1.5 system-ui,sans-serif}
+header,main{max-width:920px;margin:auto;padding:18px}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+b,small{font-size:12px;letter-spacing:2px;font-weight:750}a{color:inherit}button,.btn,input{font:inherit;border-radius:14px;max-width:100%;padding:12px 16px;border:1px solid #a3b7aa;background:white;color:inherit}button,.btn{font-weight:650;cursor:pointer;display:inline-block;text-decoration:none;font-size:15px}button:disabled{opacity:.6;cursor:wait}
+.primary{background:#144a39;color:white;border-color:#144a39}
+.hero{background:radial-gradient(ellipse at 95% 120%,#a99c5e 0%,transparent 48%),linear-gradient(120deg,#0b3028,#185440);color:#fff9df;border-radius:26px;padding:clamp(22px,5vw,50px);overflow:hidden;position:relative}
+.hero:after{content:'✧';position:absolute;right:2%;top:-85px;font:300px Georgia;opacity:.17;pointer-events:none}
+h1,h2{font:normal clamp(38px,6vw,66px)/1.08 Georgia,serif;margin:18px 0}h2{font-size:31px;margin:8px 0}p{margin:10px 0 18px}.hero p{max-width:520px;margin-bottom:0}small{color:#edd797}section,article{background:white;padding:22px;margin:16px 0;border-radius:20px}label{display:block;margin:16px 0}input:not([type=checkbox]){display:block;width:100%;margin-top:6px;font-size:16px}input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#144a39}
+#feed{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}article{margin:0;overflow-wrap:anywhere}video{width:100%;max-height:58vh;background:#102c26;border-radius:14px}#msg:not(:empty){padding:14px;margin:12px 0;background:#ffebc4;color:#412c08;border-radius:14px}summary{cursor:pointer;font-weight:700}#wall>.row{margin:24px 0}aside{font-size:14px;color:#476457}progress{width:100%}[hidden]{display:none!important}
+</style></head>
+<body><header><b>YAMILOOK &nbsp; ✧ &nbsp; EVENTOS</b><a href="https://events.afrofintek.com/">Voltar à festa</a></header>
+<main>
+<div class="hero"><small>CHUVA DE IDEIAS &nbsp; / &nbsp; LUANDA</small>
+<h1>Réveillon 2027</h1>
+<p>Filmaste a passagem do ano? Partilha os teus vídeos nesta página para que todos os convidados possam rever a nossa noite à beira-mar.</p></div>
+<div id="msg" role="status"></div>
+<section id="gate"><h2>Álbum reservado</h2>
+<p>Abre o QR do convite VIP com a câmara, escolhe o PDF ou cola o código pessoal. Não precisas de repetir o check-in.</p>
+<form id="login"><label>Convite VIP em PDF<input type="file" id="pdf" accept="application/pdf,.pdf"></label>
+<label>Código ou ligação do convite<input id="ticket" type="password" autocomplete="off" maxlength="180" placeholder="ML-…" required></label>
+<button class="primary">Ver vídeos da festa</button></form>
+<p><a href="https://events.afrofintek.com/lugar/">Ler QR com a câmara ou escolher uma imagem</a></p>
+<aside>O PDF é lido neste dispositivo. Guarda o convite só para ti. Quem tiver o código também pode entrar.</aside></section>
+<div id="wall" hidden>
+<section><div class="row"><b>ÁREA DOS CONVIDADOS</b><button id="exit">Sair</button></div>
+<h2>Partilha um momento</h2>
+<form id="send">
+<label>Vídeo · MP4, MOV ou WebM até 50 MB<input required type="file" accept="video/mp4,video/quicktime,video/webm,.mov,.mp4,.webm" id="file"></label>
+<label>Legenda opcional<input maxlength="75" id="caption" placeholder="O brinde da meia-noite"></label>
+<aside>O vídeo original ficará disponível aos titulares dos convites VIP. Pode conter localização e outros dados do ficheiro. Remove-os antes de enviar, se necessário. Podes retirar os teus vídeos usando o mesmo convite.</aside>
+<label><input type="checkbox" id="ok" required> Tenho autorização para partilhar este vídeo e a imagem das pessoas que nele aparecem.</label>
+<button class="primary" id="upload">Publicar vídeo</button>
+<progress hidden id="progress" max="100"></progress>
+<p id="feedback" role="status"></p></form></section>
+<div class="row"><h2>Vídeos da festa</h2><button id="refresh">Actualizar</button></div>
+<div id="feed"></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const base='https://events.afrofintek.com/album/';
+let key='',blobURL='',player=null,busy=false;
+const initial=location.hash.slice(1);
+history.replaceState(null,'',location.pathname);
+addEventListener('hashchange',()=>location.reload());
+function notice(s){$('msg').textContent=s;if(s)$('msg').scrollIntoView({block:'nearest'})}
+function fail(status){return ({403:'Convite não reconhecido. Usa o código ML do teu convite VIP.',413:'O ficheiro ultrapassa o limite de 50 MB.',415:'Formato incompatível. Exporta o vídeo em MP4.',429:'Este convite já publicou dez vídeos.',404:'Este vídeo já não está disponível.'})[status]||'Não foi possível concluir. Verifica a ligação e actualiza a página.'}
+async function api(action,id=''){
+ const res=await fetch(base+action,{method:'POST',body:new URLSearchParams({code:key,id}),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(action==='watch'?180000:25000)});
+ if(!res.ok)throw Error(fail(res.status));
+ return action==='watch'?res.blob():res.json();
+}
+function closePlayer(){if(player){player.pause();player.removeAttribute('src');player.hidden=true;player=null}if(blobURL)URL.revokeObjectURL(blobURL);blobURL=''}
+function exit(){key='';closePlayer();$('feed').replaceChildren();$('send').reset();$('login').reset();$('wall').hidden=true;$('gate').hidden=false;$('feedback').textContent='';notice('')}
+$('exit').onclick=()=>location.replace(location.pathname);
+addEventListener('pagehide',exit);
+function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){notice(e.message)}finally{b.disabled=false}};return b}
+function card(v){
+ const a=document.createElement('article'),p=document.createElement('p'),vid=document.createElement('video'),bar=document.createElement('div');
+ bar.className='row';p.textContent=decodeURIComponent(v.title)||'Réveillon 2027';vid.controls=true;vid.playsInline=true;vid.hidden=true;
+ vid.onerror=()=>{if(vid.hasAttribute('src'))notice('Este navegador não reproduz o formato do vídeo. Experimenta outro dispositivo.')};
+ bar.append(button('Ver vídeo · '+(v.size/1e6).toFixed(1)+' MB',async()=>{
+  const data=await api('watch',v.id);if(!key||!a.isConnected)return;
+  closePlayer();player=vid;vid.src=blobURL=URL.createObjectURL(data);vid.hidden=false;await vid.play().catch(()=>{});
+ }));
+ if(v.mine)bar.append(button('Retirar',async()=>{if(confirm('Retirar este vídeo do álbum?')){await api('remove',v.id);await refresh()}}));
+ const date=document.createElement('aside');date.textContent=new Date(v.date).toLocaleString('pt-PT',{timeZone:'Africa/Luanda'})+' · Luanda';
+ a.append(date,p,vid,bar);return a;
+}
+async function refresh(){
+ const current=key,{list}=await api('list');if(!key||key!==current)return;
+ closePlayer();$('feed').replaceChildren(...list.map(card));
+ if(!list.length)$('feed').textContent='Ainda não há vídeos. Partilha o primeiro momento da festa!';
+ $('gate').hidden=true;$('wall').hidden=false;notice('');
+}
+async function enter(raw){
+ if(busy)return;
+ const m=/^(?:https:\/\/events\.afrofintek\.com\/(?:lugar|checkin|videos)\/?#)?(ML-[0-9a-f]{16})$/i.exec(raw.trim());
+ if(!m)return notice('Usa o código ML ou o PDF do teu convite VIP.');
+ key=m[1].toUpperCase();busy=true;notice('A abrir o álbum…');$('login').reset();
+ try{await refresh()}catch(e){exit();notice(e.message)}finally{busy=false}
+}
+$('login').onsubmit=e=>{e.preventDefault();enter($('ticket').value)};
+$('pdf').onchange=async()=>{
+ const file=$('pdf').files[0];if(!file)return;
+ try{if(file.size>25000000)throw Error();
+ const links=new Set(new TextDecoder('latin1').decode(await file.arrayBuffer()).match(/https:\/\/events\.afrofintek\.com\/lugar\/#ML-[A-F0-9]{16}/gi));
+ if(links.size!==1)throw Error();enter([...links][0])}catch{notice('Escolhe um PDF VIP individual ou escreve o código ML.')}
+};
+$('refresh').onclick=()=>refresh().catch(e=>notice(e.message));
+$('send').onsubmit=async e=>{
+ e.preventDefault();if(busy||!key)return;
+ const f=$('file').files[0];if(!f||!f.size||f.size>50000000){$('feedback').textContent='Escolhe um vídeo até 50 MB.';return}
+ busy=true;$('upload').disabled=true;$('feedback').textContent='A enviar… Mantém a página aberta.';$('progress').hidden=false;$('progress').value=0;
+ const body=new FormData();body.append('code',key);body.append('title',$('caption').value);body.append('consent',$('ok').checked?'yes':'');body.append('file',f,'video');
+ const req=new XMLHttpRequest();req.open('POST',base+'send');req.timeout=300000;
+ req.upload.onprogress=e=>{if(e.lengthComputable)$('progress').value=e.loaded*100/e.total};
+ req.onloadend=async()=>{busy=false;$('upload').disabled=false;$('progress').hidden=true;
+ if(req.status!==201){$('feedback').textContent=fail(req.status);return}
+ $('send').reset();$('feedback').textContent='Vídeo publicado no álbum reservado.';try{await refresh()}catch{notice('Vídeo enviado. Actualiza a lista para o ver.')}};
+ req.send(body);
+};
+if(initial)enter(initial);
+</script></body></html>
