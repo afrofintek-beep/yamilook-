@@ -1,5 +1,5 @@
 import type { Notes, Permission } from './meeting';
-export type Clip = { segments?: number; partial?: boolean; id: string; title: string; date: number; blob: Blob; grant?: Permission; notes?: Notes };
+export type Clip = { sourceId?: string; segments?: number; partial?: boolean; id: string; title: string; date: number; blob: Blob; grant?: Permission; notes?: Notes };
 export const changed = 'mokubico:clips';
 const fallback = new Map<string, Clip[]>();
 
