@@ -33,18 +33,20 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   const [mediaStatus,setMediaStatus]=useState('');
   const assetRef=useRef<VisualAsset|null>(null);
   const loadVersion=useRef(0);
+  const sceneVersion=useRef(0);
+  const [loadingMedia,setLoadingMedia]=useState(false);
   function release(a:VisualAsset|null){
     if(!a)return;
     if(a.element instanceof HTMLVideoElement){a.element.pause();a.element.removeAttribute('src');a.element.load();}
     URL.revokeObjectURL(a.url);
   }
   useEffect(()=>{
-    setScene('cameras');setNextScene('cameras');setAsset(null);setMediaStatus('');
-    return()=>{loadVersion.current++;release(assetRef.current);assetRef.current=null;};
+    setScene('cameras');setNextScene('cameras');setAsset(null);setMediaStatus('');setLoadingMedia(false);
+    return()=>{loadVersion.current++;sceneVersion.current++;release(assetRef.current);assetRef.current=null;};
   },[room,live]);
   async function loadMedia(file:File){
     if(!validVisual(file)){setMediaStatus(uiText("Formato não suportado ou ficheiro superior a 50 MB"));return;}
-    const version=++loadVersion.current,url=URL.createObjectURL(file);
+    const version=++loadVersion.current,url=URL.createObjectURL(file);setLoadingMedia(true);
     const kind=file.type.startsWith('video/')?'video':'image';
     const element=kind==='video'?document.createElement('video'):new Image();
     const candidate:VisualAsset={url,kind,element};
@@ -61,14 +63,16 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       if(version!==loadVersion.current){release(candidate);return;}
       release(assetRef.current);assetRef.current=candidate;setAsset(candidate);setMediaStatus(uiText("Conteúdo preparado"));
     }catch{release(candidate);if(version===loadVersion.current)setMediaStatus(uiText("Não foi possível abrir o conteúdo"));}
+    finally{if(version===loadVersion.current)setLoadingMedia(false); }
   }
   async function applyScene(){
-    if(nextScene==='media'&&!asset)return;
+    if(loadingMedia||(nextScene==='media'&&!asset))return;
+    const version=++sceneVersion.current;
     if(asset?.element instanceof HTMLVideoElement){
       if(nextScene==='media'){try{asset.element.currentTime=0;await asset.element.play();}catch{setMediaStatus(uiText("Não foi possível reproduzir o vídeo"));return;}}
       else asset.element.pause();
     }
-    setScene(nextScene);
+    if(version===sceneVersion.current)setScene(nextScene);
   }
   const [programTitle, setProgramTitle] = useState('');
   const [showNames, setShowNames] = useState(false);
@@ -222,9 +226,9 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           <option value="cameras">{uiText("Câmaras")}</option><option value="opening">{uiText("Genérico de abertura")}</option>
           <option value="closing">{uiText("Genérico de encerramento")}</option><option value="media">{uiText("Imagem ou vídeo")}</option>
         </select>
-        <label>{uiText("Seleccionar ficheiro autorizado")}<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={scene==='media'} onChange={e=>{const f=e.target.files?.[0];if(f)void loadMedia(f);e.target.value='';}}/></label>
-        <button type="button" className={css} disabled={nextScene==='media'&&!asset} onClick={()=>void applyScene()}>{uiText("Aplicar cena ao programa")}</button>
-        <button type="button" className={css} onClick={()=>{if(asset?.element instanceof HTMLVideoElement)asset.element.pause();setScene('cameras');setNextScene('cameras');}}>{uiText("Voltar às câmaras")}</button>
+        <label>{uiText("Seleccionar ficheiro autorizado")}<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={scene==='media'||loadingMedia} onChange={e=>{const f=e.target.files?.[0];if(f)void loadMedia(f);e.target.value='';}}/></label>
+        <button type="button" className={css} disabled={loadingMedia||(nextScene==='media'&&!asset)} onClick={()=>void applyScene()}>{uiText("Aplicar cena ao programa")}</button>
+        <button type="button" className={css} onClick={()=>{sceneVersion.current++;if(asset?.element instanceof HTMLVideoElement)asset.element.pause();setScene('cameras');setNextScene('cameras');}}>{uiText("Voltar às câmaras")}</button>
         <p>{uiText("O áudio dos participantes continua a ser gravado. Os vídeos inseridos não têm som. Confirma os direitos e autorizações.")}</p>
         <span role="status">{mediaStatus}</span>
       </section>}
