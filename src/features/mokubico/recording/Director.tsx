@@ -4,6 +4,7 @@ import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
 import { drawRecordingLogo } from './recordingLogo';
 import { drawStudioLabel, drawStudioTitle } from './studioGraphics';
 import { drawScene, validVisual, type ProgramScene, type VisualAsset } from './StudioMedia';
+import { StudioLibrary } from './StudioLibrary';
 import { uiText } from '@/i18n/ui-copy';
 import { arrange, frames, paint, type Settings, type Shot, type Source } from './composition';
 
@@ -220,6 +221,9 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           {uiText("Só esta imagem")}</label>
         {draft.solo && <span>{uiText("O áudio de todos continua a ser gravado.")}</span>}
       </>}
+      {studio && mediaPilot && room && <StudioLibrary key={JSON.stringify([room.localParticipant.identity,room.name])}
+        owner={room.localParticipant.identity} program={room.name} live={live} blocked={scene==='media'||loadingMedia}
+        select={file=>{setNextScene('media');void loadMedia(file);}}/>}
       {live && studio && mediaPilot && <section className="flex w-full flex-wrap gap-2 rounded border p-2">
         <strong>{uiText("Genéricos e conteúdos · piloto")}</strong>
         <select className={css} aria-label={uiText("Próxima cena")} value={nextScene} onChange={e=>setNextScene(e.target.value as ProgramScene)}>
