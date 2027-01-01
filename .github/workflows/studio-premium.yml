@@ -21,6 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test tests/studio-premium/access.test.mjs
+      - run: npx vitest run src/features/studio-premium/StudioHome.test.tsx
       - run: npm run build
         env:
           VITE_STUDIO_PREMIUM_PILOT: 'true'
