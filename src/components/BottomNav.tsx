@@ -71,7 +71,7 @@ export default function BottomNav({ layout = 'default' }: { layout?: 'default' |
           { to: '/afrofintek-card', label: 'AFROFINTEK CARD', Icon: CreditCard },
           { to: '/afroloc', label: 'AFROLOC', Icon: MapPin },
           { to: '/meus-negocios', label: labels.business, Icon: Store },
-          { to: '/reveillon', label: 'Réveillon 2027', Icon: CalendarDays },
+          { to: '/eventos/reveillon-2027', label: 'Réveillon 2027', Icon: CalendarDays },
         ].map(({to, label, Icon}) => (
           <NavLink key={to} to={to} className="hidden lg:flex items-center rounded-xl">
             <Icon size={20} className="shrink-0" /><span>{label}</span>
