@@ -136,7 +136,7 @@ function MokubicoParticipant({ peer, local, avatar, name, large }: {
   return (
     <div className="relative flex h-full w-full items-center justify-center">
       {peer.videoTrack ? (
-        <VideoTrack track={peer.videoTrack} muted className={cn('h-full w-full', large ? 'object-contain' : 'object-cover', local && '-scale-x-100')} />
+        <VideoTrack track={peer.videoTrack} muted className={cn('h-full w-full', large ? 'object-contain' : 'object-cover', local && !peer.rearCamera && '-scale-x-100')} />
       ) : (
         <Avatar className={large ? 'h-20 w-20 sm:h-28 sm:w-28' : 'h-9 w-9'}>
           <AvatarImage src={avatar ?? undefined} />

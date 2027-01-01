@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2, Lock, Mic, MicOff, Send, PhoneOff, Users, Check, CheckCheck, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, Loader2, Lock, Mic, MicOff, Send, PhoneOff, Users, Check, CheckCheck, Video, VideoOff, SwitchCamera } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { VideoTrack } from '@/components/live/VideoTrack';
 import { MokubicoParticipants } from '../components/MokubicoParticipants';
@@ -277,12 +277,18 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
                 variant={room.camOn ? 'default' : 'secondary'}
                 className="rounded-full h-11 w-11 shrink-0"
                 onClick={room.toggleCamera}
-                disabled={!room.connected}
+                disabled={!room.connected || room.cameraBusy}
                 aria-label={room.camOn ? uiText("Desligar câmara") : uiText("Ligar câmara")}
                 title={room.camOn ? uiText("Desligar câmara") : uiText("Ligar câmara")}
               >
                 {room.camOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
               </Button>
+              {room.camOn && <Button type="button" size="icon" variant="secondary"
+                className="rounded-full h-11 w-11 shrink-0" onClick={room.flipCamera}
+                disabled={!room.connected || room.cameraBusy}
+                aria-label={uiText("Virar a câmara")} title={uiText("Virar a câmara")}>
+                {room.cameraBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <SwitchCamera className="h-5 w-5" />}
+              </Button>}
             </>
           ) : (
             <button
