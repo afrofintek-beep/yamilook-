@@ -1,3 +1,4 @@
+import { useDirector } from './Director';
 import { processMeeting, minutesReady } from './service';
 import { useEffect, useRef, useState } from 'react';
 import { type Room } from 'livekit-client';
@@ -10,10 +11,12 @@ import { clearParts, journal, playable, saveClip } from './archive';
 import type { Mode } from './media';
 
 export function useGroupRecording(room: Room | null, hostId: string, title: string, count: number, sharing: boolean, exit?: { current: (() => Promise<void>) | null }) {
-  const { start, stop, update, pause } = useCallRecorder();
+
   const control = useRef<ReturnType<typeof session> | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [mode, setMode] = useState<Mode>('audio');
+  const director = useDirector(room, (view?.mode ?? mode) === 'full' && sharing);
+  const { start, stop, update, pause } = useCallRecorder(director.composition);
   const [enabled, setEnabled] = useState(false);
   const [ai, setAi] = useState(false);
   const [voting, setVoting] = useState(false);
@@ -90,6 +93,7 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
             <option value="video">{uiText("Áudio e vídeo")}</option>
             {sharing && <option value="full">{uiText("Áudio, vídeo e ecrã")}</option>}
           </select>
+          {selected !== 'audio' && director.controls(false)}
           {count >= 2 && enabled && <label className="flex items-center gap-2 p-1">
             <input type="checkbox" checked={ai} onChange={e => setAi(e.target.checked)}/>
             {uiText("Pedir transcrição e acta por IA")}
@@ -133,6 +137,7 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
       }}>{view.ai ? uiText("Autorizar gravação e IA") : uiText("Aceitar gravação")}</button>}
     </> : <>
       <strong role="status">● {view.phase === 'paused' ? uiText("Em pausa") : uiText("A gravar")} · {label}</strong>
+      {host && view.mode !== 'audio' && director.controls(true)}
       {host && <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} · {bytes.toLocaleString()} bytes</span>}
       {host && <button className={button} onClick={() => control.current?.pause()}>
         {view.phase === 'paused' ? uiText("Retomar") : uiText("Pausar")}</button>}
@@ -146,3 +151,4 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
     </button>
   </div>;
 }
+

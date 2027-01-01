@@ -35,7 +35,9 @@ export function pickMimeType(audioOnly = false): string | undefined {
   return undefined;
 }
 
-export function useCallRecorder() {
+export function useCallRecorder(composition?: { current: {
+  portrait: boolean; draw: (ctx: CanvasRenderingContext2D, videos: HTMLVideoElement[]) => void;
+} }) {
   const stateRef = useRef<RecorderState | null>(null);
   const stoppingRef = useRef<Promise<Blob | null> | null>(null);
 
@@ -50,7 +52,9 @@ export function useCallRecorder() {
       for (const s of remoteStreams.values()) streams.push(s);
       if (streams.length === 0) return false;
 
-      const W = 1280, H = 720;
+      const layout = groupVideo ? composition : undefined;
+      const portrait = layout?.current.portrait;
+      const W = portrait ? 720 : 1280, H = portrait ? 1280 : 720;
       const canvas = document.createElement("canvas");
       canvas.width = W; canvas.height = H;
       const ctx = canvas.getContext("2d");
@@ -69,6 +73,12 @@ export function useCallRecorder() {
       // grid layout
       const drawFrame = () => {
         const active = inputs.videos.filter((v) => v.readyState >= 2 && v.videoWidth > 0);
+        if (layout) {
+          const st = stateRef.current;
+          if (st) st.raf = requestAnimationFrame(drawFrame);
+          layout.current.draw(ctx, active);
+          return;
+        }
         ctx.fillStyle = "#000";
         ctx.fillRect(0, 0, W, H);
         const n = Math.max(1, active.length);
@@ -125,7 +135,7 @@ export function useCallRecorder() {
       console.error("[rec] failed to start:", e);
       return false;
     }
-  }, []);
+  }, [composition]);
 
   const stop = useCallback((): Promise<Blob | null> => {
     if (stoppingRef.current) return stoppingRef.current;
@@ -184,3 +194,4 @@ export function useCallRecorder() {
 
   return { start, stop, pause, update };
 }
+
