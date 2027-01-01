@@ -4,7 +4,27 @@ import { useAuth } from '@/hooks/useAuth';
 import { uiText } from '@/i18n/ui-copy';
 import { changed, type Clip, listClips, removeClip } from './archive';
 
+async function shareOriginal(blob: Blob, name: string) {
+  if (!blob.size) return uiText("O ficheiro está vazio.");
+  try {
+    const type = blob.type.split(';')[0].trim();
+    const file = new File([blob], name, { type });
+    const data = { files: [file] };
+    if (typeof navigator.share !== 'function' ||
+        (typeof navigator.canShare === 'function' && !navigator.canShare(data))) {
+      return uiText("A partilha deste ficheiro não está disponível nesta versão. O original continua na aplicação.");
+    }
+    await navigator.share(data);
+    return '';
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') return '';
+    return uiText("Não foi possível partilhar. O original continua na aplicação.");
+  }
+}
+
 function Player({ owner, clip }: { owner: string; clip: Clip }) {
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState('');
   useEffect(() => {
     const src = URL.createObjectURL(clip.blob);
@@ -13,12 +33,21 @@ function Player({ owner, clip }: { owner: string; clip: Clip }) {
   }, [clip]);
   const audio = clip.blob.type.startsWith('audio');
   const ext = clip.blob.type.includes('mp4') ? audio ? 'm4a' : 'mp4' : 'webm';
+  const name = 'MOKUBICO-' + clip.date + '.' + ext;
   return <article className="space-y-2 border-t py-3">
     <p>{clip.title} · {new Date(clip.date).toLocaleString()}</p>
     {url && (audio ? <audio controls className="w-full" src={url}/> :
       <video controls playsInline preload="metadata" className="w-full max-h-60" src={url}/>)}
+    <p className="text-sm">{ext.toUpperCase()} · {clip.blob.size.toLocaleString()} bytes</p>
+    <button type="button" disabled={busy} className="p-2 text-primary underline" onClick={async () => {
+      setMessage('');
+      setBusy(true);
+      try { setMessage(await shareOriginal(clip.blob, name)); }
+      finally { setBusy(false); }
+    }}>{uiText("Partilhar / Guardar em Ficheiros")}</button>
+    {message && <p role="status">{message}</p>}
     <div className="flex justify-between">
-      <a className="p-2 text-primary underline" download={'MOKUBICO-' + clip.date + '.' + ext} href={url}>{uiText("Descarregar")}</a>
+      <a className="p-2 text-primary underline" download={name} href={url}>{uiText("Descarregar")}</a>
       <button className="p-2 text-destructive" onClick={() => {
         if (confirm(uiText("Apagar esta gravação deste dispositivo?"))) {
           void removeClip(owner, clip).catch(() => alert(uiText("Não foi possível apagar a gravação.")));
