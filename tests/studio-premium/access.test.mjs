@@ -18,6 +18,7 @@ test('studio grants are isolated, administrator-only and audited',async()=>{
  await db.exec('set role anon');await assert.rejects(()=>db.query('select * from public.studio_access'));
  await as(2);
  await db.query("insert into public.studio_access(user_id) values($1)",[uid(2)]);
+ await db.query("insert into public.studio_access(user_id) values($1) on conflict do nothing",[uid(2)]);
  await assert.rejects(()=>db.query("insert into public.studio_access(user_id,state,plan,expires_at,reason) values($1,'approved','trial',now()+interval '7 days','self')",[uid(3)]));
  await db.query("update public.studio_access set state='approved',plan='trial',expires_at=now()+interval '7 days',reason='self' where user_id=$1",[uid(2)]);
  assert.equal((await db.query('select state from public.studio_access')).rows[0].state,'pending');

@@ -39,18 +39,27 @@ create policy studio_audit_read on public.studio_access_audit for select to auth
 );
 create schema if not exists studio_internal;
 revoke all on schema studio_internal from public,anon,authenticated;
-create function studio_internal.audit_studio_access() returns trigger
-language plpgsql security definer set search_path='' as $$
+create function studio_internal.validate_studio_access() returns trigger
+language plpgsql security invoker set search_path='' as $
 begin
   if auth.uid() is null then raise exception 'authentication_required'; end if;
   if new.state='approved' and (new.expires_at<=now() or new.expires_at>now()+interval '366 days' or length(trim(new.reason))=0) then
     raise exception 'invalid_approval';
   end if;
   new.changed_at:=now();
+  return new;
+end $;
+revoke all on function studio_internal.validate_studio_access() from public,anon,authenticated;
+create trigger studio_access_validate before insert or update on public.studio_access
+  for each row execute function studio_internal.validate_studio_access();
+create function studio_internal.audit_studio_access() returns trigger
+language plpgsql security definer set search_path='' as $
+begin
+  if auth.uid() is null then raise exception 'authentication_required'; end if;
   insert into public.studio_access_audit(actor,subject,state,plan,expires_at,reason)
     values(auth.uid(),new.user_id,new.state,new.plan,new.expires_at,new.reason);
-  return new;
-end $$;
+  return null;
+end $;
 revoke all on function studio_internal.audit_studio_access() from public,anon,authenticated;
-create trigger studio_access_audit before insert or update on public.studio_access
+create trigger studio_access_audit after insert or update on public.studio_access
   for each row execute function studio_internal.audit_studio_access();

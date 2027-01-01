@@ -44,9 +44,14 @@ Deno.serve(async req=>{
         typeof reason!=='string'||reason.trim().length<1||reason.length>500)return reply(400,{error:'decision'});
       // Paid entitlements intentionally cannot be granted by this pilot API.
       if(state==='approved'&&(!['trial','courtesy'].includes(plan)||![7,30,90].includes(days)))return reply(400,{error:'plan'});
-      const result=await client.from('studio_access').upsert({user_id:target,state,plan:state==='approved'?plan:null,
-        expires_at:state==='approved'?new Date(Date.now()+days*86400000).toISOString():null,reason:reason.trim()});
+      const changes={state,plan:state==='approved'?plan:null,
+        expires_at:state==='approved'?new Date(Date.now()+days*86400000).toISOString():null,reason:reason.trim()};
+      const result=await client.from('studio_access').update(changes).eq('user_id',target).select('user_id').maybeSingle();
       if(result.error)return reply(503,{error:'decision'});
+      if(!result.data){
+        const inserted=await client.from('studio_access').insert({user_id:target,...changes});
+        if(inserted.error)return reply(409,{error:'decision_retry'});
+      }
       return reply(200,{ok:true});
     } else if(op!=='status')return reply(400,{error:'operation'});
     const result=await client.from('studio_access').select('state,plan,expires_at').eq('user_id',user.id).maybeSingle();
