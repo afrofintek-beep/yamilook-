@@ -1,3 +1,5 @@
+import { switchCamera, type Facing } from './switchCamera';
+import { toast } from 'sonner';
 import { useCallCaptureAlerts } from '@/hooks/useCallCaptureAlerts';
 import { uiText } from '@/i18n/ui-copy';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -20,6 +22,7 @@ export interface MokubicoPeer {
   name: string;
   speaking: boolean;
   videoTrack?: Track;
+  rearCamera?: boolean;
   screenTrack?: Track;
 }
 
@@ -36,6 +39,9 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(true);
+  const cameraLock = useRef(false);
+  const facing = useRef<Facing>('user');
+  const [cameraBusy, setCameraBusy] = useState(false);
   const [camOn, setCamOn] = useState(false);
   const [peers, setPeers] = useState<MokubicoPeer[]>([]);
   const [messages, setMessages] = useState<ConversaMessage[]>([]);
@@ -137,6 +143,8 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
         id: p.identity,
         name: p.name || 'Alguém',
         speaking: speaking.has(p.identity),
+        rearCamera: p === room.localParticipant &&
+          (camPub?.track?.mediaStreamTrack.getSettings().facingMode ?? facing.current) === 'environment',
         videoTrack: camPub && !camPub.isMuted ? camPub.track ?? undefined : undefined,
       };
     }));
@@ -210,14 +218,45 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     setMicOn(next);
   }, [micOn]);
 
-  const toggleCamera = useCallback(async () => {
+  const changeCamera = useCallback(async (flip: boolean) => {
     const room = roomRef.current;
-    if (!room) return;
-    const next = !camOn;
-    await room.localParticipant.setCameraEnabled(next);
-    setCamOn(next);
-    refreshPeers(room);
-  }, [camOn, refreshPeers]);
+    if (!room || cameraLock.current || !connected) return;
+    const local = room.localParticipant;
+    const current = () => roomRef.current === room && room.state === 'connected';
+    cameraLock.current = true;
+    setCameraBusy(true);
+    try {
+      if (!flip) {
+        await local.setCameraEnabled(!camOn, { facingMode: facing.current });
+        if (current()) setCamOn(local.isCameraEnabled);
+      } else {
+        const track = local.getTrackPublication(Track.Source.Camera)?.videoTrack;
+        if (!track || !local.isCameraEnabled) return;
+        const result = await switchCamera(track, facing.current, current);
+        if (!current() || result === 'left') return;
+        if (result === 'lost') {
+          setCamOn(false);
+          toast.error(uiText("Câmara indisponível. Volta a ligar a câmara."));
+          await local.setCameraEnabled(false);
+        } else if (result === 'unavailable') {
+          toast.info(uiText("Não foi possível mudar de câmara."));
+        } else {
+          facing.current = result;
+          toast.info(result === 'user' ? uiText("Câmara frontal") : uiText("Câmara traseira"));
+        }
+      }
+    } catch {
+      if (current()) toast.error(uiText("Não foi possível activar a câmara. Verifica as permissões."));
+    } finally {
+      if (current()) refreshPeers(room);
+      if (roomRef.current === room) {
+        cameraLock.current = false;
+        setCameraBusy(false);
+      }
+    }
+  }, [camOn, connected, refreshPeers]);
+  const toggleCamera = useCallback(() => changeCamera(false), [changeCamera]);
+  const flipCamera = useCallback(() => changeCamera(true), [changeCamera]);
 
   const leave = useCallback(() => {
     generation.current++;
@@ -229,6 +268,9 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     roomRef.current = null;
     setMicStream(null);
     setConnecting(false);
+    cameraLock.current = false;
+    facing.current = 'user';
+    setCameraBusy(false);
     setCamOn(false);
     setConnected(false);
     releaseUpdateHold?.();
@@ -245,5 +287,5 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     refreshPeers(room);
   };
 
-  return { liveRoom: connected ? roomRef.current : null, micStream, recoverAudio, connect, leave, toggleMic, toggleCamera, sendMessage, connected, connecting, error, micOn, camOn, peers, messages, reads, avatars, selfId: user?.id ?? '' };
+  return { liveRoom: connected ? roomRef.current : null, micStream, recoverAudio, connect, leave, toggleMic, toggleCamera, flipCamera, cameraBusy, sendMessage, connected, connecting, error, micOn, camOn, peers, messages, reads, avatars, selfId: user?.id ?? '' };
 }

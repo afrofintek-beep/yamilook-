@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RoomEvent, Track, type Room } from 'livekit-client';
+import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
 import { uiText } from '@/i18n/ui-copy';
 import { arrange, frames, paint, type Settings, type Shot, type Source } from './composition';
 
@@ -28,13 +28,22 @@ export function useDirector(room: Room | null, includeScreen: boolean) {
     speaker.current = {id:'',time:0};
     set(s => ({ ...s, focus:'', solo:false }));
     if (!room) { setTracks(new Map()); return; }
-    const update = () => setTracks(sources(room, includeScreen));
+    let camera: Track | undefined;
+    const update = () => {
+      const next = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+      if (camera !== next) {
+        camera?.off(TrackEvent.Restarted, update);
+        camera = next;
+        camera?.on(TrackEvent.Restarted, update);
+      }
+      setTracks(sources(room, includeScreen));
+    };
     update();
     const events = [RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.TrackMuted,
       RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished,
       RoomEvent.ParticipantDisconnected, RoomEvent.Reconnected] as const;
     for (const event of events) room.on(event, update);
-    return () => { for (const event of events) room.off(event, update); };
+    return () => { camera?.off(TrackEvent.Restarted, update); for (const event of events) room.off(event, update); };
   }, [room, includeScreen]);
 
   const composition = useRef({ portrait:true, draw: (_ctx: CanvasRenderingContext2D, _videos: HTMLVideoElement[]) => {} });
@@ -46,10 +55,13 @@ export function useDirector(room: Room | null, includeScreen: boolean) {
       if (who && who !== speaker.current.id && (!speaker.current.id || now-speaker.current.time > 1800))
         speaker.current = {id:who,time:now};
       // Only use elements already admitted by the recorder's consent-scoped mixer.
-      const active = videos.flatMap(video => {
-        const track = (video.srcObject as MediaStream | null)?.getVideoTracks()[0];
-        const source = track && tracks.get(track);
-        return source && track.readyState === 'live' && !track.muted ? [{...source, video}] : [];
+      // Restarting a camera replaces its MediaStreamTrack and appends a new
+      // element to the mixer. Keep the room order instead of the element order.
+      const elements = new Map(videos.map(video =>
+        [(video.srcObject as MediaStream | null)?.getVideoTracks()[0], video] as const));
+      const active = Array.from(tracks).flatMap(([track, source]) => {
+        const video = elements.get(track);
+        return video && track.readyState === 'live' && !track.muted ? [{...source, video}] : [];
       });
       const ordered = arrange(active, settings, speaker.current.id);
       const {width:w,height:h} = ctx.canvas;
