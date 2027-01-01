@@ -472,6 +472,7 @@ function AnimatedRoutes() {
           <Route path="/admin/mentors" element={<ProtectedRoute><AdminMentors /></ProtectedRoute>} />
           <Route path="/admin/billing" element={<ProtectedRoute><AdminBilling /></ProtectedRoute>} />
           <Route path="/moderation" element={<ProtectedRoute><Moderation /></ProtectedRoute>} />
+          <Route path="/app/chuva-de-ideias" element={<ChuvaEvent />} />
           <Route path="/eventos/reveillon-2027" element={<ChuvaEvent />} />
           <Route path="/negocio/:handle" element={<PublicBusiness />} />
           <Route path="/meus-negocios" element={<ProtectedRoute><MyBusiness /></ProtectedRoute>} />
