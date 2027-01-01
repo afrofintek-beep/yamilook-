@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         globIgnores: ["papos-app/**", "app/dangereux/**"],
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-        navigateFallbackDenylist: [/^\/retomar(?:[/?]|$)/, /^\/dangereux(?:\/|$)/, /^\/caminho(?:\/|$)/, /^\/post(?:\/|$)/, /^\/api(?:\/|$)/, /^\/papos-app(?:\/|$)/,/^\/~oauth/, /^\/guia/, /^\/app/, /^\/download/, /^\/store/],
+        navigateFallbackDenylist: [/^\/eventos\/reveillon-2027(?:[/?]|$)/, /^\/retomar(?:[/?]|$)/, /^\/dangereux(?:\/|$)/, /^\/caminho(?:\/|$)/, /^\/post(?:\/|$)/, /^\/api(?:\/|$)/, /^\/papos-app(?:\/|$)/,/^\/~oauth/, /^\/guia/, /^\/app/, /^\/download/, /^\/store/],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
