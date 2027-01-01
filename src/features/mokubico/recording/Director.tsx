@@ -28,6 +28,8 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   useEffect(() => { setPending(null); }, [room, live]);
   const [tracks, setTracks] = useState(new Map<MediaStreamTrack, Source>());
   const preview = useRef<HTMLCanvasElement>(null);
+  const nextPreview = useRef<HTMLCanvasElement>(null);
+  const lastPreview = useRef(0);
   const logo = useRef<HTMLImageElement | null>(null);
   useEffect(() => {
     if (!room) return;
@@ -62,7 +64,6 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
 
   const composition = useRef({ portrait:true, draw: (_ctx: CanvasRenderingContext2D, _videos: HTMLVideoElement[]) => {} });
   useEffect(() => {
-    let last = 0;
     composition.current = { portrait:settings.portrait, draw(ctx, videos) {
       const now = performance.now();
       const who = room?.activeSpeakers[0]?.identity;
@@ -77,6 +78,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         const video = elements.get(track);
         return video && track.readyState === 'live' && !track.muted ? [{...source, video}] : [];
       });
+      const render = (ctx: CanvasRenderingContext2D, settings: Settings) => {
       const ordered = arrange(active, settings, speaker.current.id);
       const {width:w,height:h} = ctx.canvas;
       ctx.fillStyle = '#101319';
@@ -85,18 +87,27 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       ordered.forEach((item,i) => paint(ctx,item.video,boxes[i],item.screen));
       if (!ordered.length) {
         ctx.fillStyle = '#ffffff';
-        ctx.font = '26px sans-serif';
+        ctx.font = Math.max(10, Math.round(w * 0.035)) + 'px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(uiText("Sem imagem disponível"), w/2,h/2);
       }
       drawRecordingLogo(ctx, logo.current);
-      const small = preview.current;
-      if (small && now-last > 200) {
-        last = now;
-        small.getContext('2d')?.drawImage(ctx.canvas,0,0,small.width,small.height);
+      };
+      render(ctx, settings);
+      // Preview uses the same consent-scoped video elements, but never the recording canvas.
+      if (now-lastPreview.current > 200) {
+        lastPreview.current = now;
+        try {
+          const small = preview.current;
+          if (small) small.getContext('2d')?.drawImage(ctx.canvas,0,0,small.width,small.height);
+          const next = nextPreview.current?.getContext('2d');
+          if (studio && next) render(next, pending ?? settings);
+        } catch {
+          // A preview failure must not stop or modify the recording.
+        }
       }
     }};
-  }, [room, settings, tracks]);
+  }, [room, settings, tracks, pending, studio]);
 
   function controls(live: boolean) {
     const options = [...tracks.values()];
@@ -140,9 +151,20 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         <button type="button" className="min-h-11 rounded-lg border px-3"
           onClick={() => setPending(null)}>{uiText("Cancelar alteração")}</button>
       </>}
-      {live && studio && <span>{uiText("Imagem actual do programa")}</span>}
-      {live && <canvas ref={preview} aria-label={uiText("Imagem actual da gravação")}
-        width={settings.portrait?54:96} height={settings.portrait?96:54} className="rounded"/>}
+      {live && <div className="flex w-full flex-wrap justify-center gap-2">
+        {studio && <div className="min-w-0 text-center">
+          <p>{uiText("Próxima composição")}</p>
+          <canvas ref={nextPreview} aria-label={uiText("Próxima composição")}
+            width={settings.portrait?108:192} height={settings.portrait?192:108}
+            className="mx-auto max-w-full rounded border border-amber-400"/>
+        </div>}
+        <div className="min-w-0 text-center">
+          {studio && <p>{uiText("Imagem actual do programa")}</p>}
+          <canvas ref={preview} aria-label={uiText("Imagem actual da gravação")}
+            width={settings.portrait?(studio?108:54):(studio?192:96)}
+            height={settings.portrait?(studio?192:96):(studio?108:54)} className="mx-auto max-w-full rounded"/>
+        </div>
+      </div>}
     </>;
   }
   return { composition, controls };
