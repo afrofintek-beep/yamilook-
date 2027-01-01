@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Room } from 'livekit-client';
 import { toast } from 'sonner';
 import { useCallRecorder } from '@/hooks/useCallRecorder';
-import { unlockCallAudio } from '@/lib/audio-context';
+import { getSharedAudioContext } from '@/lib/audio-context';
 import { uiText } from '@/i18n/ui-copy';
 import { session, type View } from './session';
 import { saveClip } from './archive';
@@ -66,14 +66,21 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
             <option value="video">{uiText("Áudio e vídeo")}</option>
             {sharing && <option value="full">{uiText("Áudio, vídeo e ecrã")}</option>}
           </select>
-          {enabled && <label className="flex items-center gap-2 p-1">
+          {count >= 2 && enabled && <label className="flex items-center gap-2 p-1">
             <input type="checkbox" checked={ai} onChange={e => setAi(e.target.checked)}/>
             {uiText("Pedir transcrição e acta por IA")}
           </label>}
-          {ai && <p>{uiText("O áudio e o texto poderão ser enviados à OpenAI com autorização de todos. Usa Parar e guardar para permitir o processamento.")}</p>}
-          <button className={button} disabled={count < 2 || choosing} onClick={() => {
-            unlockCallAudio();
-            control.current?.request(selected, enabled && ai);
+          {count >= 2 && ai && <p>{uiText("O áudio e o texto poderão ser enviados à OpenAI com autorização de todos. Usa Parar e guardar para permitir o processamento.")}</p>}
+          <button className={button} disabled={choosing} onClick={async () => {
+            const controller = control.current;
+            setChoosing(true);
+            try {
+              const audio = getSharedAudioContext();
+              if (audio.state !== 'running') await audio.resume();
+              if (controller === control.current) controller?.request(selected, count >= 2 && enabled && ai);
+            } catch {
+              toast.error(uiText("Gravação interrompida. Verifica a ligação, o microfone e a compatibilidade do dispositivo."));
+            } finally { setChoosing(false); }
           }}><span className="text-red-500">● </span>{uiText("Gravar")}</button>
         </>}
       {(sharing || canShare) && <button className={button} disabled={choosing} onClick={async () => {
@@ -84,7 +91,7 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
         } catch { toast.info(uiText("A partilha de ecrã não foi iniciada ou foi interrompida.")); }
         finally { setChoosing(false); }
       }}>{sharing ? uiText("Parar partilha") : uiText("Partilhar ecrã")}</button>}
-      {count < 2 && <span>{uiText("A aguardar participantes")}</span>}
+      {count < 2 && <span>{uiText("Podes gravar sozinho. Quando alguém entrar, a gravação pára para pedir autorização.")}</span>}
     </div>;
   }
   const pending = view.phase === 'pending';

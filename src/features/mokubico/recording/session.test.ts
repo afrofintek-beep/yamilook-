@@ -29,7 +29,7 @@ function setup(local = 'host', ai=false, vote=vi.fn().mockResolvedValue('ok')) {
   const receive = (sender:string, action = 'yes', request = id, mode = 'audio', useAI=ai) =>
     handlers.get(RoomEvent.DataReceived)?.(new TextEncoder().encode(JSON.stringify({id:request, mode, action})),
       remoteParticipants.get(sender), 0, useAI ? 'mokubico.record.ai.v1' : 'mokubico.record.v1');
-  return {controller, receive, recorder, save, handlers, remoteParticipants, current:():View|null => view};
+  return {publishData, controller, receive, recorder, save, handlers, remoteParticipants, current:():View|null => view};
 }
 
 it('requires every distinct sender for the same request and mode', () => {
@@ -92,4 +92,63 @@ it('registers separate AI consent and withdrawal, failing closed on service erro
   const other=setup('a',true,vi.fn().mockRejectedValue(new Error()));
   other.receive('host','ask'); await other.controller.accept();
   expect(other.current()).toBeNull();
+});
+
+function solo() {
+  const t = setup();
+  t.controller.stop();
+  const guest = t.remoteParticipants.get('a')!;
+  t.remoteParticipants.clear();
+  t.publishData.mockClear();
+  t.controller.request('video');
+  return { ...t, join() {
+    t.remoteParticipants.set('a', guest);
+    t.handlers.get(RoomEvent.ParticipantConnected)?.();
+    return JSON.parse(new TextDecoder().decode(t.publishData.mock.calls[0][0])).id;
+  }};
+}
+
+it('records locally with no peers or consent traffic and saves once', () => {
+  const t = solo();
+  vi.advanceTimersByTime(61000);
+  expect(t.current()?.phase).toBe('recording');
+  expect(t.recorder.start).toHaveBeenCalledWith(expect.anything(), new Map(), null, new Map(), true);
+  t.controller.stop();
+  t.controller.dispose();
+  expect(t.publishData).not.toHaveBeenCalled();
+  expect(t.save).toHaveBeenCalledOnce();
+  expect(t.save.mock.calls[0][2]).toBeUndefined();
+});
+
+it('closes solo video and waits for both consent and encoder shutdown', async () => {
+  const t = solo();
+  const id = t.join();
+  expect(t.save).toHaveBeenCalledOnce();
+  expect(t.current()?.phase).toBe('pending');
+  t.receive('a','yes',id,'video');
+  expect(t.recorder.start).toHaveBeenCalledOnce();
+  await Promise.resolve();
+  expect(t.recorder.start).toHaveBeenCalledTimes(2);
+  expect(t.current()?.phase).toBe('recording');
+});
+
+it('cannot restart after a guest refuses while the solo clip is closing', async () => {
+  const t = solo();
+  const id = t.join();
+  t.receive('a','no',id,'video');
+  await Promise.resolve();
+  t.receive('a','yes',id,'video');
+  expect(t.current()).toBeNull();
+  expect(t.recorder.start).toHaveBeenCalledOnce();
+});
+
+it('repeats the same request for late listeners without starting on timeout', async () => {
+  const t = solo();
+  const id = t.join();
+  await Promise.resolve();
+  vi.advanceTimersByTime(2000);
+  expect(JSON.parse(new TextDecoder().decode(t.publishData.mock.calls[1][0]))).toMatchObject({ id, action: 'ask' });
+  vi.advanceTimersByTime(58000);
+  expect(t.current()).toBeNull();
+  expect(t.recorder.start).toHaveBeenCalledOnce();
 });
