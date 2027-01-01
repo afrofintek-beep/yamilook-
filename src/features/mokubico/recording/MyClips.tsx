@@ -5,7 +5,9 @@ import { CreatePostSheet } from '@/components/feed/CreatePostSheet';
 import { browserDownload, exportOriginal, originalFile, type ExportTarget, type SaveResult } from './export-original';
 import { useAuth } from '@/hooks/useAuth';
 import { uiText } from '@/i18n/ui-copy';
-import { changed, type Clip, listClips, removeClip } from './archive';
+import { changed, type Clip, listClips, removeClip, saveClip, playable } from './archive';
+import { VideoEditor } from '@/components/feed/VideoEditor';
+import { canEdit, editedClip } from './editedClip';
 
 function exportMessage(result: SaveResult) {
   switch (result) {
@@ -30,6 +32,8 @@ function Player({ owner, clip }: { owner: string; clip: Clip }) {
   const [options, setOptions] = useState(false);
   const [alternate, setAlternate] = useState(false);
   const [publication, setPublication] = useState<File | null>(null);
+  const [editing,setEditing]=useState<File|null>(null);
+  const editorPilot=import.meta.env.VITE_STUDIO_EDITOR_PILOT==='true';
   const [url, setUrl] = useState('');
   useEffect(() => {
     setDuration(0);
@@ -59,8 +63,20 @@ function Player({ owner, clip }: { owner: string; clip: Clip }) {
       setAlternate(!native && !preferSave && result === 'failed');
     } finally { locked.current = false; setBusy(false); }
   };
+  async function saveEdition(file:File){
+    if(locked.current)return;
+    locked.current=true;setBusy(true);setEditing(null);
+    try{
+      const copy=editedClip(clip,file,crypto.randomUUID(),Date.now());
+      if(!await playable(file))throw Error('unplayable');
+      const stored=await saveClip(owner,copy);
+      setMessage(stored?uiText("Edição guardada como nova gravação. Original preservado."):uiText("Edição temporária. Exporta uma cópia antes de fechar. Original preservado."));
+    }catch{setMessage(uiText("Não foi possível validar ou guardar a edição. O original continua intacto."));}
+    finally{locked.current=false;setBusy(false);}
+  }
   return <article className="space-y-2 border-t py-3">
     <p>{clip.title} · {new Date(clip.date).toLocaleString()}</p>
+    {clip.sourceId && <p>{uiText("Versão editada · original separado")}</p>}
     {clip.segments && <p>{uiText("Cópia reconstruída a partir de segmentos locais")} · {clip.segments}</p>}
     {duration > 0 && <p>{uiText("Duração")} · {Math.floor(duration/60)}:{String(duration%60).padStart(2,'0')}</p>}
     {clip.blob.size < 64 ? <p role="alert">{uiText("Ficheiro incompleto. Sem conteúdo reproduzível.")}</p> :
@@ -83,8 +99,12 @@ function Player({ owner, clip }: { owner: string; clip: Clip }) {
           }
         }}>{uiText("Publicar na YAMILOOK")}</button>}
     </div>}
+    {editorPilot&&canEdit(clip)&&<button type="button" disabled={busy||!!publication||!!editing}
+      className="w-full min-h-11 rounded-lg border p-2 font-semibold"
+      onClick={()=>setEditing(originalFile(clip.blob,name))}>{uiText("Editar no ONJANGO STUDIO")}</button>}
+    {editing&&<VideoEditor file={editing} onCancel={()=>setEditing(null)} onSave={file=>void saveEdition(file)}/>}
     {message && <p role="status" aria-live="polite">{message}</p>}
-    <button type="button" disabled={busy || !!publication} className="block mx-auto min-h-11 p-2 text-destructive" onClick={() => {
+    <button type="button" disabled={busy || !!publication || !!editing} className="block mx-auto min-h-11 p-2 text-destructive" onClick={() => {
       if (confirm(clip.segments ? uiText("Apagar todos os segmentos desta cópia recuperada?") : uiText("Apagar esta gravação deste dispositivo?"))) {
         void removeClip(owner, clip).catch(() => alert(uiText("Não foi possível apagar a gravação.")));
       }
