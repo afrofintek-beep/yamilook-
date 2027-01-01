@@ -36,10 +36,11 @@ export default function NjilaWeb({destination,expanded=true,toggle,directions}:P
   if(!host.current)return;
   const m=L.map(host.current,{zoomControl:false,attributionControl:false,maxZoom:19}).setView([lat,lon],choice?15:17);
   map.current=m;
-  const tiles=L.tileLayer(sat?'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19});
+  const tiles=L.tileLayer(sat?'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'origin'});
   tiles.on('tileerror',()=>notify('Algumas imagens não carregaram. Tenta a outra vista.')).addTo(m);
   L.marker([lat,lon],{title:target.name,icon:L.divIcon({className:'pin',iconSize:[36,36],iconAnchor:[18,42],html:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 11 12 2 22 11V22H15V14H9V22H2Z"/></svg>'})}).addTo(m);
-  m.on('locationfound',e=>{L.circleMarker(e.latlng,{radius:7,color:'white',fillColor:'#2184EA',fillOpacity:1}).addTo(m);m.fitBounds([e.latlng,[lat,lon]],{padding:[50,70],maxZoom:17})});
+  let userPoint:L.CircleMarker|undefined;
+  m.on('locationfound',e=>{userPoint?.remove();userPoint=L.circleMarker(e.latlng,{radius:7,color:'white',fillColor:'#2184EA',fillOpacity:1}).addTo(m);m.fitBounds([[e.latlng.lat,e.latlng.lng],[lat,lon]],{padding:[50,70],maxZoom:17})});
   m.on('locationerror',()=>notify('Localização indisponível. Verifica a permissão do navegador.'));
   const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>m.invalidateSize());
   observer?.observe(host.current);
