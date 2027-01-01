@@ -1,3 +1,4 @@
+import { Clapperboard, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { studioPilot } from '@/features/studio-premium/access';
 import { MyClips } from '../recording/MyClips';
@@ -39,7 +40,7 @@ export default function MokubHome() {
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-6 px-4 pt-5">
         {/* Live summary */}
         <LiveSummaryCard />
-        {studioPilot && <Link to="/studio" className="block rounded-xl border bg-card p-4 font-semibold">ONJANGO Studio · Premium <span className="block text-sm font-normal text-muted-foreground">Acesso e produção audiovisual</span></Link>}
+        {studioPilot && <Link to="/studio" className="flex min-h-16 items-center gap-3 rounded-2xl border border-border/40 bg-card p-4 shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Clapperboard size={22} aria-hidden="true"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">ONJANGO Studio <span className="text-xs font-medium text-muted-foreground">· Premium</span></span><span className="block text-xs text-muted-foreground">Acesso e produção audiovisual</span></span><ChevronRight className="shrink-0 text-muted-foreground" size={18} aria-hidden="true"/></Link>}
         <MyClips />
 
         {/* Spaces grid - visual cards */}

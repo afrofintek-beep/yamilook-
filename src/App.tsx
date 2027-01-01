@@ -349,7 +349,7 @@ function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.Rea
 
 const DesktopSection = lazy(() => import('./pages/Feed').then(m => ({ default: m.DesktopSection })));
 const sectionPaths = new Set([
-  '/mokubico', '/academia', '/papos', '/perfil', '/profile', '/contacts',
+  '/mokubico', '/studio', '/academia', '/papos', '/perfil', '/profile', '/contacts',
   '/kumosi', '/afrofintek-card', '/afroloc', '/meus-negocios', '/reveillon',
   '/notifications', '/discover', '/payment-point', '/kumbu',
 ]);

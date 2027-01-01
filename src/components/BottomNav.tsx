@@ -46,23 +46,23 @@ export default function BottomNav({ layout = 'default' }: { layout?: 'default' |
             className={({ isActive }) =>
               [
                 "flex h-full flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] transition-all duration-150 active:scale-[0.92]",
-                isActive
+                (isActive || (to === "/mokubico" && pathname === "/studio"))
                   ? "text-primary font-semibold"
                   : "text-muted-foreground hover:text-foreground",
               ].join(" ")
             }
           >
-            {({ isActive }) => (
+            {({ isActive }) => { const current = isActive || (to === "/mokubico" && pathname === "/studio"); return (
               <>
-                <div className={`relative rounded-lg p-1 transition-all duration-150 ${isActive ? 'bg-primary/10' : ''}`}>
-                  <Icon color="currentColor" className={`h-5 w-5 transition-transform duration-150 ${isActive ? 'scale-110' : ''}`} />
-                  {isActive && (
+                <div className={`relative rounded-lg p-1 transition-all duration-150 ${current ? 'bg-primary/10' : ''}`}>
+                  <Icon color="currentColor" className={`h-5 w-5 transition-transform duration-150 ${current ? 'scale-110' : ''}`} />
+                  {current && (
                     <span className="absolute -bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary animate-scale-in" />
                   )}
                 </div>
                 <span className="leading-none">{label}</span>
               </>
-            )}
+            ); }}
           </NavLink>
         ))}
         {layout === 'feed' && surface !== 'papos' && desktop && [
