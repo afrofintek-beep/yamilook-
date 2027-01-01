@@ -3,6 +3,7 @@ import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
 import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
 import { drawRecordingLogo } from './recordingLogo';
 import { drawStudioLabel, drawStudioTitle } from './studioGraphics';
+import { drawScene, validVisual, type ProgramScene, type VisualAsset } from './StudioMedia';
 import { uiText } from '@/i18n/ui-copy';
 import { arrange, frames, paint, type Settings, type Shot, type Source } from './composition';
 
@@ -25,6 +26,54 @@ function sources(room: Room, includeScreen: boolean) {
 export function useDirector(room: Room | null, includeScreen: boolean, live = false) {
   const [settings, set] = useState<Settings>({portrait:true, shot:'gallery', focus:'', solo:false});
   const [studio, setStudio] = useState(false);
+  const mediaPilot=import.meta.env.VITE_STUDIO_MEDIA_PILOT==='true';
+  const [scene,setScene]=useState<ProgramScene>('cameras');
+  const [nextScene,setNextScene]=useState<ProgramScene>('cameras');
+  const [asset,setAsset]=useState<VisualAsset|null>(null);
+  const [mediaStatus,setMediaStatus]=useState('');
+  const assetRef=useRef<VisualAsset|null>(null);
+  const loadVersion=useRef(0);
+  const sceneVersion=useRef(0);
+  const [loadingMedia,setLoadingMedia]=useState(false);
+  function release(a:VisualAsset|null){
+    if(!a)return;
+    if(a.element instanceof HTMLVideoElement){a.element.pause();a.element.removeAttribute('src');a.element.load();}
+    URL.revokeObjectURL(a.url);
+  }
+  useEffect(()=>{
+    setScene('cameras');setNextScene('cameras');setAsset(null);setMediaStatus('');setLoadingMedia(false);
+    return()=>{loadVersion.current++;sceneVersion.current++;release(assetRef.current);assetRef.current=null;};
+  },[room,live]);
+  async function loadMedia(file:File){
+    if(!validVisual(file)){setMediaStatus(uiText("Formato não suportado ou ficheiro superior a 50 MB"));return;}
+    const version=++loadVersion.current,url=URL.createObjectURL(file);setLoadingMedia(true);
+    const kind=file.type.startsWith('video/')?'video':'image';
+    const element=kind==='video'?document.createElement('video'):new Image();
+    const candidate:VisualAsset={url,kind,element};
+    try{
+      await new Promise<void>((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(new Error('timeout')),10000);
+        const ok=()=>{clearTimeout(timeout);resolve();};
+        const fail=()=>{clearTimeout(timeout);reject(new Error('decode'));};
+        element.onerror=fail;
+        if(element instanceof HTMLVideoElement){element.muted=true;element.playsInline=true;element.preload='auto';element.onloadeddata=ok;}
+        else element.onload=ok;
+        element.src=url;
+      });
+      if(version!==loadVersion.current){release(candidate);return;}
+      release(assetRef.current);assetRef.current=candidate;setAsset(candidate);setMediaStatus(uiText("Conteúdo preparado"));
+    }catch{release(candidate);if(version===loadVersion.current)setMediaStatus(uiText("Não foi possível abrir o conteúdo"));}
+    finally{if(version===loadVersion.current)setLoadingMedia(false); }
+  }
+  async function applyScene(){
+    if(loadingMedia||(nextScene==='media'&&!asset))return;
+    const version=++sceneVersion.current;
+    if(asset?.element instanceof HTMLVideoElement){
+      if(nextScene==='media'){try{asset.element.currentTime=0;await asset.element.play();}catch{setMediaStatus(uiText("Não foi possível reproduzir o vídeo"));return;}}
+      else asset.element.pause();
+    }
+    if(version===sceneVersion.current)setScene(nextScene);
+  }
   const [programTitle, setProgramTitle] = useState('');
   const [showNames, setShowNames] = useState(false);
   useEffect(() => { setProgramTitle(''); setShowNames(false); }, [room]);
@@ -82,7 +131,10 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         const video = elements.get(track);
         return video && track.readyState === 'live' && !track.muted ? [{...source, video}] : [];
       });
-      const render = (ctx: CanvasRenderingContext2D, settings: Settings) => {
+      const render = (ctx: CanvasRenderingContext2D, settings: Settings, selected:ProgramScene) => {
+      if(mediaPilot && studio && selected!=='cameras'){
+        try{if(drawScene(ctx,selected,programTitle,asset,uiText("Obrigado pela participação"),uiText("Bem-vindos"))){drawRecordingLogo(ctx,logo.current);return;}}catch{/* fallback to cameras */}
+      }
       const ordered = arrange(active, settings, speaker.current.id);
       const {width:w,height:h} = ctx.canvas;
       ctx.fillStyle = '#101319';
@@ -108,7 +160,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       }
       drawRecordingLogo(ctx, logo.current);
       };
-      render(ctx, settings);
+      render(ctx, settings, scene);
       // Preview uses the same consent-scoped video elements, but never the recording canvas.
       if (now-lastPreview.current > 200) {
         lastPreview.current = now;
@@ -116,13 +168,13 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           const small = preview.current;
           if (small) small.getContext('2d')?.drawImage(ctx.canvas,0,0,small.width,small.height);
           const next = nextPreview.current?.getContext('2d');
-          if (studio && next) render(next, pending ?? settings);
+          if (studio && next) render(next, pending ?? settings, nextScene);
         } catch {
           // A preview failure must not stop or modify the recording.
         }
       }
     }};
-  }, [room, settings, tracks, pending, studio, programTitle, showNames]);
+  }, [room, settings, tracks, pending, studio, programTitle, showNames, mediaPilot, scene, nextScene, asset]);
 
   function controls(live: boolean) {
     const options = [...tracks.values()];
@@ -168,6 +220,18 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           {uiText("Só esta imagem")}</label>
         {draft.solo && <span>{uiText("O áudio de todos continua a ser gravado.")}</span>}
       </>}
+      {live && studio && mediaPilot && <section className="flex w-full flex-wrap gap-2 rounded border p-2">
+        <strong>{uiText("Genéricos e conteúdos · piloto")}</strong>
+        <select className={css} aria-label={uiText("Próxima cena")} value={nextScene} onChange={e=>setNextScene(e.target.value as ProgramScene)}>
+          <option value="cameras">{uiText("Câmaras")}</option><option value="opening">{uiText("Genérico de abertura")}</option>
+          <option value="closing">{uiText("Genérico de encerramento")}</option><option value="media">{uiText("Imagem ou vídeo")}</option>
+        </select>
+        <label>{uiText("Seleccionar ficheiro autorizado")}<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={scene==='media'||loadingMedia} onChange={e=>{const f=e.target.files?.[0];if(f)void loadMedia(f);e.target.value='';}}/></label>
+        <button type="button" className={css} disabled={loadingMedia||(nextScene==='media'&&!asset)} onClick={()=>void applyScene()}>{uiText("Aplicar cena ao programa")}</button>
+        <button type="button" className={css} onClick={()=>{sceneVersion.current++;if(asset?.element instanceof HTMLVideoElement)asset.element.pause();setScene('cameras');setNextScene('cameras');}}>{uiText("Voltar às câmaras")}</button>
+        <p>{uiText("O áudio dos participantes continua a ser gravado. Os vídeos inseridos não têm som. Confirma os direitos e autorizações.")}</p>
+        <span role="status">{mediaStatus}</span>
+      </section>}
       {live && studio && pending && <>
         <button type="button" className="min-h-11 rounded-lg bg-background px-3 text-foreground"
           onClick={() => { set({...pending, portrait:settings.portrait}); setPending(null); }}>{uiText("Aplicar ao programa")}</button>
