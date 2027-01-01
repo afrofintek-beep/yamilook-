@@ -98,7 +98,16 @@ export function useCallRecorder() {
       const audioOnly = combined.getVideoTracks().length === 0;
       const preferred = audioOnly ? "audio/mp4" : "video/mp4";
       const mimeType = checkpoint && MediaRecorder.isTypeSupported(preferred) ? preferred : pickMimeType(audioOnly);
-      const recorder = new MediaRecorder(combined, mimeType ? { mimeType } : undefined);
+      const options = mimeType ? { mimeType } : undefined;
+      let recorder: MediaRecorder;
+      if (checkpoint && !audioOnly) {
+        // Some MP4 encoders only release a playable fragment at a keyframe.
+        const frequentFrames = { ...options, videoKeyFrameIntervalDuration: 2000 };
+        try { recorder = new MediaRecorder(combined, frequentFrames); }
+        catch { recorder = new MediaRecorder(combined, options); }
+      } else {
+        recorder = new MediaRecorder(combined, options);
+      }
       recorder.ondataavailable = (e) => {
         if (!e.data?.size) return;
         chunks.push(e.data);
