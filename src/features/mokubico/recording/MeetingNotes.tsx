@@ -3,6 +3,7 @@ import { uiText } from '@/i18n/ui-copy';
 import { type Clip, saveNotes } from './archive';
 import { transcribe, type Notes } from './meeting';
 import { processMeeting } from './service';
+import { StudioEditorialAI } from './StudioEditorialAI';
 
 function download(clip: Clip, label: string, text: string) {
   const heading = [clip.title, new Date(clip.date).toLocaleString(), label].join('\n');
@@ -95,6 +96,9 @@ export function MeetingNotes({owner,clip}: {owner:string; clip:Clip}) {
         <button className={button} disabled={!!busy || !notes.minutes.trim() || !notes.transcript.trim()}
           onClick={() => void run('review')}>{uiText("Confirmar revisão e guardar")}</button>}
     </>}
+    {import.meta.env.VITE_STUDIO_AI_PILOT==='true' && !busy && !dirty && !!notes.transcript.trim() &&
+      !clip.partial && !clip.segments && clip.blob.type.startsWith('video/') &&
+      <StudioEditorialAI clip={clip} transcript={notes.transcript} minutes={notes.minutes}/>}
     {dirty && <button className={button} disabled={!!busy || !notes.transcript.trim()} onClick={() => void run('save')}>{uiText("Guardar alterações")}</button>}
   </section>;
 }
