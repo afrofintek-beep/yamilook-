@@ -21,8 +21,11 @@ function sources(room: Room, includeScreen: boolean) {
   return map;
 }
 
-export function useDirector(room: Room | null, includeScreen: boolean) {
+export function useDirector(room: Room | null, includeScreen: boolean, live = false) {
   const [settings, set] = useState<Settings>({portrait:true, shot:'gallery', focus:'', solo:false});
+  const [studio, setStudio] = useState(false);
+  const [pending, setPending] = useState<Settings | null>(null);
+  useEffect(() => { setPending(null); }, [room, live]);
   const [tracks, setTracks] = useState(new Map<MediaStreamTrack, Source>());
   const preview = useRef<HTMLCanvasElement>(null);
   const logo = useRef<HTMLImageElement | null>(null);
@@ -97,33 +100,48 @@ export function useDirector(room: Room | null, includeScreen: boolean) {
 
   function controls(live: boolean) {
     const options = [...tracks.values()];
+    const draft = live && studio ? pending ?? settings : settings;
+    const change = (next: Settings) => {
+      if (live && studio) setPending(next);
+      else set(next);
+    };
     const css = 'min-h-10 max-w-full rounded-lg bg-background text-foreground p-1';
-    const chosen = options.some(s => s.key === settings.focus);
+    const chosen = options.some(s => s.key === draft.focus);
     return <>
+      {!live && <label className="flex items-center gap-1"><input type="checkbox" checked={studio}
+        onChange={e => { setStudio(e.target.checked); setPending(null); }}/>{uiText("Modo Estúdio")}</label>}
+      {live && studio && <span className="font-semibold">{uiText("Estúdio · Preparar próxima composição")}</span>}
       {!live && <select className={css} aria-label={uiText("Formato do vídeo")} value={settings.portrait?'v':'h'}
         onChange={e => set({...settings,portrait:e.target.value === 'v'})}>
         <option value="v">{uiText("Vertical")} 9:16</option>
         <option value="h">{uiText("Horizontal")} 16:9</option>
       </select>}
-      <select className={css} aria-label={uiText("Composição")} value={settings.shot}
-        onChange={e => set({...settings, shot:e.target.value as Shot, solo:false})}>
+      <select className={css} aria-label={uiText("Composição")} value={draft.shot}
+        onChange={e => change({...draft, shot:e.target.value as Shot, solo:false})}>
         <option value="gallery">{uiText("Galeria")}</option>
         <option value="speaker">{uiText("Orador")}</option>
         <option value="director">{uiText("Realizador")}</option>
       </select>
-      {settings.shot === 'director' && <>
-        <select className={css} aria-label={uiText("Câmara principal")} value={settings.focus}
-          onChange={e => set({...settings,focus:e.target.value,solo:!!e.target.value && settings.solo})}>
+      {draft.shot === 'director' && <>
+        <select className={css} aria-label={uiText("Câmara principal")} value={draft.focus}
+          onChange={e => change({...draft,focus:e.target.value,solo:!!e.target.value && draft.solo})}>
           <option value="">{uiText("Escolher câmara")}</option>
-          {!chosen && settings.focus && <option value={settings.focus}>{uiText("Câmara indisponível")}</option>}
+          {!chosen && draft.focus && <option value={draft.focus}>{uiText("Câmara indisponível")}</option>}
           {options.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
         </select>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={settings.solo}
-          disabled={!settings.focus} onChange={e => set({...settings,solo:e.target.checked})}/>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={draft.solo}
+          disabled={!draft.focus} onChange={e => change({...draft,solo:e.target.checked})}/>
           {uiText("Só esta imagem")}</label>
-        {settings.solo && <span>{uiText("O áudio de todos continua a ser gravado.")}</span>}
+        {draft.solo && <span>{uiText("O áudio de todos continua a ser gravado.")}</span>}
       </>}
-      {live && <canvas ref={preview} aria-label={uiText("Pré-visualização da gravação")}
+      {live && studio && pending && <>
+        <button type="button" className="min-h-11 rounded-lg bg-background px-3 text-foreground"
+          onClick={() => { set({...pending, portrait:settings.portrait}); setPending(null); }}>{uiText("Aplicar ao programa")}</button>
+        <button type="button" className="min-h-11 rounded-lg border px-3"
+          onClick={() => setPending(null)}>{uiText("Cancelar alteração")}</button>
+      </>}
+      {live && studio && <span>{uiText("Imagem actual do programa")}</span>}
+      {live && <canvas ref={preview} aria-label={uiText("Imagem actual da gravação")}
         width={settings.portrait?54:96} height={settings.portrait?96:54} className="rounded"/>}
     </>;
   }
