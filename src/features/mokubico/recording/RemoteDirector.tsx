@@ -1,0 +1,91 @@
+import { useEffect, useRef, useState } from 'react';
+import { RoomEvent, type Room, type RemoteParticipant } from 'livekit-client';
+import { uiText } from '@/i18n/ui-copy';
+import { validateCommand, type Grant, type RemoteShot } from './remoteDirectorProtocol';
+import type { Source } from './composition';
+
+const topic='mokubico.studio.director.v1';
+type Lease={token:string;expires:number};
+export function RemoteDirector({room,hostId,enabled,sources,apply}:{room:Room;hostId:string;enabled:boolean;sources:Source[];apply:(shot:RemoteShot)=>void}) {
+  const host=room.localParticipant.identity===hostId;
+  const [selected,setSelected]=useState('');
+  const [assigned,setAssigned]=useState('');
+  const [lease,setLease]=useState<Lease|null>(null);
+  const [status,setStatus]=useState('');
+  const [shot,setShot]=useState<RemoteShot>({shot:'gallery',focus:'',solo:false});
+  const grant=useRef<Grant|null>(null);
+  const remote=useRef<Lease|null>(null);
+  const seq=useRef(0);
+  const last=useRef(0);
+  const latest=useRef({enabled,sources,apply});
+  latest.current={enabled,sources,apply};
+  const send=(to:string,msg:object)=>room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(msg)),{topic,reliable:true,destinationIdentities:[to]});
+  function revoke() {
+    const g=grant.current;grant.current=null;setAssigned('');
+    if(g) void send(g.peer,{type:'revoke',token:g.token}).catch(()=>{});
+  }
+  useEffect(()=>{
+    function reset(){revoke();remote.current=null;setLease(null);setStatus('');}
+    function receive(data:Uint8Array,peer?:RemoteParticipant,_kind?:unknown,channel?:string){
+      if(channel!==topic || !peer || data.length>1024 || room.state!=='connected' || room.remoteParticipants.get(peer.identity)?.sid!==peer.sid) return;
+      let m;try{m=JSON.parse(new TextDecoder().decode(data));}catch{return;}
+      if(!m || typeof m!=='object')return;
+      if(host){
+        if(!latest.current.enabled || Date.now()-last.current<250)return;
+        const g=grant.current;
+        const next=validateCommand(g,peer,m,Date.now(),new Set(latest.current.sources.map(s=>s.key)));
+        if(!next || !g)return;
+        g.seq=m.seq;last.current=Date.now();latest.current.apply(next);
+        void send(peer.identity,{type:'ack',token:g.token,seq:g.seq}).catch(()=>{});
+      }else if(peer.identity===hostId){
+        if(m.type==='grant' && typeof m.token==='string' && m.token.length<=80 && typeof m.expires==='number' && Number.isFinite(m.expires) && m.expires>Date.now() && m.expires<=Date.now()+46*60000){
+          remote.current={token:m.token,expires:m.expires};seq.current=0;setLease(remote.current);setStatus('');
+        }else if(m.token===remote.current?.token && m.type==='revoke'){remote.current=null;setLease(null);setStatus('');}
+        else if(m.token===remote.current?.token && m.type==='ack' && m.seq===seq.current)setStatus(uiText("Composição confirmada pelo anfitrião"));
+      }
+    }
+    const timer=setInterval(()=>{if(grant.current && grant.current.expires<=Date.now())revoke();if(remote.current && remote.current.expires<=Date.now()){remote.current=null;setLease(null);}},1000);
+    room.on(RoomEvent.DataReceived,receive);
+    const boundaries=[RoomEvent.ParticipantConnected,RoomEvent.ParticipantDisconnected,RoomEvent.Reconnecting,RoomEvent.Disconnected] as const;
+    for(const event of boundaries)room.on(event,reset);
+    return()=>{clearInterval(timer);room.off(RoomEvent.DataReceived,receive);for(const event of boundaries)room.off(event,reset);const g=grant.current;grant.current=null;remote.current=null;if(g)void send(g.peer,{type:'revoke',token:g.token}).catch(()=>{});};
+  },[room,hostId,host]);
+  useEffect(()=>{if(!enabled && host)revoke();},[enabled,host]);
+  async function nominate(){
+    if(!host || !enabled || room.state!=='connected')return;
+    const peer=room.remoteParticipants.get(selected);if(!peer)return;
+    revoke();
+    const g={peer:peer.identity,sid:peer.sid,token:crypto.randomUUID(),expires:Date.now()+45*60000,seq:0};
+    grant.current=g;setAssigned(peer.name||uiText("Participante"));
+    try{await send(peer.identity,{type:'grant',token:g.token,expires:g.expires});}
+    catch{if(grant.current===g)revoke();setStatus(uiText("Não foi possível nomear o realizador"));}
+  }
+  async function submit(){
+    const g=remote.current;if(!g || g.expires<=Date.now() || room.state!=='connected')return;
+    const n=++seq.current;setStatus(uiText("A aguardar confirmação do anfitrião"));
+    try{await send(hostId,{type:'apply',token:g.token,seq:n,...shot});}
+    catch{setStatus(uiText("Não foi possível enviar a composição"));}
+  }
+  const css='min-h-11 rounded-lg bg-background p-2 text-foreground max-w-full';
+  if(host) return enabled?<section className="flex w-full flex-wrap items-center gap-2">
+    <strong>{uiText("Realizador independente · piloto")}</strong>
+    <select className={css} aria-label={uiText("Nomear realizador")} value={selected} onChange={e=>setSelected(e.target.value)}>
+      <option value="">{uiText("Escolher participante")}</option>
+      {[...room.remoteParticipants.values()].map(p=><option key={p.identity} value={p.identity}>{p.name||uiText("Participante")}</option>)}
+    </select><button type="button" className={css} disabled={!selected} onClick={()=>void nominate()}>{uiText("Nomear realizador")}</button>
+    {assigned&&<><span>{assigned}</span><button type="button" className={css} onClick={revoke}>{uiText("Revogar")}</button></>}
+    <span role="status">{status}</span>
+  </section>:null;
+  if(!lease)return null;
+  return <section className="flex w-full flex-wrap items-center gap-2">
+    <strong>{uiText("Mesa de realização · piloto")}</strong>
+    <select className={css} aria-label={uiText("Composição")} value={shot.shot} onChange={e=>setShot({shot:e.target.value as RemoteShot['shot'],focus:'',solo:false})}>
+      <option value="gallery">{uiText("Galeria")}</option><option value="speaker">{uiText("Orador")}</option><option value="director">{uiText("Realizador")}</option>
+    </select>
+    {shot.shot==='director'&&<><select className={css} aria-label={uiText("Câmara principal")} value={shot.focus} onChange={e=>setShot({...shot,focus:e.target.value,solo:false})}>
+      <option value="">{uiText("Escolher câmara")}</option>{sources.map(s=><option key={s.key} value={s.key}>{s.label}</option>)}
+    </select><label><input type="checkbox" checked={shot.solo} disabled={!shot.focus} onChange={e=>setShot({...shot,solo:e.target.checked})}/>{uiText("Só esta imagem")}</label></>}
+    <button type="button" className={css} disabled={shot.shot==='director'&&!sources.some(s=>s.key===shot.focus)} onClick={()=>void submit()}>{uiText("Aplicar ao programa")}</button>
+    <span role="status">{status}</span><p>{uiText("O anfitrião mantém o controlo da gravação. Usa a galeria da sala para ver as câmaras.")}</p>
+  </section>;
+}

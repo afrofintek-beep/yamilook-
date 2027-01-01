@@ -1,4 +1,5 @@
 import { useDirector } from './Director';
+import { RemoteDirector } from './RemoteDirector';
 import { processMeeting, minutesReady } from './service';
 import { useEffect, useRef, useState } from 'react';
 import { type Room } from 'livekit-client';
@@ -138,6 +139,8 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
     </> : <>
       <strong role="status">● {view.phase === 'paused' ? uiText("Em pausa") : uiText("A gravar")} · {label}</strong>
       {host && view.mode !== 'audio' && director.controls(true)}
+      {view.accepted && view.mode !== 'audio' && <RemoteDirector room={room} hostId={hostId}
+        enabled={!!host && director.studio} sources={director.sources} apply={director.applyRemote}/>}
       {host && <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} · {bytes.toLocaleString()} bytes</span>}
       {host && <button className={button} onClick={() => control.current?.pause()}>
         {view.phase === 'paused' ? uiText("Retomar") : uiText("Pausar")}</button>}
