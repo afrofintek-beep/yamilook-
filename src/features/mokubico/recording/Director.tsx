@@ -190,5 +190,8 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       </div>}
     </>;
   }
-  return { composition, controls };
+  return { composition, controls, studio, sources:[...tracks.values()],
+    applyRemote: (shot: Pick<Settings,'shot'|'focus'|'solo'>) => {
+      set(s => ({...s,...shot})); setPending(null);
+    } };
 }
