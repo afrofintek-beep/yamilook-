@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { StudioLiveRehearsal } from './StudioLiveRehearsal';
 import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
 import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
 import { drawRecordingLogo } from './recordingLogo';
@@ -197,6 +198,8 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           onChange={e => setShowNames(e.target.checked)}/>{uiText("Mostrar nomes na gravação")}</label>
         {showNames && <p>{uiText("Confirma com os participantes os nomes e a autorização para os mostrar no vídeo.")}</p>}
       </div>}
+      {studio && import.meta.env.VITE_STUDIO_LIVE_REHEARSAL==='true' && room &&
+        <StudioLiveRehearsal key={room.name} title={programTitle}/>}
       {live && studio && <span className="font-semibold">{uiText("Estúdio · Preparar próxima composição")}</span>}
       {!live && <select className={css} aria-label={uiText("Formato do vídeo")} value={settings.portrait?'v':'h'}
         onChange={e => set({...settings,portrait:e.target.value === 'v'})}>
