@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
+import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
+import { drawRecordingLogo } from './recordingLogo';
 import { uiText } from '@/i18n/ui-copy';
 import { arrange, frames, paint, type Settings, type Shot, type Source } from './composition';
 
@@ -23,6 +25,15 @@ export function useDirector(room: Room | null, includeScreen: boolean) {
   const [settings, set] = useState<Settings>({portrait:true, shot:'gallery', focus:'', solo:false});
   const [tracks, setTracks] = useState(new Map<MediaStreamTrack, Source>());
   const preview = useRef<HTMLCanvasElement>(null);
+  const logo = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!room) return;
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.src = YAMILOOK_LOGO_DARK;
+    logo.current = image;
+    return () => { logo.current = null; };
+  }, [room]);
   const speaker = useRef({id:'', time:0});
   useEffect(() => {
     speaker.current = {id:'',time:0};
@@ -75,6 +86,7 @@ export function useDirector(room: Room | null, includeScreen: boolean) {
         ctx.textAlign = 'center';
         ctx.fillText(uiText("Sem imagem disponível"), w/2,h/2);
       }
+      drawRecordingLogo(ctx, logo.current);
       const small = preview.current;
       if (small && now-last > 200) {
         last = now;
