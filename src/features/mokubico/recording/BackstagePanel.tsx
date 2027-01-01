@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {EditorialRundown} from './EditorialRundown';
 import {uiText} from '@/i18n/ui-copy';
 import {cleanBackstage,type BackstageKind} from './backstageProtocol';
 export type BackstageLine={id:number;mine:boolean;text:string};
@@ -29,6 +30,7 @@ export function BackstagePanel({host,lines,cue,send}:{host:boolean;lines:Backsta
       <div className="flex flex-wrap gap-2"><button type="button" className={css+' border'} disabled={busy||!cleanBackstage(prompt)} onClick={()=>void submit('cue',prompt)}>{uiText("Mostrar no teleponto")}</button>
       <button type="button" className={css+' border'} disabled={busy} onClick={()=>void submit('clear','')}>{uiText("Limpar teleponto")}</button>
       {['Faltam 5 minutos','Concluir a resposta','Próxima pergunta'].map(t=><button type="button" key={t} className={css+' border'} disabled={busy} onClick={()=>void submit('cue',uiText(t))}>{uiText(t)}</button>)}</div></>}
+    {!host&&<EditorialRundown send={text=>send('cue',text)}/>}
     <p role="status">{status}</p>
   </section>;
 }
