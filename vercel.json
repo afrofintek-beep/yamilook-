@@ -2,6 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": { "deploymentEnabled": { "pilot/kumosi-automatic-staging": false } },
   "rewrites": [
+    { "source": "/app/chuva-de-ideias", "destination": "/index.html" },
+    { "source": "/app/chuva-de-ideias/", "destination": "/index.html" },
     { "source": "/app/dangereux", "destination": "/app/dangereux/index.html" },
     { "source": "/app/dangereux/", "destination": "/app/dangereux/index.html" },
     { "source": "/app/dangereux/index.html", "destination": "/app/dangereux/index.html" },
@@ -69,6 +71,8 @@
     }
   ],
   "headers": [
+    { "source": "/app/chuva-de-ideias", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
+    { "source": "/eventos/reveillon-2027", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
     { "source": "/web-release.json", "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }] },
     { "source": "/retomar", "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }] },
     { "source": "/app/retomar", "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }] },
