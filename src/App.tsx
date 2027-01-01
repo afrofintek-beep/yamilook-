@@ -122,6 +122,7 @@ const Install = lazy(() => import("./pages/Install"));
 const Presentation = lazy(() => import("./pages/Presentation"));
 const PresentationPrint = lazy(() => import("./pages/PresentationPrint"));
 const UserAccountsManualPrint = lazy(() => import("./pages/UserAccountsManualPrint"));
+const StudioHome = lazy(() => import("./features/studio-premium/StudioHome"));
 const MokubHome = lazy(() => import("./features/mokubico/routes/MokubHome"));
 const MokubicoSpace = lazy(() => import("./features/mokubico/routes/MokubicoSpace"));
 const MokubicoConversa = lazy(() => import("./features/mokubico/routes/MokubicoConversa"));
@@ -418,6 +419,7 @@ function AnimatedRoutes() {
           <Route path="/kumosi" element={<ProtectedRoute><WebKumosi /></ProtectedRoute>} />
           <Route path="/afrofintek-card" element={<ProtectedRoute><MyAfroCard /></ProtectedRoute>} />
           <Route path="/muxi" element={<ProtectedRoute><Feed /></ProtectedRoute>} />
+          <Route path="/studio" element={<ProtectedRoute><StudioHome /></ProtectedRoute>} />
           <Route path="/mokubico" element={<ProtectedRoute><MokubHome /></ProtectedRoute>} />
           <Route path="/academia" element={<ProtectedRoute><AcademiaHome /></ProtectedRoute>} />
           <Route path="/academia/create" element={<ProtectedRoute><AcademiaCreateSession /></ProtectedRoute>} />

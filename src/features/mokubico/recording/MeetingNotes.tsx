@@ -1,3 +1,4 @@
+import { studioPilot, useStudioAccess } from '@/features/studio-premium/access';
 import { useEffect, useRef, useState } from 'react';
 import { uiText } from '@/i18n/ui-copy';
 import { type Clip, saveNotes } from './archive';
@@ -26,6 +27,8 @@ export function MeetingNotes({owner,clip}: {owner:string; clip:Clip}) {
     alive.current=true;
     return () => { alive.current=false; };
   }, []);
+  const entitlement=useStudioAccess();
+  const studioAllowed=!studioPilot||entitlement.allowed;
   const grant = clip.grant;
   if (!grant || grant.recording!==clip.id || !grant.members.includes(owner)) return null;
   const button = 'min-h-10 rounded-lg border px-3 font-semibold disabled:opacity-50';
@@ -97,10 +100,10 @@ export function MeetingNotes({owner,clip}: {owner:string; clip:Clip}) {
         <button className={button} disabled={!!busy || !notes.minutes.trim() || !notes.transcript.trim()}
           onClick={() => void run('review')}>{uiText("Confirmar revisão e guardar")}</button>}
     </>}
-    {import.meta.env.VITE_STUDIO_AI_PILOT==='true' && !busy && !dirty && !!notes.transcript.trim() &&
+    {studioAllowed && import.meta.env.VITE_STUDIO_AI_PILOT==='true' && !busy && !dirty && !!notes.transcript.trim() &&
       !clip.partial && !clip.segments && clip.blob.type.startsWith('video/') &&
       <StudioEditorialAI clip={clip} transcript={notes.transcript} minutes={notes.minutes}/>}
-    {import.meta.env.VITE_STUDIO_MULTILINGUAL_PILOT==='true' && !busy && !dirty && !!notes.transcript.trim() &&
+    {studioAllowed && import.meta.env.VITE_STUDIO_MULTILINGUAL_PILOT==='true' && !busy && !dirty && !!notes.transcript.trim() &&
       !clip.partial && !clip.segments && clip.blob.type.startsWith('video/') &&
       <StudioMultilingual clip={clip} transcript={notes.transcript}/>}
     {dirty && <button className={button} disabled={!!busy || !notes.transcript.trim()} onClick={() => void run('save')}>{uiText("Guardar alterações")}</button>}

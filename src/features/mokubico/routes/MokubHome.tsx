@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { studioPilot } from '@/features/studio-premium/access';
 import { MyClips } from '../recording/MyClips';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
 import { SpaceCard } from '../components/SpaceCard';
@@ -37,6 +39,7 @@ export default function MokubHome() {
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-6 px-4 pt-5">
         {/* Live summary */}
         <LiveSummaryCard />
+        {studioPilot && <Link to="/studio" className="block rounded-xl border bg-card p-4 font-semibold">ONJANGO Studio · Premium <span className="block text-sm font-normal text-muted-foreground">Acesso e produção audiovisual</span></Link>}
         <MyClips />
 
         {/* Spaces grid - visual cards */}

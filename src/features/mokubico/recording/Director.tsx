@@ -1,3 +1,4 @@
+import { studioPilot, useStudioAccess } from '@/features/studio-premium/access';
 import { useEffect, useRef, useState } from 'react';
 import { StudioLiveRehearsal } from './StudioLiveRehearsal';
 import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
@@ -27,7 +28,11 @@ function sources(room: Room, includeScreen: boolean) {
 
 export function useDirector(room: Room | null, includeScreen: boolean, live = false) {
   const [settings, set] = useState<Settings>({portrait:true, shot:'gallery', focus:'', solo:false});
-  const [studio, setStudio] = useState(false);
+  const [studioRequested, setStudio] = useState(false);
+  const entitlement=useStudioAccess(!!room);
+  const canStudio=!studioPilot||entitlement.allowed;
+  const studio=studioRequested&&canStudio;
+  useEffect(()=>{if(!canStudio)setStudio(false);},[canStudio]);
   const mediaPilot=import.meta.env.VITE_STUDIO_MEDIA_PILOT==='true';
   const [scene,setScene]=useState<ProgramScene>('cameras');
   const [nextScene,setNextScene]=useState<ProgramScene>('cameras');
@@ -188,8 +193,9 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     const css = 'min-h-10 max-w-full rounded-lg bg-background text-foreground p-1';
     const chosen = options.some(s => s.key === draft.focus);
     return <>
-      {!live && <label className="flex items-center gap-1"><input type="checkbox" checked={studio}
+      {!live && canStudio && <label className="flex items-center gap-1"><input type="checkbox" checked={studio}
         onChange={e => { setStudio(e.target.checked); setPending(null); }}/>{uiText("Modo Estúdio")}</label>}
+      {!live && !canStudio && <span>{uiText("ONJANGO Studio · acesso Premium necessário")}</span>}
       {!live && studio && <div className="flex w-full flex-wrap items-center justify-center gap-2">
         <label className="flex flex-wrap items-center gap-1">{uiText("Título do programa")}
           <input className={css} maxLength={80} value={programTitle} onChange={e => setProgramTitle(e.target.value)}/>
@@ -263,6 +269,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   }
   return { composition, controls, studio, settings, speaker, sources:[...tracks.values()],
     applyRemote: (shot: Pick<Settings,'shot'|'focus'|'solo'>) => {
+      if(!studio)return;
       set(s => ({...s,...shot})); setPending(null);
     } };
 }
