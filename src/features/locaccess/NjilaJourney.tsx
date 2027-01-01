@@ -1,3 +1,4 @@
+import NjilaWeb from './NjilaWeb';
 import {useEffect, useRef, useState} from 'react';
 import {publicEntryPoint,type ExternalRoute} from './google-entry';
 import {locaccess, validHandle} from './api';
@@ -14,6 +15,8 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
   const frame = useRef<HTMLIFrameElement>(null);
   const [expanded, setExpanded] = useState(true);
   const [driving, setDriving] = useState(false);
+  const [routing,setRouting]=useState(planRoute);
+  const [destination,setDestination]=useState<Point|null>(null);
   const fullScreen = expanded || driving;
   useEffect(() => {
     if (!fullScreen) return;
@@ -36,6 +39,7 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
   const startCompass=compass.request;
   const permission=useRef(journeyCompassPermission());
   const [message, setMessage] = useState('A verificar a autorização…');
+  const overview=destination && !routing && !driving && message==='Acesso autorizado.' && typeof window.matchMedia==='function' && window.matchMedia('(min-width: 768px)').matches;
   useEffect(() => {
     let active=true, connected=navigator.onLine, generation=0, connectionGeneration=0;
     let audience:string|null=null, fix:Fix|null=null, pending: symbol|null=null;
@@ -49,6 +53,7 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
       catch{/* A destroyed iframe has already discarded its session; local cleanup must still finish. */}
     };
     const clear=()=>{
+      setDestination(null);
       stopCompass();
       setDriving(false);
       generation++;
@@ -97,6 +102,7 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
         if(lease!==undefined)clearTimeout(lease);
         held={expiresAt:issued.expiresAt,deadline,offlineContinuation:issued.offlineContinuation};
         lastDeadline={expiresAt:issued.expiresAt,deadline};
+        setDestination(issued.precision==='exact'?issued.point:null);
         channel.current=audience;
         post({type:'locaccess-lease',audience,entryPoint,point:issued.point,precision:issued.precision,radius:result.radius,
           expiresAt:new Date(issued.expiresAt).toISOString(),offlineContinuation:issued.offlineContinuation});
@@ -154,7 +160,10 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
       paddingTop:'env(safe-area-inset-top)', paddingBottom:'env(safe-area-inset-bottom)',
       paddingLeft:'env(safe-area-inset-left)', paddingRight:'env(safe-area-inset-right)',
     } : undefined}>
-    {!driving && <div className={expanded ? 'flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1' : 'flex flex-wrap items-center gap-x-3 gap-y-1'}>
+    {overview && destination && <div className="flex min-h-0 flex-col" style={{height:fullScreen?'100%':'80dvh'}}>
+      <NjilaWeb destination={destination} expanded={expanded} toggle={()=>setExpanded(v=>!v)} directions={()=>setRouting(true)}/>
+    </div>}
+    {!overview && !driving && <div className={expanded ? 'flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1' : 'flex flex-wrap items-center gap-x-3 gap-y-1'}>
       <button type="button" aria-pressed={expanded}
         onClick={()=>setExpanded(value=>!value)}
         className="min-h-11 rounded-lg border px-3 py-1 text-sm font-semibold">
@@ -163,8 +172,8 @@ export function NjilaJourney({handle,planRoute=false}:{handle:string;planRoute?:
       <p role="status" className="min-w-0 flex-1 text-sm font-medium leading-snug">{t(message)}</p>
     </div>}
     {driving && message.startsWith('Sem rede.') && <p role="status" className="px-2 py-1 text-sm">{t(message)}</p>}
-    <iframe ref={frame} title="NJILA" src={NJILA+'/?from=yamilook&purpose=locaccess&embedded=1&lang='+encodeURIComponent(uiLocale())+(planRoute?'&intent=route':'')}
-      className={fullScreen ? 'min-h-0 w-full flex-1 border-0' : 'w-full rounded-xl border'} style={fullScreen ? undefined : {height:'80dvh'}} referrerPolicy="origin"
+    <iframe ref={frame} title="NJILA" src={NJILA+'/?from=yamilook&purpose=locaccess&embedded=1&lang='+encodeURIComponent(uiLocale())+(routing?'&intent=route':'')}
+      className={fullScreen ? 'min-h-0 w-full flex-1 border-0' : 'w-full rounded-xl border'} style={overview ? {display:'none'} : fullScreen ? undefined : {height:'80dvh'}} referrerPolicy="origin"
       sandbox="allow-scripts allow-same-origin" allow="geolocation; camera; accelerometer; gyroscope; magnetometer"/>
   </section>;
 }

@@ -229,3 +229,20 @@ it('does not request a public entrance unless the visit authorizes that capabili
  expect(api.call).toHaveBeenCalledExactlyOnceWith('visit',{handle:'test'});
  expect(lastLease(post)).toMatchObject({precision:'area',entryPoint:null});
 });
+
+it('shows the desktop overview only during an exact grant and removes it on revocation',async()=>{
+ vi.stubGlobal('matchMedia',vi.fn(()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()})));
+ try{
+  api.call.mockResolvedValueOnce({status:'ready',point:{lat:-8,lon:13},expiresAt:new Date(Date.now()+20000).toISOString()}).mockResolvedValue({status:'denied'});
+  const {send,frame}=await show();
+  expect(screen.queryByText('Localização partilhada')).toBeNull();
+  await send({type:'locaccess-ready',audience});
+  expect(screen.getByText('Localização partilhada')).toBeVisible();
+  expect(screen.queryByLabelText('Partilhar local')).toBeNull();
+  expect(screen.queryByLabelText('Guardar nos favoritos')).toBeNull();
+  expect(frame).not.toBeVisible();
+  await act(async()=>vi.advanceTimersByTimeAsync(5000));
+  expect(screen.queryByText('Localização partilhada')).toBeNull();
+  expect(frame).toBeVisible();
+ }finally{vi.unstubAllGlobals()}
+});

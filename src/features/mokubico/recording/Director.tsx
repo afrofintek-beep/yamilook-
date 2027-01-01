@@ -127,7 +127,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       // Only use elements already admitted by the recorder's consent-scoped mixer.
       // Restarting a camera replaces its MediaStreamTrack and appends a new
       // element to the mixer. Keep the room order instead of the element order.
-      const elements = new Map(videos.map(video =>
+      const elements = new Map<MediaStreamTrack | undefined, HTMLVideoElement>(videos.map(video =>
         [(video.srcObject as MediaStream | null)?.getVideoTracks()[0], video] as const));
       const active = Array.from(tracks).flatMap(([track, source]) => {
         const video = elements.get(track);
