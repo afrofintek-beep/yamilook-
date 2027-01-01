@@ -112,7 +112,7 @@ it('records locally with no peers or consent traffic and saves once', () => {
   const t = solo();
   vi.advanceTimersByTime(61000);
   expect(t.current()?.phase).toBe('recording');
-  expect(t.recorder.start).toHaveBeenCalledWith(expect.anything(), new Map(), null, new Map(), true);
+  expect(t.recorder.start).toHaveBeenCalledWith(expect.anything(), new Map(), null, new Map(), true, undefined);
   t.controller.stop();
   t.controller.dispose();
   expect(t.publishData).not.toHaveBeenCalled();
@@ -151,4 +151,21 @@ it('repeats the same request for late listeners without starting on timeout', as
   vi.advanceTimersByTime(58000);
   expect(t.current()).toBeNull();
   expect(t.recorder.start).toHaveBeenCalledOnce();
+});
+
+it('waits for the final save on exit without duplicating it on disconnect', async () => {
+  const t = setup();
+  t.receive('a'); t.receive('b');
+  let release!: () => void;
+  t.save.mockReturnValue(new Promise<void>(resolve => { release = resolve; }));
+  const done = vi.fn();
+  const finishing = t.controller.finish().then(done);
+  t.handlers.get(RoomEvent.Disconnected)?.();
+  t.controller.dispose();
+  await Promise.resolve();
+  expect(done).not.toHaveBeenCalled();
+  release();
+  await finishing;
+  expect(t.recorder.stop).toHaveBeenCalledOnce();
+  expect(t.save).toHaveBeenCalledOnce();
 });

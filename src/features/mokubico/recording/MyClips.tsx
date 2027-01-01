@@ -36,7 +36,9 @@ function Player({ owner, clip }: { owner: string; clip: Clip }) {
   const name = 'MOKUBICO-' + clip.date + '.' + ext;
   return <article className="space-y-2 border-t py-3">
     <p>{clip.title} · {new Date(clip.date).toLocaleString()}</p>
-    {url && (audio ? <audio controls className="w-full" src={url}/> :
+    {clip.blob.size < 64 ? <p role="alert">{uiText("Ficheiro incompleto. Sem conteúdo reproduzível.")}</p> :
+      clip.partial && <p role="status">{uiText("Gravação parcial ou por validar. Verifica a reprodução e guarda o original.")}</p>}
+    {clip.blob.size >= 64 && url && (audio ? <audio controls className="w-full" src={url}/> :
       <video controls playsInline preload="metadata" className="w-full max-h-60" src={url}/>)}
     <p className="text-sm">{ext.toUpperCase()} · {clip.blob.size.toLocaleString()} bytes</p>
     <button type="button" disabled={busy} className="p-2 text-primary underline" onClick={async () => {
@@ -64,7 +66,11 @@ function Library({ owner }: { owner: string }) {
   useEffect(() => {
     if (!open) return;
     let active = true;
-    const load = () => void listClips(owner).then(d => { if (active) setData(d); });
+    let generation = 0;
+    const load = () => {
+      const current = ++generation;
+      void listClips(owner).then(d => { if (active && current === generation) setData(d); });
+    };
     load();
     window.addEventListener(changed, load);
     return () => { active = false; window.removeEventListener(changed, load); };

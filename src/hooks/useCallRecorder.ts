@@ -15,6 +15,7 @@ interface RecorderState {
   dest: MediaStreamAudioDestinationNode;
   recorder: MediaRecorder;
   chunks: BlobPart[];
+  progressive: boolean;
   raf: number;
   combined: MediaStream;
 }
@@ -38,7 +39,8 @@ export function useCallRecorder() {
   const stateRef = useRef<RecorderState | null>(null);
   const stoppingRef = useRef<Promise<Blob | null> | null>(null);
 
-  const start = useCallback((localStream: MediaStream | null, remoteStreams: Map<string, MediaStream>, localScreen: MediaStream | null = null, remoteScreens: Map<string, MediaStream> = new Map(), groupVideo = false): boolean => {
+  const start = useCallback((localStream: MediaStream | null, remoteStreams: Map<string, MediaStream>, localScreen: MediaStream | null = null, remoteScreens: Map<string, MediaStream> = new Map(), groupVideo = false,
+    checkpoint?: (chunk: Blob) => void): boolean => {
     if (stateRef.current || stoppingRef.current || typeof MediaRecorder === "undefined") return false;
     let allocatedStream: MediaStream | null = null;
     let allocatedInputs: CallRecordingInputs | null = null;
@@ -93,12 +95,19 @@ export function useCallRecorder() {
 
       allocatedStream = combined;
       const chunks: BlobPart[] = [];
-      const mimeType = pickMimeType(combined.getVideoTracks().length === 0);
+      const audioOnly = combined.getVideoTracks().length === 0;
+      const preferred = audioOnly ? "audio/mp4" : "video/mp4";
+      const mimeType = checkpoint && MediaRecorder.isTypeSupported(preferred) ? preferred : pickMimeType(audioOnly);
       const recorder = new MediaRecorder(combined, mimeType ? { mimeType } : undefined);
-      recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+      recorder.ondataavailable = (e) => {
+        if (!e.data?.size) return;
+        chunks.push(e.data);
+        checkpoint?.(e.data);
+      };
+      // Short slices also make fragmented MP4 yield media beyond its initial header.
       recorder.start(1000);
 
-      stateRef.current = { canvas, ctx, inputs, audioCtx, dest, recorder, chunks, raf: 0, combined };
+      stateRef.current = { canvas, ctx, inputs, audioCtx, dest, recorder, chunks, progressive: !!checkpoint, raf: 0, combined };
       stateRef.current.raf = requestAnimationFrame(drawFrame);
       return true;
     } catch (e) {
@@ -131,7 +140,8 @@ export function useCallRecorder() {
       };
       if (st.recorder.state !== "inactive") {
         st.recorder.onstop = finish;
-        st.recorder.onerror = finish;
+        // Errors can precede final dataavailable and stop. Keep the timeout as fallback.
+        st.recorder.onerror = st.progressive ? null : finish;
         // Allow delayed Safari dataavailable delivery before releasing the encoder.
         timeout = setTimeout(finish, 30000);
         try { st.recorder.stop(); } catch { finish(); }
