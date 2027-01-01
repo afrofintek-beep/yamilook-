@@ -41,6 +41,7 @@ const ActiveCallProvider = lazy(() => import("@/components/calls/ActiveCallProvi
 // Lazy load all pages for faster initial load (Instagram/TikTok style)
 const DangereuxPilot = lazy(() => import('./features/dangereux/Access'));
 const pilotRoutesElements = pilotRoutes.map(path => <Route key={path} path={path} element={<DangereuxPilot />} />);
+const NjilaWeb = lazy(() => import("./features/locaccess/NjilaWeb"));
 const AccessVisit = lazy(() => import("./features/locaccess/AccessVisit"));
 const ShareAfrolocToYamilook = lazy(() => import("./features/sharing/ShareAfrolocToYamilook"));
 const CurrentAfrolocCard = lazy(() => import("./features/afroloc-card/CurrentAfrolocCard"));
@@ -396,6 +397,7 @@ function AnimatedRoutes() {
     <Suspense fallback={<PageLoader />}>
       <AnimatePresence mode="wait">
         <Routes location={location}>
+          <Route path="/njila" element={<NjilaWeb />} />
           <Route path="/" element={<ProtectedRoute><ReleaseInbox home/><Home /></ProtectedRoute>} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
