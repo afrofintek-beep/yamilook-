@@ -45,7 +45,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     setScene('cameras');setNextScene('cameras');setAsset(null);setMediaStatus('');setLoadingMedia(false);
     return()=>{loadVersion.current++;sceneVersion.current++;release(assetRef.current);assetRef.current=null;};
   },[room,live]);
-  async function loadMedia(file:File){
+  async function loadMedia(file:File,prepare=false){
     if(!validVisual(file)){setMediaStatus(uiText("Formato não suportado ou ficheiro superior a 50 MB"));return;}
     const version=++loadVersion.current,url=URL.createObjectURL(file);setLoadingMedia(true);
     const kind=file.type.startsWith('video/')?'video':'image';
@@ -62,7 +62,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         element.src=url;
       });
       if(version!==loadVersion.current){release(candidate);return;}
-      release(assetRef.current);assetRef.current=candidate;setAsset(candidate);setMediaStatus(uiText("Conteúdo preparado"));
+      release(assetRef.current);assetRef.current=candidate;setAsset(candidate);if(prepare)setNextScene('media');setMediaStatus(uiText("Conteúdo preparado"));
     }catch{release(candidate);if(version===loadVersion.current)setMediaStatus(uiText("Não foi possível abrir o conteúdo"));}
     finally{if(version===loadVersion.current)setLoadingMedia(false); }
   }
@@ -223,7 +223,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       </>}
       {studio && mediaPilot && room && <StudioLibrary key={JSON.stringify([room.localParticipant.identity,room.name])}
         owner={room.localParticipant.identity} program={room.name} live={live} blocked={scene==='media'||loadingMedia}
-        select={file=>{setNextScene('media');void loadMedia(file);}}/>}
+        select={file=>{void loadMedia(file,true);}}/>}
       {live && studio && mediaPilot && <section className="flex w-full flex-wrap gap-2 rounded border p-2">
         <strong>{uiText("Genéricos e conteúdos · piloto")}</strong>
         <select className={css} aria-label={uiText("Próxima cena")} value={nextScene} onChange={e=>setNextScene(e.target.value as ProgramScene)}>
