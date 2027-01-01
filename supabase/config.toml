@@ -1,5 +1,9 @@
 project_id = "rfayqekonkovfbkwjjum"
 
+# Studio access validates the live user session and RLS in the handler.
+[functions.studio-access]
+verify_jwt = false
+
 [functions.get-turn-credentials]
 verify_jwt = false
 

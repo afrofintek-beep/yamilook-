@@ -1,3 +1,4 @@
+import AdminStudio from '@/features/studio-premium/AdminStudio';
 import AdminKumosi from '@/features/kumosi/AdminKumosi';
 import { Executive, OperationsMenu } from '@/features/admin-areas/Executive';
 import { AccessDashboardLink } from '@/features/access-dashboard/AccessDashboardLink';
@@ -370,6 +371,7 @@ export default function Admin() {
         {section==='menu'&&<OperationsMenu/>}
         {section==='audit'&&<Executive audit/>}
         {section==='kumosi'&&<AdminKumosi/>}
+        {section==='studio'&&<AdminStudio/>}
         {section==='content'&&<>{socialInitiativesEnabled&&<InitiativeAdmin/>}<TopicSuggestionsManager/><TopicPostManager/></>}
         {section==='candidates'&&<MvpCandidatesManager/>}
         {section==='live'&&<LiveSessionsManager/>}

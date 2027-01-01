@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { CreatePostSheet } from '@/components/feed/CreatePostSheet';
 import { browserDownload, exportOriginal, originalFile, type ExportTarget, type SaveResult } from './export-original';
+import { studioPilot, useStudioAccess } from '@/features/studio-premium/access';
 import { useAuth } from '@/hooks/useAuth';
 import { uiText } from '@/i18n/ui-copy';
 import { changed, type Clip, listClips, removeClip, saveClip, playable } from './archive';
@@ -33,7 +34,8 @@ function Player({ owner, clip }: { owner: string; clip: Clip }) {
   const [alternate, setAlternate] = useState(false);
   const [publication, setPublication] = useState<File | null>(null);
   const [editing,setEditing]=useState<File|null>(null);
-  const editorPilot=import.meta.env.VITE_STUDIO_EDITOR_PILOT==='true';
+  const entitlement=useStudioAccess();
+  const editorPilot=import.meta.env.VITE_STUDIO_EDITOR_PILOT==='true'&&(!studioPilot||entitlement.allowed);
   const [url, setUrl] = useState('');
   useEffect(() => {
     setDuration(0);
@@ -102,7 +104,7 @@ function Player({ owner, clip }: { owner: string; clip: Clip }) {
     {editorPilot&&canEdit(clip)&&<button type="button" disabled={busy||!!publication||!!editing}
       className="w-full min-h-11 rounded-lg border p-2 font-semibold"
       onClick={()=>setEditing(originalFile(clip.blob,name))}>{uiText("Editar no ONJANGO STUDIO")}</button>}
-    {editing&&<VideoEditor file={editing} onCancel={()=>setEditing(null)} onSave={file=>void saveEdition(file)}/>}
+    {editorPilot&&editing&&<VideoEditor file={editing} onCancel={()=>setEditing(null)} onSave={file=>void saveEdition(file)}/>}
     {message && <p role="status" aria-live="polite">{message}</p>}
     <button type="button" disabled={busy || !!publication || !!editing} className="block mx-auto min-h-11 p-2 text-destructive" onClick={() => {
       if (confirm(clip.segments ? uiText("Apagar todos os segmentos desta cópia recuperada?") : uiText("Apagar esta gravação deste dispositivo?"))) {
