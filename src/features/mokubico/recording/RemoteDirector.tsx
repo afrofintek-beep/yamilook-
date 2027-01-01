@@ -8,6 +8,8 @@ import { BackstagePanel, type BackstageLine } from './BackstagePanel';
 import { readBackstage, cleanBackstage, type BackstageKind } from './backstageProtocol';
 
 const topic='mokubico.studio.director.v1';
+// Explicit opt-in for isolated test builds until server authorization is ready.
+const backstagePilot=import.meta.env.VITE_STUDIO_BACKSTAGE_PILOT==='true';
 type Lease={token:string;expires:number};
 export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speaker}:{room:Room;hostId:string;enabled:boolean;sources:Source[];apply:(shot:RemoteShot)=>void;settings:Settings;speaker:{current:{id:string}}}) {
   const host=room.localParticipant.identity===hostId;
@@ -41,6 +43,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
       let m;try{m=JSON.parse(new TextDecoder().decode(data));}catch{return;}
       if(!m || typeof m!=='object')return;
       if(m.type==='backstage'){
+        if(!backstagePilot||room.localParticipant.isScreenShareEnabled)return;
         const now=Date.now(),g=grant.current,l=remote.current;
         const token=host?(latest.current.enabled&&g&&g.peer===peer.identity&&g.sid===peer.sid&&g.expires>now?g.token:null)
           :(peer.identity===hostId&&l&&l.expires>now?l.token:null);
@@ -106,7 +109,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     const g=grant.current,l=remote.current,now=Date.now();
     const active=host?g:l;
     const to=host?g?.peer:hostId;
-    if(!active||!to||active.expires<=now||room.state!=='connected'||(host&&(!latest.current.enabled||kind!=='chat'||room.remoteParticipants.get(to)?.sid!==g?.sid)))return false;
+    if(!backstagePilot||room.localParticipant.isScreenShareEnabled||!active||!to||active.expires<=now||room.state!=='connected'||(host&&(!latest.current.enabled||kind!=='chat'||room.remoteParticipants.get(to)?.sid!==g?.sid)))return false;
     const msg={type:'backstage',token:active.token,seq:++backSeq.current,kind,text:cleanBackstage(text)};
     if(!readBackstage(msg,active.token,0,!host))return false;
     try{await send(to,msg);
@@ -124,7 +127,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     </select><button type="button" className={css} disabled={!selected} onClick={()=>void nominate()}>{uiText("Nomear realizador")}</button>
     {assigned&&<><span>{assigned}</span><button type="button" className={css} onClick={revoke}>{uiText("Revogar")}</button></>}
     <span role="status">{status}</span>
-    {assigned&&<BackstagePanel key={grant.current?.token} host lines={lines} cue={cue} send={sendBackstage}/>}
+    {backstagePilot&&assigned&&!room.localParticipant.isScreenShareEnabled&&<BackstagePanel key={grant.current?.token} host lines={lines} cue={cue} send={sendBackstage}/>}
   </section>:null;
   if(!lease)return null;
   return <section className="flex w-full flex-wrap items-center gap-2">
@@ -144,7 +147,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
       <option value="">{uiText("Escolher câmara")}</option>{sources.map(s=><option key={s.key} value={s.key}>{s.label}</option>)}
     </select><label><input type="checkbox" checked={shot.solo} disabled={!shot.focus} onChange={e=>setShot({...shot,solo:e.target.checked})}/>{uiText("Só esta imagem")}</label></>}
     <button type="button" className={css} disabled={shot.shot==='director'&&!sources.some(s=>s.key===shot.focus)} onClick={()=>void submit()}>{uiText("Aplicar ao programa")}</button>
-    <BackstagePanel key={lease.token} host={false} lines={lines} cue="" send={sendBackstage}/>
+    {backstagePilot&&!room.localParticipant.isScreenShareEnabled&&<BackstagePanel key={lease.token} host={false} lines={lines} cue="" send={sendBackstage}/>}
     <span role="status">{status}</span><p>{uiText("O anfitrião mantém o controlo da gravação. Usa a galeria da sala para ver as câmaras.")}</p>
   </section>;
 }
