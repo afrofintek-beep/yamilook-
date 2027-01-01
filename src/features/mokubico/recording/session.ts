@@ -7,7 +7,7 @@ const topic = 'mokubico.record.v1';
 const aiTopic = 'mokubico.record.ai.v1';
 type Phase = 'pending' | 'recording' | 'paused';
 export type View = { ai: boolean; mode: Mode; phase: Phase; accepted: boolean; waiting: number };
-type Session = View & { id: string; group: string; deadline: number; seen: Map<string, number> };
+type Session = View & { solo: boolean; finishing?: boolean; id: string; group: string; deadline: number; seen: Map<string, number> };
 type Reason = 'expired' | 'changed' | 'failed' | 'stopped' | 'refused';
 type Recorder = ReturnType<typeof useCallRecorder>;
 
@@ -29,6 +29,7 @@ export function session(room: Room, hostId: string, recorder: Recorder,
     render({ ai:s.ai, mode: s.mode, phase: s.phase, accepted: s.accepted, waiting: room.remoteParticipants.size - s.seen.size });
   }
   function send(s: Session, action: string) {
+    if (s.solo) return;
     const bytes = new TextEncoder().encode(JSON.stringify({ id: s.id, mode: s.mode, action }));
     lastSent = Date.now();
     void room.localParticipant.publishData(bytes, { topic:s.ai ? aiTopic : topic, reliable: true,
@@ -40,15 +41,17 @@ export function session(room: Room, hostId: string, recorder: Recorder,
     const s = current;
     if (!s) return;
     current = null;
-    if (host && s.phase !== 'pending') save(s.id, recorder.stop(),
+    const data = host && s.phase !== 'pending' ? recorder.stop() : undefined;
+    if (data) save(s.id, data,
       s.ai && reason==='stopped' && s.group===roster(room) && room.state==='connected' ? grant(s) : undefined);
     if (!host && notify && s.ai && s.accepted) void vote?.(grant(s),'withdraw').catch(() => {});
     if (notify) send(s, host ? 'stop' : 'no');
     render(null, reason);
+    return data;
   }
   function begin(id: string, mode: Mode, ai: boolean): Session {
     seenIds.add(id);
-    const s: Session = { ai, id, mode, group: roster(room), phase: 'pending', accepted: host,
+    const s: Session = { solo: room.remoteParticipants.size === 0, ai, id, mode, group: roster(room), phase: 'pending', accepted: host,
       deadline: Date.now() + 60000, seen: new Map(), waiting: room.remoteParticipants.size };
     current = s;
     show(s);
@@ -64,7 +67,7 @@ export function session(room: Room, hostId: string, recorder: Recorder,
     return true;
   }
   function sync(s: Session) {
-    if (!host || !valid(s)) return;
+    if (!host || !valid(s) || s.finishing) return;
     try {
       const { local, remote } = inputs(room, s.mode);
       if (s.phase === 'pending') {
@@ -113,13 +116,31 @@ export function session(room: Room, hostId: string, recorder: Recorder,
     if (host && s.phase !== 'pending') sync(s);
     if (current !== s || Date.now() - lastSent < 2000) return;
     if (!host && s.accepted) send(s, 'yes');
+    // A new guest may still be mounting the room when the first request arrives.
+    if (host && s.phase === 'pending' && s.seen.size < room.remoteParticipants.size) send(s, 'ask');
     if (host && s.phase !== 'pending') send(s, s.phase);
   }
   const timer = setInterval(tick, 500);
-  const changed = () => end('changed');
+  const changed = () => { end('changed'); };
   if (typeof window !== 'undefined') window.addEventListener('pagehide', changed);
   const media = () => { if (current && current.phase !== 'pending') sync(current); };
-  const boundaries = [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected,
+  function joined() {
+    const previous = current;
+    if (!host || !previous?.solo || previous.phase !== 'recording' ||
+        room.state !== 'connected' || !room.remoteParticipants.size) return changed();
+    // Close the local segment before requesting a separate group recording.
+    const closing = end('stopped');
+    const next = begin(crypto.randomUUID(), previous.mode, false);
+    next.finishing = true;
+    send(next, 'ask');
+    void closing?.then(() => {
+      if (!valid(next)) return;
+      next.finishing = false;
+      if (next.seen.size === room.remoteParticipants.size) sync(next);
+    }, () => { if (current === next) end('failed'); });
+  }
+  room.on(RoomEvent.ParticipantConnected, joined);
+  const boundaries = [RoomEvent.ParticipantDisconnected,
     RoomEvent.Reconnecting, RoomEvent.Disconnected] as const;
   const events = [RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.TrackMuted,
     RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished] as const;
@@ -128,8 +149,11 @@ export function session(room: Room, hostId: string, recorder: Recorder,
   room.on(RoomEvent.DataReceived, receive);
   return {
     request(mode: Mode, ai=false) {
-      if (!host || current || !room.remoteParticipants.size || room.state !== 'connected') return;
-      send(begin(crypto.randomUUID(), mode, ai), 'ask');
+      if (!host || current) return;
+      if (room.state !== 'connected') return render(null, 'failed');
+      const s = begin(crypto.randomUUID(), mode, ai && room.remoteParticipants.size > 0);
+      if (s.solo) sync(s);
+      else send(s, 'ask');
     },
     async accept() {
       const s = current;
@@ -165,6 +189,7 @@ export function session(room: Room, hostId: string, recorder: Recorder,
     dispose() {
       clearInterval(timer);
       if (typeof window !== 'undefined') window.removeEventListener('pagehide', changed);
+      room.off(RoomEvent.ParticipantConnected, joined);
       for (const event of boundaries) room.off(event, changed);
       for (const event of events) room.off(event, media);
       room.off(RoomEvent.DataReceived, receive);
