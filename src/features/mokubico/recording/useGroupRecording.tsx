@@ -140,7 +140,7 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
       <strong role="status">● {view.phase === 'paused' ? uiText("Em pausa") : uiText("A gravar")} · {label}</strong>
       {host && view.mode !== 'audio' && director.controls(true)}
       {view.accepted && view.mode !== 'audio' && <RemoteDirector room={room} hostId={hostId}
-        enabled={!!host && director.studio} sources={director.sources} apply={director.applyRemote}/>}
+        enabled={!!host && director.studio} sources={director.sources} apply={director.applyRemote} settings={director.settings} speaker={director.speaker}/>}
       {host && <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} · {bytes.toLocaleString()} bytes</span>}
       {host && <button className={button} onClick={() => control.current?.pause()}>
         {view.phase === 'paused' ? uiText("Retomar") : uiText("Pausar")}</button>}
