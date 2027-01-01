@@ -4,6 +4,8 @@ import { uiText } from '@/i18n/ui-copy';
 import { validateCommand, type Grant, type RemoteShot } from './remoteDirectorProtocol';
 import type { Source, Settings } from './composition';
 import { RemoteMonitor } from './RemoteMonitor';
+import { BackstagePanel, type BackstageLine } from './BackstagePanel';
+import { readBackstage, cleanBackstage, type BackstageKind } from './backstageProtocol';
 
 const topic='mokubico.studio.director.v1';
 type Lease={token:string;expires:number};
@@ -13,6 +15,11 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
   const [assigned,setAssigned]=useState('');
   const [lease,setLease]=useState<Lease|null>(null);
   const [status,setStatus]=useState('');
+  const [lines,setLines]=useState<BackstageLine[]>([]);
+  const [cue,setCue]=useState('');
+  const backSeq=useRef(0), backSeen=useRef(0), backLast=useRef(0), lineId=useRef(0);
+  function clearBackstage(){setLines([]);setCue('');backSeq.current=0;backSeen.current=0;backLast.current=0;}
+  function appendLine(mine:boolean,text:string){const id=++lineId.current;setLines(old=>[...old.slice(-49),{id,mine,text}]);}
   const [program,setProgram]=useState<{settings:Settings;speaker:string;received:number}|null>(null);
   const [clock,setClock]=useState(Date.now());
   const [shot,setShot]=useState<RemoteShot>({shot:'gallery',focus:'',solo:false});
@@ -24,15 +31,28 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
   latest.current={enabled,sources,apply,settings,speaker};
   const send=(to:string,msg:object)=>room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(msg)),{topic,reliable:true,destinationIdentities:[to]});
   function revoke() {
-    const g=grant.current;grant.current=null;setAssigned('');
+    const g=grant.current;grant.current=null;setAssigned('');clearBackstage();
     if(g) void send(g.peer,{type:'revoke',token:g.token}).catch(()=>{});
   }
   useEffect(()=>{
     function reset(){revoke();remote.current=null;setLease(null);setProgram(null);setStatus('');}
     function receive(data:Uint8Array,peer?:RemoteParticipant,_kind?:unknown,channel?:string){
-      if(channel!==topic || !peer || data.length>1024 || room.state!=='connected' || room.remoteParticipants.get(peer.identity)?.sid!==peer.sid) return;
+      if(channel!==topic || !peer || data.length>4096 || room.state!=='connected' || room.remoteParticipants.get(peer.identity)?.sid!==peer.sid) return;
       let m;try{m=JSON.parse(new TextDecoder().decode(data));}catch{return;}
       if(!m || typeof m!=='object')return;
+      if(m.type==='backstage'){
+        const now=Date.now(),g=grant.current,l=remote.current;
+        const token=host?(latest.current.enabled&&g&&g.peer===peer.identity&&g.sid===peer.sid&&g.expires>now?g.token:null)
+          :(peer.identity===hostId&&l&&l.expires>now?l.token:null);
+        if(!token||now-backLast.current<250)return;
+        const msg=readBackstage(m,token,backSeen.current,host);
+        if(!msg)return;
+        backSeen.current=msg.seq;backLast.current=now;
+        if(msg.kind==='chat')appendLine(false,msg.text);
+        else if(host)setCue(msg.kind==='clear'?'':msg.text);
+        return;
+      }
+      if(data.length>1024)return;
       if(host){
         if(!latest.current.enabled || Date.now()-last.current<250)return;
         const g=grant.current;
@@ -42,8 +62,8 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
         void send(peer.identity,{type:'ack',token:g.token,seq:g.seq}).catch(()=>{});
       }else if(peer.identity===hostId){
         if(m.type==='grant' && typeof m.token==='string' && m.token.length<=80 && typeof m.expires==='number' && Number.isFinite(m.expires) && m.expires>Date.now() && m.expires<=Date.now()+46*60000){
-          remote.current={token:m.token,expires:m.expires};seq.current=0;setLease(remote.current);setProgram(null);setStatus('');
-        }else if(m.token===remote.current?.token && m.type==='revoke'){remote.current=null;setLease(null);setStatus('');}
+          clearBackstage();remote.current={token:m.token,expires:m.expires};seq.current=0;setLease(remote.current);setProgram(null);setStatus('');
+        }else if(m.token===remote.current?.token && m.type==='revoke'){remote.current=null;setLease(null);setProgram(null);clearBackstage();setStatus('');}
         else if(remote.current && m.token===remote.current.token && m.type==='state' && remote.current.expires>Date.now() &&
           typeof m.portrait==='boolean' && ['gallery','speaker','director'].includes(m.shot) &&
           typeof m.focus==='string' && m.focus.length<=200 && typeof m.solo==='boolean' && typeof m.speaker==='string' && m.speaker.length<=200){
@@ -59,7 +79,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
       else if(host && g && latest.current.enabled && room.state==='connected' && room.remoteParticipants.get(g.peer)?.sid===g.sid){
         void send(g.peer,{type:'state',token:g.token,...latest.current.settings,speaker:latest.current.speaker.current.id}).catch(()=>{});
       }
-      if(remote.current && remote.current.expires<=now){remote.current=null;setLease(null);setProgram(null);}
+      if(remote.current && remote.current.expires<=now){remote.current=null;setLease(null);setProgram(null);clearBackstage();}
     },1000);
     room.on(RoomEvent.DataReceived,receive);
     const boundaries=[RoomEvent.ParticipantConnected,RoomEvent.ParticipantDisconnected,RoomEvent.Reconnecting,RoomEvent.Disconnected] as const;
@@ -82,6 +102,19 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     try{await send(hostId,{type:'apply',token:g.token,seq:n,...shot});}
     catch{setStatus(uiText("Não foi possível enviar a composição"));}
   }
+  async function sendBackstage(kind:BackstageKind,text:string){
+    const g=grant.current,l=remote.current,now=Date.now();
+    const active=host?g:l;
+    const to=host?g?.peer:hostId;
+    if(!active||!to||active.expires<=now||room.state!=='connected'||(host&&(!latest.current.enabled||kind!=='chat'||room.remoteParticipants.get(to)?.sid!==g?.sid)))return false;
+    const msg={type:'backstage',token:active.token,seq:++backSeq.current,kind,text:cleanBackstage(text)};
+    if(!readBackstage(msg,active.token,0,!host))return false;
+    try{await send(to,msg);
+      if((host?grant.current:remote.current)!==active)return false;
+      if(kind==='chat')appendLine(true,msg.text);
+      return true;
+    }catch{return false;}
+  }
   const css='min-h-11 rounded-lg bg-background p-2 text-foreground max-w-full';
   if(host) return enabled?<section className="flex w-full flex-wrap items-center gap-2">
     <strong>{uiText("Realizador independente · piloto")}</strong>
@@ -91,6 +124,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     </select><button type="button" className={css} disabled={!selected} onClick={()=>void nominate()}>{uiText("Nomear realizador")}</button>
     {assigned&&<><span>{assigned}</span><button type="button" className={css} onClick={revoke}>{uiText("Revogar")}</button></>}
     <span role="status">{status}</span>
+    {assigned&&<BackstagePanel key={grant.current?.token} host lines={lines} cue={cue} send={sendBackstage}/>}
   </section>:null;
   if(!lease)return null;
   return <section className="flex w-full flex-wrap items-center gap-2">
@@ -110,6 +144,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
       <option value="">{uiText("Escolher câmara")}</option>{sources.map(s=><option key={s.key} value={s.key}>{s.label}</option>)}
     </select><label><input type="checkbox" checked={shot.solo} disabled={!shot.focus} onChange={e=>setShot({...shot,solo:e.target.checked})}/>{uiText("Só esta imagem")}</label></>}
     <button type="button" className={css} disabled={shot.shot==='director'&&!sources.some(s=>s.key===shot.focus)} onClick={()=>void submit()}>{uiText("Aplicar ao programa")}</button>
+    <BackstagePanel key={lease.token} host={false} lines={lines} cue="" send={sendBackstage}/>
     <span role="status">{status}</span><p>{uiText("O anfitrião mantém o controlo da gravação. Usa a galeria da sala para ver as câmaras.")}</p>
   </section>;
 }
