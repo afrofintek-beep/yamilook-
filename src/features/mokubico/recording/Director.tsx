@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
 import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
 import { drawRecordingLogo } from './recordingLogo';
+import { drawStudioLabel, drawStudioTitle } from './studioGraphics';
 import { uiText } from '@/i18n/ui-copy';
 import { arrange, frames, paint, type Settings, type Shot, type Source } from './composition';
 
@@ -24,6 +25,9 @@ function sources(room: Room, includeScreen: boolean) {
 export function useDirector(room: Room | null, includeScreen: boolean, live = false) {
   const [settings, set] = useState<Settings>({portrait:true, shot:'gallery', focus:'', solo:false});
   const [studio, setStudio] = useState(false);
+  const [programTitle, setProgramTitle] = useState('');
+  const [showNames, setShowNames] = useState(false);
+  useEffect(() => { setProgramTitle(''); setShowNames(false); }, [room]);
   const [pending, setPending] = useState<Settings | null>(null);
   useEffect(() => { setPending(null); }, [room, live]);
   const [tracks, setTracks] = useState(new Map<MediaStreamTrack, Source>());
@@ -84,7 +88,18 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       ctx.fillStyle = '#101319';
       ctx.fillRect(0,0,w,h);
       const boxes = frames(ordered.length,w,h,settings.shot !== 'gallery' || !!ordered[0]?.screen);
-      ordered.forEach((item,i) => paint(ctx,item.video,boxes[i],item.screen));
+      ordered.forEach((item,i) => {
+        paint(ctx,item.video,boxes[i],item.screen);
+        if (studio && showNames && !item.screen) {
+          // Do not encode account IDs or infer titles. Only a declared display name.
+          const participant = room?.localParticipant.identity === item.person
+            ? room.localParticipant : room?.remoteParticipants.get(item.person);
+          try { drawStudioLabel(ctx, boxes[i], participant?.name || ''); } catch { /* optional graphic */ }
+        }
+      });
+      if (studio && programTitle) {
+        try { drawStudioTitle(ctx, programTitle); } catch { /* optional graphic */ }
+      }
       if (!ordered.length) {
         ctx.fillStyle = '#ffffff';
         ctx.font = Math.max(10, Math.round(w * 0.035)) + 'px sans-serif';
@@ -107,7 +122,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         }
       }
     }};
-  }, [room, settings, tracks, pending, studio]);
+  }, [room, settings, tracks, pending, studio, programTitle, showNames]);
 
   function controls(live: boolean) {
     const options = [...tracks.values()];
@@ -121,6 +136,14 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     return <>
       {!live && <label className="flex items-center gap-1"><input type="checkbox" checked={studio}
         onChange={e => { setStudio(e.target.checked); setPending(null); }}/>{uiText("Modo Estúdio")}</label>}
+      {!live && studio && <div className="flex w-full flex-wrap items-center justify-center gap-2">
+        <label className="flex flex-wrap items-center gap-1">{uiText("Título do programa")}
+          <input className={css} maxLength={80} value={programTitle} onChange={e => setProgramTitle(e.target.value)}/>
+        </label>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={showNames}
+          onChange={e => setShowNames(e.target.checked)}/>{uiText("Mostrar nomes na gravação")}</label>
+        {showNames && <p>{uiText("Confirma com os participantes os nomes e a autorização para os mostrar no vídeo.")}</p>}
+      </div>}
       {live && studio && <span className="font-semibold">{uiText("Estúdio · Preparar próxima composição")}</span>}
       {!live && <select className={css} aria-label={uiText("Formato do vídeo")} value={settings.portrait?'v':'h'}
         onChange={e => set({...settings,portrait:e.target.value === 'v'})}>
