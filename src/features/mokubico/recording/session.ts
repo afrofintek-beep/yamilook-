@@ -1,5 +1,5 @@
 import type { Permission } from './meeting';
-import { RoomEvent, type Room, type RemoteParticipant } from 'livekit-client';
+import { RoomEvent, Track, type Room, type RemoteParticipant } from 'livekit-client';
 import type { useCallRecorder } from '@/hooks/useCallRecorder';
 import { inputs, modes, roster, type Mode } from './media';
 
@@ -80,7 +80,8 @@ export function session(room: Room, hostId: string, recorder: Recorder,
       if (s.phase === 'pending') {
         const streams = [local, ...remote.values()];
         if (!streams.some(x => x.getAudioTracks().length) ||
-          (s.mode === 'full' && ![room.localParticipant, ...room.remoteParticipants.values()].some(p => p.isScreenShareEnabled)) ||
+          (s.mode === 'full' && ![room.localParticipant, ...room.remoteParticipants.values()].some(p =>
+            [...p.trackPublications.values()].some(pub => pub.source === Track.Source.ScreenShare && !pub.isMuted && pub.track?.mediaStreamTrack.readyState === 'live'))) ||
           !recorder.start(local, remote, null, new Map(), s.mode !== 'audio',
             checkpoint ? chunk => checkpoint(s.id, chunk) : undefined)) return end('failed');
         s.phase = 'recording';
