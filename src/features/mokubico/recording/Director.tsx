@@ -203,12 +203,18 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         <option value="v">{uiText("Vertical")} 9:16</option>
         <option value="h">{uiText("Horizontal")} 16:9</option>
       </select>}
-      <select className={css} aria-label={uiText("Composição")} value={draft.shot}
+      {studio?<div className="oj-shot-options" role="group" aria-label={uiText("Composição")}>
+        {([['gallery','Galeria'],['speaker','Orador'],['director','Realizador']] as const).map(([shot,label])=>
+          <button type="button" key={shot} aria-pressed={draft.shot===shot} onClick={()=>change({...draft,shot,solo:false})}>
+            <span className={'oj-shot-icon oj-shot-'+shot} aria-hidden="true"><i/><i/><i/><i/></span>
+            {uiText(label)}
+          </button>)}
+      </div>:<select className={css} aria-label={uiText("Composição")} value={draft.shot}
         onChange={e => change({...draft, shot:e.target.value as Shot, solo:false})}>
         <option value="gallery">{uiText("Galeria")}</option>
         <option value="speaker">{uiText("Orador")}</option>
         <option value="director">{uiText("Realizador")}</option>
-      </select>
+      </select>}
       {draft.shot === 'director' && <>
         <select className={css} aria-label={uiText("Câmara principal")} value={draft.focus}
           onChange={e => change({...draft,focus:e.target.value,solo:!!e.target.value && draft.solo})}>
