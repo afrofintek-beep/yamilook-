@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Mic, MicOff, Video, VideoOff, MonitorUp, MessageSquare, PhoneOff, LockKeyhole,
   ScrollText, Layers, Images, Maximize2, Minimize2, Settings, Users, Clapperboard, SwitchCamera, X, Clock3, AudioLines } from 'lucide-react';
+import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
 import { VideoTrack } from '@/components/live/VideoTrack';
 import { AudioInterruption } from '@/components/calls/AudioInterruption';
 import type { useMokubicoRoom, MokubicoPeer } from '../hooks/useMokubicoRoom';
@@ -84,29 +85,31 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
     <AudioInterruption stream={room.micStream} muted={!room.micOn} recover={room.recoverAudio}/>
     <header>
       <button aria-label="Voltar e minimizar" onClick={back}><ArrowLeft/></button>
-      <img src="/yamilook-logo-dark.webp" alt="Yamilook"/>
+      
       <b>ONJANGO Studio <em>2.0</em></b>
       <nav>{modes.map(([name,Icon])=><button key={name} aria-pressed={mode===name} onClick={()=>{setMode(name);select('');open('');divide(false);}}>
         <Icon/>{name}</button>)}</nav>
       {invite}<button aria-label="Realização" onClick={()=>changePanel('Realização')}><Settings/></button>
+      <img className="oj-brand" src={YAMILOOK_LOGO_DARK} alt="YAMILOOK"/>
     </header>
     <div className="oj-info"><b>{title}</b><span>● {peers.length} {peers.length===1?'participante':'participantes'}</span><Timer/></div>
-    <div className="oj-record">{recording}</div>
+    <div className="oj-record">{recording}{!host&&!recording&&<p className="oj-record-note">A gravação é iniciada pelo anfitrião.</p>}</div>
     {title==='Réveillon 2027'&&<p>A chamada poderá ser projectada no salão.</p>}
     {presenting&&!screens.length&&<p role="status">A aguardar partilha de ecrã.</p>}
     <main>
-      <div className="oj-stage">
+      <div className="oj-stage" data-single={peers.length===1&&!presenting}>
+        <div className="oj-watermark"><img src={YAMILOOK_LOGO_DARK} alt="YAMILOOK · pré-visualização"/></div>
         {focus&&tile(focus,true,presenting&&!!focus.screenTrack)}
         {split&&!full&&other&&!presenting&&tile(other,true)}
       </div>
-      <aside><b>Participantes</b>
+      {(peers.length>1||screens.length>0)&&<aside><b>Participantes</b>
         {screens.map(p=>tile(p,false,true))}
         {peers.map(p=>p.id===selfId?<button key={p.id} className="oj-self" onClick={()=>{select(selfId);if(presenting)setMode('Estúdio');}}><AudioLines/>Tu{room.micOn?<Mic/>:<MicOff/>}</button>:tile(p))}
         <Meter room={room}/>
-      </aside>
+      </aside>}
     </main>
     {mode==='Estúdio'&&<div className="oj-deck">
-      <section><b>Composição</b><div className="oj-scenes">
+      <section><b>Visualização da chamada</b><div className="oj-scenes">
         {['Destaque','Lado a lado','Ecrã inteiro'].map((name,j)=><button key={name} disabled={j===1&&!other}
           aria-pressed={j===(split?1:0)} onClick={()=>{divide(j===1);maximize(j===2);open('');}}>
           <i><span/>{j!==2&&<span/>}</i>{name}</button>)}
@@ -114,6 +117,11 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
       <section><b>Produção</b><div className="oj-tools">{tools.map(([name,Icon])=>
         <button key={name} onClick={()=>changePanel(name)}><Icon/>{name}{name==='Bastidores'&&<small>Privado</small>}</button>)}</div></section>
     </div>}
+    {mode==='Estúdio'&&host&&!full&&!['Grafismos','Multimédia','Realização'].includes(panel)&&<section className="oj-record-layout" aria-label="Composição da gravação">
+      <b>Composição da gravação</b>
+      {!video&&<small>Selecciona Áudio e vídeo para gravar a imagem.</small>}
+      {director.controls(live)}
+    </section>}
     <div hidden={!panel} className="oj-panel" role="region" aria-label={panel || 'Painel'}>
       <div className="oj-heading"><b>{panel}</b><button aria-label="Fechar painel" onClick={()=>open('')}><X/></button></div>
       {chat&&<form onSubmit={e=>{e.preventDefault();if(text.trim()){room.sendMessage(text.trim());write('');}}}>
