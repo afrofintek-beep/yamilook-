@@ -45,3 +45,26 @@ export function drawStudioTitle(ctx: CanvasRenderingContext2D, title: string) {
     ctx.fillText(label,pad*2,pad+size*1.65,width-pad*2);
   } finally { ctx.restore(); }
 }
+
+export type Graphics = {title:string;subtitle:string;names:boolean;caption:string;ticker:string;sponsor:string;clock:boolean;recording:boolean};
+export const emptyGraphics:Graphics={title:'',subtitle:'',names:false,caption:'',ticker:'',sponsor:'',clock:false,recording:false};
+export function drawGraphics(ctx:CanvasRenderingContext2D,g:Graphics,now=Date.now()){
+ const {width:w,height:h}=ctx.canvas,u=Math.min(w,h),pad=Math.round(u*.035),size=Math.max(8,Math.round(u*.026));
+ ctx.save();
+ try{
+  ctx.font='600 '+size+'px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
+  function line(value:string,x:number,y:number,width:number){
+   const label=editorialText(value,160);if(!label)return;
+   ctx.fillStyle='#16161a';ctx.fillRect(x,y,width,size*1.8);
+   ctx.fillStyle='#eac34d';ctx.fillRect(x,y,Math.max(2,pad*.16),size*1.8);
+   ctx.fillStyle='#fff';ctx.fillText(label,x+pad,y+size*.9,width-pad*2);
+  }
+  if(g.title)drawStudioTitle(ctx,g.title);
+  line(g.subtitle,pad,pad+size*2+pad,w*.55);
+  line(g.caption,pad,h-size*5-pad,w-2*pad);
+  line(g.sponsor,pad,h-size*3-pad,w*.55);
+  if(g.recording||g.clock)line([g.recording?'● A GRAVAR':'',g.clock?new Date(now).toLocaleString('pt-PT',{timeZone:'Africa/Luanda'}):''].filter(Boolean).join(' · '),pad,pad+size*4+pad,w-2*pad);
+  const ticker=editorialText(g.ticker,160);
+  if(ticker){const y=h-size*1.8;ctx.fillStyle='#16161a';ctx.fillRect(0,y,w,size*1.8);ctx.fillStyle='#fff';const tw=ctx.measureText(ticker).width;ctx.fillText(ticker,w-(now/25%(w+tw)),y+size*.9);}
+ }finally{ctx.restore();}
+}
