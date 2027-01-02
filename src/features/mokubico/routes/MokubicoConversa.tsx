@@ -1,3 +1,5 @@
+import { StudioConsole } from '../components/StudioConsole';
+import { useStudioAccess } from '@/features/studio-premium/access';
 import { useGroupRecording } from '../recording/useGroupRecording';
 import { EmojiInput } from '@/components/chat/EmojiTextField';
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
@@ -52,10 +54,16 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
   const shares = room.connected ? room.peers.filter(peer => peer.screenTrack) : [];
   const sharing = shares.some(peer => peer.id === room.selfId);
   const canShare = !!navigator.mediaDevices?.getDisplayMedia;
-  const pilotAllowed = room.screenShareAllowed === true;
+  const access = useStudioAccess(!!room.liveRoom);
+  const pilotAllowed = room.screenShareAllowed === true && (!room.liveRoom || access.allowed);
+  const studio = !!room.liveRoom && access.allowed && conversa?.status === 'live' && conversa.media_enabled;
+  useEffect(() => {
+    if (sharing && !pilotAllowed && !room.shareBusy) void room.toggleScreenShare();
+  }, [sharing, pilotAllowed, room.shareBusy, room.toggleScreenShare]);
   const finishRecording = useRef<(() => Promise<void>) | null>(null);
-  const recording = useGroupRecording(conversa?.status === 'live' ? room.liveRoom : null,
-    conversa?.host_id ?? '', conversa?.title ?? 'MOKUBICO', room.peers.length, shares.length > 0, finishRecording);
+  const production = useGroupRecording(conversa?.status === 'live' ? room.liveRoom : null,
+    conversa?.host_id ?? '', conversa?.title ?? 'MOKUBICO', room.peers.length, pilotAllowed && shares.length > 0, finishRecording, studio);
+  const { recording } = production;
   const directBusy = useActiveCall()?.mediaBusy;
   const [paused, setPaused] = useState(false);
   const [resumeMic, setResumeMic] = useState<boolean | null>(null);
@@ -174,6 +182,12 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
 
   const ended = conversa?.status !== 'live';
   const media = conversa?.media_enabled ?? true; // free Quintal = text-only
+  if (studio && !paused && !directBusy && conversa) return <StudioConsole
+    room={room} production={production} host={isHost} title={conversa.title || 'Conversa'}
+    back={() => navigate('/mokubico/' + conversa.space)} leave={leave} end={endConversa}
+    invite={isHost && conversa.space === 'sala' && conversa.title !== 'Réveillon 2027' ?
+      <MokubicoSalaInviteButton conversaId={id} present={new Set(room.peers.map(p => p.id))}/> : null}
+    onChatChange={open => setExpanded(!open)} />;
   const mediaStatus = room.connected
     ? `${room.peers.length || 1} · ${uiText("Áudio ao vivo")}`
     : room.connecting ? uiText("A entrar…") : uiText("Sem ligação");

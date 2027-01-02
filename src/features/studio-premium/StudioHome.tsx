@@ -34,7 +34,7 @@ function StudioAccount(){
     <header className="glass-nav relative z-30 shrink-0 safe-top px-4">
       <div className="mx-auto flex min-h-16 max-w-4xl items-center gap-3">
         <Button asChild variant="ghost" size="icon" className="shrink-0"><Link to="/mokubico" aria-label="Voltar ao MOKUBICO"><ArrowLeft/></Link></Button>
-        <div className="min-w-0 flex-1"><h1 className="font-semibold tracking-tight">ONJANGO Studio</h1><p className="text-xs text-muted-foreground">MOKUBICO · Premium</p></div>
+        <div className="min-w-0 flex-1"><h1 className="font-semibold tracking-tight">ONJANGO Studio 2.0</h1><p className="text-xs text-muted-foreground">MOKUBICO · Premium</p></div>
         <YamilookLogo size="sm" showTagline={false} animate={false} className="shrink-0"/>
       </div>
     </header>
@@ -57,7 +57,7 @@ function StudioAccount(){
                   {q.data.expires_at&&<p className="text-xs text-muted-foreground mt-1">Validade: {new Date(q.data.expires_at).toLocaleString('pt-PT',{timeZone:'Africa/Luanda'})}</p>}
                 </div>
               </div>
-              {q.allowed?<><Button asChild className="min-h-12 w-full"><Link to="/mokubico">Abrir sala de produção <ArrowRight/></Link></Button><p className="text-sm text-muted-foreground">Escolhe uma sala, selecciona áudio e vídeo e activa o Modo Estúdio.</p></>:q.data.state==='none'?<Button className="min-h-12 w-full" disabled={busy} onClick={()=>void request()}>{busy?'A enviar…':'Pedir acesso ao administrador'}</Button>:<p className="text-sm text-muted-foreground">Contacta a administração para renovar ou regularizar o acesso.</p>}
+              {q.allowed?<><Button asChild className="min-h-12 w-full"><Link to="/mokubico/sala">Abrir sala de produção <ArrowRight/></Link></Button><p className="text-sm text-muted-foreground">Cria uma conversa ou entra numa sala activa. O estúdio abre quando a chamada ligar.</p></>:q.data.state==='none'?<Button className="min-h-12 w-full" disabled={busy} onClick={()=>void request()}>{busy?'A enviar…':'Pedir acesso ao administrador'}</Button>:<p className="text-sm text-muted-foreground">Contacta a administração para renovar ou regularizar o acesso.</p>}
               {q.data.admin&&<Button asChild variant="outline" className="w-full"><Link to="/admin#studio">Gerir autorizações</Link></Button>}
               <p className="text-xs text-muted-foreground">Piloto por convite, sem cobrança. Os convidados mantêm o acesso habitual ao MOKUBICO.</p>
               {error&&<p role="alert" className="text-sm text-destructive">Não foi possível enviar o pedido. Tenta novamente.</p>}

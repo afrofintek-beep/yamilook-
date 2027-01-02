@@ -1,4 +1,4 @@
--- Migration candidate: apply only in an isolated test project before rollout.
+-- Restricted pilot. Deployed as onjango_studio_restricted_access.
 create table public.studio_access (
   user_id uuid primary key references auth.users(id) on delete cascade,
   state text not null default 'pending' check (state in ('pending','approved','denied','suspended','revoked')),

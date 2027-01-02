@@ -11,12 +11,12 @@ import { session, type View } from './session';
 import { clearParts, journal, playable, saveClip } from './archive';
 import type { Mode } from './media';
 
-export function useGroupRecording(room: Room | null, hostId: string, title: string, count: number, sharing: boolean, exit?: { current: (() => Promise<void>) | null }) {
+export function useGroupRecording(room: Room | null, hostId: string, title: string, count: number, sharing: boolean, exit?: { current: (() => Promise<void>) | null }, studio = false) {
 
   const control = useRef<ReturnType<typeof session> | null>(null);
   const [view, setView] = useState<View | null>(null);
   const [mode, setMode] = useState<Mode>('audio');
-  const director = useDirector(room, (view?.mode ?? mode) === 'full' && sharing, !!view && view.phase !== 'pending');
+  const director = useDirector(room, (view?.mode ?? mode) === 'full' && sharing, !!view && view.phase !== 'pending', studio);
   const { start, stop, update, pause } = useCallRecorder(director.composition);
   const [enabled, setEnabled] = useState(false);
   const [ai, setAi] = useState(false);
@@ -78,6 +78,12 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
     return () => { if (exit) exit.current = null; control.current = null; controller.dispose(); };
   }, [room, hostId, title, start, stop, update, pause, exit]);
 
+  const live = !!view && view.phase !== 'pending';
+  const remote = studio && room && hostId ? <RemoteDirector room={room} hostId={hostId}
+    enabled={!!host && director.studio} sources={director.sources} apply={director.applyRemote}
+    settings={director.settings} speaker={director.speaker}/> : null;
+  return {recording: renderBar(), remote, director, live, video:(view?.mode ?? mode)!=='audio'};
+  function renderBar(){
   if (!room || !hostId) return null;
   const button = 'min-h-10 rounded-full border px-3 font-semibold disabled:opacity-50';
   const bar = 'flex shrink-0 flex-wrap items-center justify-center gap-2 border-b p-2 text-xs';
@@ -93,7 +99,7 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
             <option value="video">{uiText("Áudio e vídeo")}</option>
             {sharing && <option value="full">{uiText("Áudio, vídeo e ecrã")}</option>}
           </select>
-          {selected !== 'audio' && director.controls(false)}
+          {!studio && selected !== 'audio' && director.controls(false)}
           {count >= 2 && enabled && <label className="flex items-center gap-2 p-1">
             <input type="checkbox" checked={ai} onChange={e => setAi(e.target.checked)}/>
             {uiText("Pedir transcrição e acta por IA")}
@@ -129,9 +135,7 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
       }}>{view.ai ? uiText("Autorizar gravação e IA") : uiText("Aceitar gravação")}</button>}
     </> : <>
       <strong role="status">● {view.phase === 'paused' ? uiText("Em pausa") : uiText("A gravar")} · {label}</strong>
-      {host && view.mode !== 'audio' && director.controls(true)}
-      {view.accepted && view.mode !== 'audio' && <RemoteDirector room={room} hostId={hostId}
-        enabled={!!host && director.studio} sources={director.sources} apply={director.applyRemote} settings={director.settings} speaker={director.speaker}/>}
+      {!studio && host && view.mode !== 'audio' && director.controls(true)}
       {host && <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} · {bytes.toLocaleString()} bytes</span>}
       {host && <button className={button} onClick={() => control.current?.pause()}>
         {view.phase === 'paused' ? uiText("Retomar") : uiText("Pausar")}</button>}
@@ -142,4 +146,4 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
     </button>
   </div>;
 }
-
+}
