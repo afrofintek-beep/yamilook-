@@ -18,8 +18,7 @@ export function drawRecordingLogo(ctx: CanvasRenderingContext2D, logo: HTMLImage
   }
   ctx.save();
   try {
-    ctx.fillStyle='rgba(0,0,0,.5)';
-    ctx.fillRect(x,pad,w,h);
+    // Composite the official dark wordmark directly over the video, without a backing plate.
     if (logo?.complete && logo.naturalWidth && logo.naturalHeight) {
       ctx.globalCompositeOperation='screen';
       contain(logo,pad,h);
