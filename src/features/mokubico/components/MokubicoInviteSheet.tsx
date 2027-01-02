@@ -1,5 +1,5 @@
 import { uiText, useUiLocale } from '@/i18n/ui-copy';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,7 +32,8 @@ export function MokubicoInviteSheet({
   open, onOpenChange, single, selected, onConfirm, states, present, remind, requireSelection,
 }: Props) {
   useUiLocale();
-  const { contacts, loading } = useContacts();
+  const { contacts, loading, error, refresh } = useContacts();
+  useEffect(() => { if (open) void refresh?.(); }, [open, refresh]);
   const [query, setQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [picked, setPicked] = useState<InvitedUser[]>(selected);
@@ -100,6 +101,7 @@ export function MokubicoInviteSheet({
         </div>
 
         <div className="flex-1 overflow-y-auto px-2">
+          {error && <div role="alert" className="p-3 text-sm">{uiText("Não foi possível actualizar os contactos.")} <Button variant="outline" onClick={() => void refresh?.()}>{uiText("Tentar novamente")}</Button></div>}
           {loading ? (
             <p className="text-sm text-muted-foreground text-center py-8">{uiText("A carregar contactos…")}</p>
           ) : people.length === 0 ? (
