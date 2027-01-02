@@ -32,6 +32,8 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   const [nextScene,setNextScene]=useState<ProgramScene>('cameras');
   const [asset,setAsset]=useState<VisualAsset|null>(null);
   const [mediaStatus,setMediaStatus]=useState('');
+  const [mediaName,setMediaName]=useState('');
+  const [mediaRights,setMediaRights]=useState(false);
   const assetRef=useRef<VisualAsset|null>(null);
   const loadVersion=useRef(0);
   const sceneVersion=useRef(0);
@@ -42,9 +44,10 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     URL.revokeObjectURL(a.url);
   }
   useEffect(()=>{
-    setScene('cameras');setNextScene('cameras');setAsset(null);setMediaStatus('');setLoadingMedia(false);
+    setScene('cameras');setNextScene('cameras');setAsset(null);setMediaStatus('');setMediaName('');setMediaRights(false);setLoadingMedia(false);
     return()=>{loadVersion.current++;sceneVersion.current++;release(assetRef.current);assetRef.current=null;};
-  },[room,live]);
+  },[room]);
+  useEffect(()=>{if(!live){sceneVersion.current++;setScene('cameras');if(assetRef.current?.element instanceof HTMLVideoElement)assetRef.current.element.pause();}},[live]);
   async function loadMedia(file:File,prepare=false){
     if(!validVisual(file)){setMediaStatus(uiText("Formato não suportado ou ficheiro superior a 50 MB"));return;}
     const version=++loadVersion.current,url=URL.createObjectURL(file);setLoadingMedia(true);
@@ -62,12 +65,12 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         element.src=url;
       });
       if(version!==loadVersion.current){release(candidate);return;}
-      release(assetRef.current);assetRef.current=candidate;setAsset(candidate);if(prepare)setNextScene('media');setMediaStatus(uiText("Conteúdo preparado"));
+      release(assetRef.current);assetRef.current=candidate;setAsset(candidate);setMediaName(file.name);if(prepare)setNextScene('media');setMediaStatus(uiText("Conteúdo preparado"));
     }catch{release(candidate);if(version===loadVersion.current)setMediaStatus(uiText("Não foi possível abrir o conteúdo"));}
     finally{if(version===loadVersion.current)setLoadingMedia(false); }
   }
   async function applyScene(){
-    if(loadingMedia||(nextScene==='media'&&!asset))return;
+    if(!live||!studio||loadingMedia||(nextScene==='media'&&!asset))return;
     const version=++sceneVersion.current;
     if(asset?.element instanceof HTMLVideoElement){
       if(nextScene==='media'){try{asset.element.currentTime=0;await asset.element.play();}catch{setMediaStatus(uiText("Não foi possível reproduzir o vídeo"));return;}}
@@ -230,16 +233,21 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       {studio && mediaPilot && panel === 'Multimédia' && room && <StudioLibrary key={JSON.stringify([room.localParticipant.identity,room.name])}
         owner={room.localParticipant.identity} program={room.name} live={live} blocked={scene==='media'||loadingMedia}
         select={file=>{void loadMedia(file,true);}}/>}
-      {live && studio && mediaPilot && panel === 'Multimédia' && <section className="flex w-full flex-wrap gap-2 rounded border p-2">
+      {studio && mediaPilot && panel === 'Multimédia' && <section className="flex w-full flex-wrap gap-2 rounded border p-2">
         <strong>{uiText("Genéricos e conteúdos · piloto")}</strong>
         <select className={css} aria-label={uiText("Próxima cena")} value={nextScene} onChange={e=>setNextScene(e.target.value as ProgramScene)}>
           <option value="cameras">{uiText("Câmaras")}</option><option value="opening">{uiText("Genérico de abertura")}</option>
           <option value="closing">{uiText("Genérico de encerramento")}</option><option value="media">{uiText("Imagem ou vídeo")}</option>
         </select>
-        <label>{uiText("Seleccionar ficheiro autorizado")}<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={scene==='media'||loadingMedia} onChange={e=>{const f=e.target.files?.[0];if(f)void loadMedia(f);e.target.value='';}}/></label>
-        <button type="button" className={css} disabled={loadingMedia||(nextScene==='media'&&!asset)} onClick={()=>void applyScene()}>{uiText("Aplicar cena ao programa")}</button>
+        <label className="w-full"><input type="checkbox" checked={mediaRights} onChange={e=>setMediaRights(e.target.checked)}/> {uiText("Tenho autorização para utilizar este conteúdo.")}</label>
+        <label className="w-full">{uiText("Seleccionar ficheiro autorizado")}<input className="block w-full min-h-11" aria-label={uiText("Carregar ficheiro multimédia")} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={!mediaRights||scene==='media'||loadingMedia} onChange={e=>{const f=e.target.files?.[0];if(f)void loadMedia(f,true);e.target.value='';}}/></label>
+        {loadingMedia&&<p role="status">A carregar ficheiro…</p>}
+        {asset&&<div className="w-full min-w-0"><p className="break-all">{mediaName} · Pré-visualização local</p>{asset.kind==='image'?<img src={asset.url} alt="Conteúdo preparado" className="max-h-40 max-w-full object-contain"/>:<video src={asset.url} controls muted playsInline preload="metadata" className="max-h-40 max-w-full"/>}</div>}
+        {!live&&<p>Ficheiro preparado localmente. Inicia uma gravação de áudio e vídeo para o inserir no programa.</p>}
+        <p>JPEG, PNG, WebP, MP4 ou WebM · até 50 MB. PDF e PowerPoint ainda não suportados.</p>
+        <button type="button" className={css} disabled={!live||loadingMedia||(nextScene==='media'&&!asset)} onClick={()=>void applyScene()}>{uiText("Aplicar cena ao programa")}</button>
         <button type="button" className={css} onClick={()=>{sceneVersion.current++;if(asset?.element instanceof HTMLVideoElement)asset.element.pause();setScene('cameras');setNextScene('cameras');}}>{uiText("Voltar às câmaras")}</button>
-        <p>{uiText("O áudio dos participantes continua a ser gravado. Os vídeos inseridos não têm som. Confirma os direitos e autorizações.")}</p>
+        <p>{uiText("O conteúdo é inserido apenas na gravação local, não é transmitido aos restantes participantes. O áudio da conversa continua a ser gravado; os vídeos inseridos não têm som.")}</p>
         <span role="status">{mediaStatus}</span>
       </section>}
       {live && studio && pending && <>
