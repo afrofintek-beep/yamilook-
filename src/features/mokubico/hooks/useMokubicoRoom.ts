@@ -43,6 +43,8 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
   const facing = useRef<Facing>('user');
   const [cameraBusy, setCameraBusy] = useState(false);
   const [camOn, setCamOn] = useState(false);
+  const shareLock = useRef(false);
+  const [shareBusy, setShareBusy] = useState(false);
   const [peers, setPeers] = useState<MokubicoPeer[]>([]);
   const [messages, setMessages] = useState<ConversaMessage[]>([]);
   // Each member's read cursor (userId → last_read_at ISO) for ✓/✓✓ receipts.
@@ -138,8 +140,9 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     const all: Participant[] = [room.localParticipant, ...room.remoteParticipants.values()];
     setPeers(all.map((p) => {
       const camPub = p.getTrackPublication(Track.Source.Camera);
+      const screenPub = p.getTrackPublication(Track.Source.ScreenShare);
       return {
-        screenTrack: p.getTrackPublication(Track.Source.ScreenShare)?.track,
+        screenTrack: screenPub && !screenPub.isMuted ? screenPub.track ?? undefined : undefined,
         id: p.identity,
         name: p.name || 'Alguém',
         speaking: speaking.has(p.identity),
@@ -258,6 +261,33 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
   const toggleCamera = useCallback(() => changeCamera(false), [changeCamera]);
   const flipCamera = useCallback(() => changeCamera(true), [changeCamera]);
 
+  const toggleScreenShare = useCallback(async () => {
+    const room = roomRef.current;
+    if (!room || !connected || shareLock.current) return;
+    const local = room.localParticipant;
+    const enable = !local.isScreenShareEnabled;
+    if (enable && !navigator.mediaDevices?.getDisplayMedia) {
+      toast.info(uiText("Partilha de ecrã não suportada neste navegador"));
+      return;
+    }
+    const current = () => roomRef.current === room && room.state === 'connected';
+    shareLock.current = true;
+    setShareBusy(true);
+    try {
+      // Independent LiveKit publication: never replace the camera or microphone.
+      await local.setScreenShareEnabled(enable, { audio: false });
+      if (enable && !current()) await local.setScreenShareEnabled(false);
+    } catch {
+      if (current()) toast.info(uiText("A partilha de ecrã não foi iniciada ou foi interrompida."));
+    } finally {
+      if (roomRef.current === room) {
+        shareLock.current = false;
+        setShareBusy(false);
+        if (current()) refreshPeers(room);
+      }
+    }
+  }, [connected, refreshPeers]);
+
   const leave = useCallback(() => {
     generation.current++;
     const releaseUpdateHold = updateHold.current;
@@ -269,6 +299,8 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     setMicStream(null);
     setConnecting(false);
     cameraLock.current = false;
+    shareLock.current = false;
+    setShareBusy(false);
     facing.current = 'user';
     setCameraBusy(false);
     setCamOn(false);
@@ -287,5 +319,5 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     refreshPeers(room);
   };
 
-  return { liveRoom: connected ? roomRef.current : null, micStream, recoverAudio, connect, leave, toggleMic, toggleCamera, flipCamera, cameraBusy, sendMessage, connected, connecting, error, micOn, camOn, peers, messages, reads, avatars, selfId: user?.id ?? '' };
+  return { liveRoom: connected ? roomRef.current : null, micStream, recoverAudio, connect, leave, toggleMic, toggleCamera, flipCamera, cameraBusy, toggleScreenShare, shareBusy, sendMessage, connected, connecting, error, micOn, camOn, peers, messages, reads, avatars, selfId: user?.id ?? '' };
 }

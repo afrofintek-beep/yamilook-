@@ -18,6 +18,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps webkit
       - run: npx vitest run src/components/chat/MediaPreview.test.tsx src/lib/call-push*.test.ts src/features/papos/ src/features/afroloc-card/ src/components/residence/AngolaAfrolocExperience.test.tsx src/components/residence/ResidenceTranslations.test.tsx
+      - run: npx vitest run src/features/mokubico/components/MokubicoParticipants.test.tsx src/features/mokubico/components/MokubicoSalaInvites.test.tsx src/features/mokubico/recording/
       - run: npx playwright test -c playwright.mobile.config.ts
       - uses: actions/upload-artifact@v4
         if: failure()

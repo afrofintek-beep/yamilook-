@@ -22,6 +22,10 @@ export function MokubicoParticipants({ peers, selfId, avatars, connecting, expan
   const viewButtonRef = useRef<HTMLButtonElement>(null);
   const [pinnedId, setPinnedId] = useState<string>();
   const [lastSpeakerId, setLastSpeakerId] = useState<string>();
+  const [screenId, setScreenId] = useState<string>();
+  const shares = peers.filter(peer => peer.screenTrack);
+  const selectedScreen = shares.find(peer => peer.id === screenId);
+  const preview = selectedScreen ?? shares[0];
   const self = peers.find((peer) => peer.id === selfId);
   const others = peers.filter((peer) => peer.id !== selfId);
   const pinned = peers.find((peer) => peer.id === pinnedId);
@@ -37,10 +41,22 @@ export function MokubicoParticipants({ peers, selfId, avatars, connecting, expan
     if (pinnedId && !pinned) setPinnedId(undefined);
   }, [currentSpeakerId, pinnedId, pinned]);
 
+  useEffect(() => {
+    if (screenId && !selectedScreen) setScreenId(undefined);
+  }, [screenId, selectedScreen]);
+
   const showPeer = (id: string) => {
+    setScreenId(undefined);
     setPinnedId(id);
     viewButtonRef.current?.focus();
     onExpandedChange(true);
+  };
+
+  const showScreen = (id: string) => {
+    setScreenId(id);
+    setPinnedId(undefined);
+    onExpandedChange(true);
+    viewButtonRef.current?.focus();
   };
 
   const peerName = (peer: MokubicoPeer) => peer.id === selfId ? uiText("Tu") : peer.name;
@@ -61,8 +77,9 @@ export function MokubicoParticipants({ peers, selfId, avatars, connecting, expan
     <section className={cn('border-b border-border/50 px-3 py-2 sm:px-4', expanded ? 'flex min-h-0 flex-1 flex-col gap-2' : 'shrink-0')}>
       {peers.length > 0 && (
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-2">
-          {expanded && pinned && (
+          {expanded && (pinned || selectedScreen) && (
             <Button type="button" size="sm" variant="ghost" onClick={() => {
+              setScreenId(undefined);
               setPinnedId(undefined);
               viewButtonRef.current?.focus();
             }}>
@@ -71,6 +88,7 @@ export function MokubicoParticipants({ peers, selfId, avatars, connecting, expan
           )}
           <Button ref={viewButtonRef} type="button" size="sm" variant="ghost" className="gap-2" onClick={() => {
             setPinnedId(undefined);
+            setScreenId(undefined);
             onExpandedChange(!expanded);
           }}>
             {expanded ? <Minimize2 aria-hidden="true" className="h-4 w-4" /> : <Maximize2 aria-hidden="true" className="h-4 w-4" />}
@@ -78,7 +96,32 @@ export function MokubicoParticipants({ peers, selfId, avatars, connecting, expan
           </Button>
         </div>
       )}
-      {expanded && featured ? (
+      {shares.length > 0 && <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {shares.map(peer => <Button key={peer.id} type="button" size="sm" variant={selectedScreen?.id === peer.id ? 'default' : 'outline'}
+          aria-pressed={expanded && selectedScreen?.id === peer.id}
+          onClick={() => showScreen(peer.id)}>
+          {uiText("Maximizar ecrã de {{name}}", { name: peerName(peer) })}
+        </Button>)}
+      </div>}
+      {!expanded && preview?.screenTrack && <button type="button" aria-label={uiText("Abrir conteúdo partilhado")}
+        onClick={() => showScreen(preview.id)} className="relative mt-1 block h-[clamp(5rem,20dvh,12rem)] w-full overflow-hidden rounded-xl bg-black">
+        <VideoTrack track={preview.screenTrack} muted className="h-full w-full object-contain" />
+        <span className="absolute bottom-1 left-1 rounded bg-black/70 px-2 py-1 text-xs text-white">{peerName(preview)} · {uiText("Ecrã")}</span>
+      </button>}
+      {expanded && selectedScreen?.screenTrack ? (
+        <div className="flex min-h-0 flex-1 gap-2">
+          <div role="group" aria-label={uiText("Ecrã de {{name}}", { name: peerName(selectedScreen) })}
+            className="relative min-w-0 flex-1 overflow-hidden rounded-xl bg-black">
+            <VideoTrack track={selectedScreen.screenTrack} muted className="h-full w-full object-contain" />
+          </div>
+          <div className="flex w-20 shrink-0 flex-col gap-2 overflow-y-auto overscroll-contain p-0.5 sm:w-32">
+            {peers.map(peer => <button key={peer.id} type="button" aria-label={pinLabel(peer)} title={pinLabel(peer)}
+              onClick={() => showPeer(peer.id)} className="relative aspect-square shrink-0 overflow-hidden rounded-xl bg-muted sm:aspect-video">
+              {renderPeer(peer)}
+            </button>)}
+          </div>
+        </div>
+      ) : expanded && featured ? (
         <div className="flex min-h-0 flex-1 gap-2">
           <div role="group" aria-label={peerName(featured)} className="relative min-w-0 flex-1 overflow-hidden rounded-xl bg-muted">
             {renderPeer(featured, true)}
