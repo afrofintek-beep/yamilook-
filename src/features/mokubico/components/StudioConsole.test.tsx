@@ -76,3 +76,14 @@ it('tracks the visible screen on resize and never duplicates the watermark',()=>
   click('Estúdio');click('Lado a lado');
   expect(screen.getAllByAltText('YAMILOOK · pré-visualização')).toHaveLength(1);
 });
+
+ it('reports both blockers independently and offers a non-screen recording alternative',()=>{
+  const {share,leave}=setup(true,false);
+  click('Apresentação');
+  expect(screen.getByText(/não foi autorizada pelo servidor/)).toBeTruthy();
+  expect(screen.getByText(/não suporta captura de ecrã/)).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Partilhar ecrã'})).toBeDisabled();
+  click('Preparar fotografia ou vídeo');
+  expect(screen.getByRole('region',{name:'Multimédia'})).toBeTruthy();
+  expect(share).not.toHaveBeenCalled();expect(leave).not.toHaveBeenCalled();
+ });

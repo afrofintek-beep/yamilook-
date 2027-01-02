@@ -61,7 +61,8 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
   const presenting=mode==='Apresentação';
   const focus=(presenting?screens:peers).find(p=>p.id===pin) ?? (presenting?screens[0]:undefined) ?? peers[0];
   const other=peers.find(p=>p.id!==focus?.id);
-  const shareReady=room.screenShareAllowed && !!navigator.mediaDevices?.getDisplayMedia;
+  const browserCapture=typeof navigator.mediaDevices?.getDisplayMedia==='function';
+  const shareReady=room.screenShareAllowed && browserCapture;
   const {director,recording,remote,live,video}=production;
   const mixing=panel===mixerName;
   const editing=['Grafismos','Multimédia','Realização'].includes(panel);
@@ -111,7 +112,13 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
     <div className="oj-info"><b>{title}</b><span>● {peers.length} {peers.length===1?'participante':'participantes'}</span><Timer/></div>
     <div className="oj-record">{recording}{host&&live&&video&&<button className="oj-program-toggle" aria-pressed={showProgram} onClick={()=>{setShowProgram(v=>!v);setMode('Estúdio');open('');}}> {showProgram?'Ver câmaras':'Ver programa gravado'}</button>}{!host&&!recording&&<p className="oj-record-note">A gravação é iniciada pelo anfitrião.</p>}</div>
     {title==='Réveillon 2027'&&<p>A chamada poderá ser projectada no salão.</p>}
-    {presenting&&!screens.length&&<p role="status">A aguardar partilha de ecrã.</p>}
+    {presenting&&!screens.length&&<div className="oj-share-help">
+      {shareReady?<p role="status">Selecciona Partilhar ecrã para escolher uma janela ou ecrã.</p>:<>
+        <p role="status">A captura de ecrã não está disponível nesta sessão.</p>
+        <button type="button" onClick={()=>changePanel('Multimédia')}>Preparar fotografia ou vídeo</button>
+        <small>Alternativa para a gravação do programa, não uma transmissão do ecrã.</small>
+      </>}
+    </div>}
     <main>
       <div className="oj-stage" data-single={peers.length===1&&!presenting}>
         {programVisible?<div className="oj-program-view"><canvas ref={director.programMonitor} width={director.settings.portrait?360:640} height={director.settings.portrait?640:360} aria-label="Programa local da gravação"/><span>PROGRAMA · gravação local</span><button aria-label="Maximizar ou restaurar programa" onClick={()=>maximize(v=>!v)}>{full?<Minimize2/>:<Maximize2/>}</button></div>:<>
@@ -169,6 +176,9 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
       <button aria-label="Chat" onClick={()=>changePanel('Chat')}><MessageSquare/><span>Chat</span></button>
       <button className="oj-danger" aria-label={host?'Terminar':'Sair'} onClick={()=>host?confirm(true):leave()}><PhoneOff/><span>{host?'Terminar':'Sair'}</span></button>
     </footer>
-    {!shareReady&&!sharing&&<small role="status">{!room.screenShareAllowed?'A partilha de ecrã não foi autorizada pelo servidor nesta sessão.':'Este navegador não suporta partilha de ecrã.'}</small>}
+    {!shareReady&&!sharing&&<div className="oj-share-status" role="status">
+      {!room.screenShareAllowed&&<small>A partilha de ecrã não foi autorizada pelo servidor nesta sessão.</small>}
+      {!browserCapture&&<small>Este navegador não suporta captura de ecrã. A partilha nativa móvel requer uma versão compatível da aplicação.</small>}
+    </div>}
   </div>;
 }
