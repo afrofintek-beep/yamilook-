@@ -120,7 +120,7 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
       <section><b>Produção</b><div className="oj-tools">{tools.map(([name,Icon])=>
         <button key={name} onClick={()=>changePanel(name)}><Icon/>{name}{name==='Bastidores'&&<small>Privado</small>}</button>)}</div></section>
     </div>}
-    {mode==='Estúdio'&&host&&!full&&!['Grafismos','Multimédia','Realização'].includes(panel)&&<section className="oj-record-layout" aria-label="Composição da gravação">
+    {mode==='Estúdio'&&host&&!full&&!['Multimédia','Realização'].includes(panel)&&<section className="oj-record-layout" aria-label="Composição da gravação">
       <b>Composição da gravação</b>
       {!video&&<small>Selecciona Áudio e vídeo para gravar a imagem.</small>}
       {director.controls(live)}
