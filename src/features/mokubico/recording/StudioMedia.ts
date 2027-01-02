@@ -1,5 +1,5 @@
 import {studioPalette} from './studioPalette';
-import { type Frame } from './composition';
+import { containedFrame, type Frame } from './composition';
 import { editorialText } from './studioGraphics';
 export type MediaLayout='split'|'pip'|'full';
 export function mediaFrames(w:number,h:number,layout:MediaLayout,hasCamera:boolean):{media:Frame;camera:Frame|null}{
@@ -17,6 +17,10 @@ export type VisualAsset={url:string;kind:'image'|'video';element:HTMLImageElemen
 export function validVisual(file:Pick<File,'type'|'size'>){
   return file.size>0 && file.size<=50*1024*1024 && ['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(file.type);
 }
+export function visualFrame(el:VisualAsset['element'],box:Frame) {
+  return el instanceof HTMLVideoElement ? containedFrame(box,el.videoWidth,el.videoHeight)
+    : containedFrame(box,el.naturalWidth,el.naturalHeight);
+}
 export function drawScene(ctx:CanvasRenderingContext2D,scene:ProgramScene,title:string,asset:VisualAsset|null,closing:string,opening:string,frame?:Frame){
   if(scene==='cameras')return false;
   const {width:w,height:h}=ctx.canvas;
@@ -29,8 +33,8 @@ export function drawScene(ctx:CanvasRenderingContext2D,scene:ProgramScene,title:
       const sh=el instanceof HTMLVideoElement?el.videoHeight:el instanceof HTMLImageElement?el.naturalHeight:0;
       if(!el||!sw||!sh)return false;
       const box=frame??{x:0,y:0,w,h};
-      const scale=Math.min(box.w/sw,box.h/sh);
-      ctx.drawImage(el,box.x+(box.w-sw*scale)/2,box.y+(box.h-sh*scale)/2,sw*scale,sh*scale);
+      const rect=visualFrame(el,box);
+      ctx.drawImage(el,rect.x,rect.y,rect.w,rect.h);
     }else{
       const u=Math.min(w,h);
       ctx.fillStyle=studioPalette.gold;ctx.fillRect(w*.12,h*.35,w*.76,Math.max(2,u*.006));

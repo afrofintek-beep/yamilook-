@@ -55,3 +55,11 @@ export function paint(ctx: CanvasRenderingContext2D, source: HTMLVideoElement, f
     ctx.drawImage(source, x+(w-dw)/2, y+(h-dh)/2, dw, dh);
   } finally { ctx.restore(); }
 }
+
+// Geometry shared by object-fit:contain, screens and uploaded visuals.
+export function containedFrame(frame:Frame, sw:number, sh:number):Frame {
+  if(!(sw>0 && sh>0))return frame;
+  const scale=Math.min(frame.w/sw,frame.h/sh);
+  const w=sw*scale,h=sh*scale;
+  return {x:frame.x+(frame.w-w)/2,y:frame.y+(frame.h-h)/2,w,h};
+}
