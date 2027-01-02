@@ -58,3 +58,21 @@ it('shows the actual local program only to the recording host and restores camer
  expect(screen.queryByLabelText('Programa local da gravação')).toBeNull();
  expect(leave).not.toHaveBeenCalled();expect(end).not.toHaveBeenCalled();
 });
+
+it('tracks the visible screen on resize and never duplicates the watermark',()=>{
+  setup();click('Apresentação');
+  const logo=screen.getByAltText('YAMILOOK · pré-visualização');
+  const video=logo.parentElement!.querySelector('video')!;
+  expect(logo.style.visibility).toBe('hidden');
+  Object.defineProperties(video,{clientWidth:{value:1448},clientHeight:{value:1392},
+    videoWidth:{value:1920,configurable:true},videoHeight:{value:1080}});
+  fireEvent.loadedMetadata(video);
+  expect(parseFloat(logo.style.top)).toBeGreaterThan(288);
+  expect(logo.style.visibility).toBe('visible');
+  Object.defineProperty(video,'videoWidth',{value:540});
+  fireEvent(video,new Event('resize'));
+  expect(parseFloat(logo.style.top)).toBeLessThan(50);
+  expect(parseFloat(logo.style.left)+parseFloat(logo.style.width)).toBeLessThan(1072);
+  click('Estúdio');click('Lado a lado');
+  expect(screen.getAllByAltText('YAMILOOK · pré-visualização')).toHaveLength(1);
+});

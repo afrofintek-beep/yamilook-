@@ -6,6 +6,7 @@ import { VideoTrack } from '@/components/live/VideoTrack';
 import { AudioInterruption } from '@/components/calls/AudioInterruption';
 import type { useMokubicoRoom, MokubicoPeer } from '../hooks/useMokubicoRoom';
 import type { useGroupRecording } from '../recording/useGroupRecording';
+import { FrameWatermark } from './FrameWatermark';
 import './studio-console.css';
 
 type Props = {
@@ -65,6 +66,8 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
     return ()=>window.removeEventListener('keydown',escape);
   },[]);
   useEffect(()=>{if(sharing){open('');setMode('Apresentação');select(selfId);}},[sharing,selfId]);
+  const second=split&&!full&&!presenting?other:undefined;
+  const marked=second?.videoTrack?second:focus;
   function tile(p:MokubicoPeer,large=false,screen=false){
     const own=p.id===selfId;
     const name=own?'Tu':p.name;
@@ -78,6 +81,7 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
       }}>
       {track?<VideoTrack track={track} muted className={'h-full w-full '+(large||screen?'object-contain':'object-cover')+(own&&!screen&&!p.rearCamera?' -scale-x-100':'')}/>:
         room.avatars[p.id]?<img src={room.avatars[p.id]!} alt="" className="h-16 w-16 rounded-full object-cover"/>:<strong>{name.slice(0,1)}</strong>}
+      {large&&p===marked&&<FrameWatermark track={track}/>}
       {large&&<i>{full?<Minimize2/>:<Maximize2/>}</i>}
       <span>{screen?'Ecrã · ':''}{name}{own&&host&&large?' · Anfitrião':''}
         {p.speaking?<AudioLines/>:muted?<MicOff/>:<Mic/>}</span>
@@ -101,9 +105,8 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
     <main>
       <div className="oj-stage" data-single={peers.length===1&&!presenting}>
         {programVisible?<div className="oj-program-view"><canvas ref={director.programMonitor} width={director.settings.portrait?360:640} height={director.settings.portrait?640:360} aria-label="Programa local da gravação"/><span>PROGRAMA · gravação local</span><button aria-label="Maximizar ou restaurar programa" onClick={()=>maximize(v=>!v)}>{full?<Minimize2/>:<Maximize2/>}</button></div>:<>
-        <div className="oj-watermark"><img src={YAMILOOK_LOGO_DARK} alt="YAMILOOK · pré-visualização"/></div>
         {focus&&tile(focus,true,presenting&&!!focus.screenTrack)}
-        {split&&!full&&other&&!presenting&&tile(other,true)}</>}
+        {second&&tile(second,true)}</>}
       </div>
       {(peers.length>1||screens.length>0)&&<aside><b>Participantes</b>
         {screens.map(p=>tile(p,false,true))}

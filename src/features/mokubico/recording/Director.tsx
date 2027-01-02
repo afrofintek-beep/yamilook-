@@ -7,10 +7,10 @@ import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
 import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
 import { drawRecordingLogo } from './recordingLogo';
 import { drawStudioLabel, drawGraphics, emptyGraphics, type Graphics } from './studioGraphics';
-import { drawScene, validVisual, mediaFrames, type MediaLayout, type ProgramScene, type VisualAsset } from './StudioMedia';
+import { drawScene, visualFrame, validVisual, mediaFrames, type MediaLayout, type ProgramScene, type VisualAsset } from './StudioMedia';
 import { StudioLibrary } from './StudioLibrary';
 import { uiText } from '@/i18n/ui-copy';
-import { arrange, frames, paint, type Settings, type Shot, type Source } from './composition';
+import { arrange, containedFrame, frames, paint, type Settings, type Shot, type Source } from './composition';
 
 function sources(room: Room, includeScreen: boolean) {
   const map = new Map<MediaStreamTrack, Source>();
@@ -160,7 +160,8 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
               if(showNames){const participant=room?.localParticipant.identity===camera.person?room.localParticipant:room?.remoteParticipants.get(camera.person);drawStudioLabel(ctx,boxes.camera,participant?.name||'',graphics);}
             }
             if(studio)drawGraphics(ctx,graphics);
-            drawRecordingLogo(ctx,logo.current,graphics);return;
+            const mark=selected==='media'&&asset?visualFrame(asset.element,boxes.media):undefined;
+            drawRecordingLogo(ctx,logo.current,graphics,mark);return;
           }
         }catch{/* fallback to cameras */}
       }
@@ -185,7 +186,11 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         ctx.textAlign = 'center';
         ctx.fillText(uiText("Sem imagem disponível"), w/2,h/2);
       }
-      drawRecordingLogo(ctx, logo.current,studio?graphics:undefined);
+      // Anchor the mark to the top corner tile, excluding any screen-share bars.
+      const corner=studio&&graphics.side==='left'?0:boxes.findIndex(b=>b.y===0&&Math.abs(b.x+b.w-w)<.01);
+      const src=ordered[corner], box=boxes[corner];
+      const mark=src?.screen?containedFrame(box,src.video.videoWidth,src.video.videoHeight):box;
+      drawRecordingLogo(ctx, logo.current,studio?graphics:undefined,mark);
       };
       render(ctx, settings, scene,mediaLayout,mediaCamera);
       // Preview uses the same consent-scoped video elements, but never the recording canvas.
