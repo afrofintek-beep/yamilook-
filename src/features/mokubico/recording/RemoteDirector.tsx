@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { RoomEvent, type Room, type RemoteParticipant } from 'livekit-client';
 import { uiText } from '@/i18n/ui-copy';
-import { validateCommand, type Grant, type RemoteShot } from './remoteDirectorProtocol';
+import { validateCommand, validateEditorial, type Editorial, type EditorialCommand, type Grant, type RemoteShot } from './remoteDirectorProtocol';
 import type { Source, Settings } from './composition';
 import { RemoteMonitor } from './RemoteMonitor';
 import { BackstagePanel, type BackstageLine } from './BackstagePanel';
@@ -12,7 +12,7 @@ import { readBackstage, cleanBackstage, type BackstageKind } from './backstagePr
 const topic='mokubico.studio.director.v1';
 const backstagePilot=import.meta.env.VITE_STUDIO_BACKSTAGE_PILOT!=='false';
 type Lease={token:string;expires:number};
-export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speaker}:{room:Room;hostId:string;enabled:boolean;sources:Source[];apply:(shot:RemoteShot)=>void;settings:Settings;speaker:{current:{id:string}}}) {
+export function RemoteDirector({room,hostId,enabled,sources,apply,applyEditorial,settings,speaker}:{room:Room;hostId:string;enabled:boolean;sources:Source[];apply:(shot:RemoteShot)=>void;applyEditorial?:(command:EditorialCommand)=>Promise<boolean>;settings:Settings;speaker:{current:{id:string}}}) {
   const host=room.localParticipant.identity===hostId;
   const crew = useQuery({
     queryKey:['onjango-crew',room.name,room.localParticipant.identity],
@@ -37,12 +37,13 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
   const [program,setProgram]=useState<{settings:Settings;speaker:string;received:number}|null>(null);
   const [clock,setClock]=useState(Date.now());
   const [shot,setShot]=useState<RemoteShot>({shot:'gallery',focus:'',solo:false});
+  const [editorial,setEditorial]=useState<Editorial>({title:'',subtitle:'',caption:'',ticker:'',sponsor:'',names:false,clock:false});
   const grant=useRef<Grant|null>(null);
   const remote=useRef<Lease|null>(null);
   const seq=useRef(0);
   const last=useRef(0);
-  const latest=useRef({enabled,sources,apply,settings,speaker});
-  latest.current={enabled,sources,apply,settings,speaker};
+  const latest=useRef({enabled,sources,apply,applyEditorial,settings,speaker});
+  latest.current={enabled,sources,apply,applyEditorial,settings,speaker};
   const send=(to:string,msg:object)=>room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(msg)),{topic,reliable:true,destinationIdentities:[to]});
   function revoke() {
     const g=grant.current;grant.current=null;setAssigned('');clearBackstage();
@@ -67,10 +68,12 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
         else if(host)setCue(msg.kind==='clear'?'':msg.text);
         return;
       }
-      if(data.length>1024)return;
+      if(data.length>1024&&m.type!=='editorial')return;
       if(host){
         if(!latest.current.enabled || Date.now()-last.current<250)return;
         const g=grant.current;
+        const edit=validateEditorial(g,peer,m,Date.now());
+        if(edit&&g&&latest.current.applyEditorial){g.seq=m.seq;last.current=Date.now();const n=g.seq;void latest.current.applyEditorial(edit).then(ok=>{if(grant.current===g)void send(peer.identity,{type:'editorialAck',token:g.token,seq:n,ok}).catch(()=>{});}).catch(()=>{});return;}
         const next=validateCommand(g,peer,m,Date.now(),new Set(latest.current.sources.map(s=>s.key)));
         if(!next || !g)return;
         g.seq=m.seq;last.current=Date.now();latest.current.apply(next);
@@ -84,6 +87,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
           typeof m.focus==='string' && m.focus.length<=200 && typeof m.solo==='boolean' && typeof m.speaker==='string' && m.speaker.length<=200){
           const received=Date.now();setClock(received);setProgram({settings:{portrait:m.portrait,shot:m.shot,focus:m.focus,solo:m.solo},speaker:m.speaker,received});
         }
+        else if(m.token===remote.current?.token && m.type==='editorialAck' && m.seq===seq.current)setStatus(m.ok===true?'Alteração confirmada pelo anfitrião':'Alteração indisponível no anfitrião');
         else if(m.token===remote.current?.token && m.type==='ack' && m.seq===seq.current)setStatus(uiText("Composição confirmada pelo anfitrião"));
       }
     }
@@ -117,6 +121,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     try{await send(hostId,{type:'apply',token:g.token,seq:n,...shot});}
     catch{setStatus(uiText("Não foi possível enviar a composição"));}
   }
+  async function submitEditorial(command:EditorialCommand){const g=remote.current;if(!g||g.expires<=Date.now()||room.state!=='connected'||!ids.current.includes(hostId))return;const n=++seq.current;setStatus('A aguardar confirmação do anfitrião');try{await send(hostId,{type:'editorial',token:g.token,seq:n,...command});}catch{setStatus('Não foi possível enviar a alteração');}}
   async function sendBackstage(kind:BackstageKind,text:string){
     const g=grant.current,l=remote.current,now=Date.now();
     const active=host?g:l;
@@ -162,6 +167,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     </select><label><input type="checkbox" checked={shot.solo} disabled={!shot.focus} onChange={e=>setShot({...shot,solo:e.target.checked})}/>{uiText("Só esta imagem")}</label></>}
     <button type="button" className={css} disabled={shot.shot==='director'&&!sources.some(s=>s.key===shot.focus)} onClick={()=>void submit()}>{uiText("Aplicar ao programa")}</button>
     {backstagePilot&&!room.localParticipant.isScreenShareEnabled&&<BackstagePanel key={lease.token} host={false} lines={lines} cue="" send={sendBackstage}/>}
+    <section className="w-full space-y-2"><strong>Grafismos delegados</strong>{(['title','subtitle','caption','ticker','sponsor'] as const).map((key,i)=><label className="block" key={key}>{['Título','Subtítulo','Nome e cargo','Faixa de notícias','Patrocinador'][i]}<input className={css+' block w-full'} maxLength={key==='ticker'?160:80} value={editorial[key]} onChange={e=>setEditorial(g=>({...g,[key]:e.target.value}))}/></label>)}{(['names','clock'] as const).map((key,i)=><label key={key} className="block"><input type="checkbox" checked={editorial[key]} onChange={e=>setEditorial(g=>({...g,[key]:e.target.checked}))}/>{['Mostrar nomes','Relógio'][i]}</label>)}<button className={css} onClick={()=>void submitEditorial({kind:'graphics',graphics:editorial})}>Aplicar grafismos</button><strong className="block">Cenas do anfitrião</strong>{(['cameras','opening','closing','media'] as const).map((scene,i)=><button key={scene} className={css} onClick={()=>void submitEditorial({kind:'scene',scene})}>{['Câmaras','Abertura','Encerramento','Multimédia preparada'][i]}</button>)}<p>Os ficheiros devem estar previamente carregados pelo anfitrião.</p></section>
     <span role="status">{status}</span><p>{uiText("O anfitrião mantém o controlo da gravação. Usa a galeria da sala para ver as câmaras.")}</p>
   </section>;
 }
