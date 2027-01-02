@@ -35,6 +35,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
   const updateHold = useRef<(() => void) | null>(null);
   const [micStream, setMicStream] = useState<MediaStream | null>(null);
   const [connected, setConnected] = useState(false);
+  const [screenShareAllowed, setScreenShareAllowed] = useState(false);
   useCallCaptureAlerts(roomRef.current, connected, !!conversaId && window.location.pathname.endsWith('/mokubico/conversa/' + conversaId));
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -153,7 +154,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     }));
   }, []);
 
-  const getToken = useCallback(async (): Promise<{ token: string; url: string } | null> => {
+  const getToken = useCallback(async (): Promise<{ token: string; url: string; screenShareAllowed: boolean } | null> => {
     if (!user || !roomName) return null;
     let { data: { session } } = await supabase.auth.getSession();
     if (session?.expires_at && session.expires_at * 1000 < Date.now() + 5000) {
@@ -165,13 +166,14 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
       headers: { Authorization: `Bearer ${session.access_token}` },
     });
     if (fnErr || !data?.token) return null;
-    return { token: data.token, url: data.url };
+    return { token: data.token, url: data.url, screenShareAllowed: data.screenShareAllowed === true };
   }, [user, profile, roomName]);
 
   const connect = useCallback(async (enableMic = true) => {
     if (!roomName || roomRef.current || connecting) return;
     updateHold.current ??= holdCallUpdates();
     const epoch = ++generation.current;
+    setScreenShareAllowed(false);
     setConnecting(true);
     setError(null);
     try {
@@ -197,6 +199,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
       await room.localParticipant.setMicrophoneEnabled(enableMic);
       if (epoch !== generation.current) { await room.disconnect(); return; }
       setMicOn(enableMic);
+      setScreenShareAllowed(creds.screenShareAllowed);
       setConnected(true);
       refreshPeers(room);
     } catch (e) {
@@ -266,6 +269,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     if (!room || !connected || shareLock.current) return;
     const local = room.localParticipant;
     const enable = !local.isScreenShareEnabled;
+    if (enable && !screenShareAllowed) return;
     if (enable && !navigator.mediaDevices?.getDisplayMedia) {
       toast.info(uiText("Partilha de ecrã não suportada neste navegador"));
       return;
@@ -286,7 +290,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
         if (current()) refreshPeers(room);
       }
     }
-  }, [connected, refreshPeers]);
+  }, [connected, refreshPeers, screenShareAllowed]);
 
   const leave = useCallback(() => {
     generation.current++;
@@ -305,6 +309,7 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     setCameraBusy(false);
     setCamOn(false);
     setConnected(false);
+    setScreenShareAllowed(false);
     releaseUpdateHold?.();
   }, []);
 
@@ -319,5 +324,5 @@ export function useMokubicoRoom(conversaId: string | null, roomName: string | nu
     refreshPeers(room);
   };
 
-  return { liveRoom: connected ? roomRef.current : null, micStream, recoverAudio, connect, leave, toggleMic, toggleCamera, flipCamera, cameraBusy, toggleScreenShare, shareBusy, sendMessage, connected, connecting, error, micOn, camOn, peers, messages, reads, avatars, selfId: user?.id ?? '' };
+  return { liveRoom: connected ? roomRef.current : null, micStream, recoverAudio, connect, leave, toggleMic, toggleCamera, flipCamera, cameraBusy, toggleScreenShare, shareBusy, screenShareAllowed: connected && screenShareAllowed, sendMessage, connected, connecting, error, micOn, camOn, peers, messages, reads, avatars, selfId: user?.id ?? '' };
 }
