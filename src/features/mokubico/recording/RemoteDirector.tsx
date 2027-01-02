@@ -121,7 +121,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     const g=grant.current,l=remote.current,now=Date.now();
     const active=host?g:l;
     const to=host?g?.peer:hostId;
-    if(!to||!ids.current.includes(to)||!backstagePilot||room.localParticipant.isScreenShareEnabled||!active||!to||active.expires<=now||room.state!=='connected'||(host&&(!latest.current.enabled||kind!=='chat'||room.remoteParticipants.get(to)?.sid!==g?.sid)))return false;
+    if(!to||!ids.current.includes(to)||!backstagePilot||room.localParticipant.isScreenShareEnabled||!active||active.expires<=now||room.state!=='connected'||(host&&(!latest.current.enabled||kind!=='chat'||room.remoteParticipants.get(to)?.sid!==g?.sid)))return false;
     const msg={type:'backstage',token:active.token,seq:++backSeq.current,kind,text:cleanBackstage(text)};
     if(!readBackstage(msg,active.token,0,!host))return false;
     try{await send(to,msg);

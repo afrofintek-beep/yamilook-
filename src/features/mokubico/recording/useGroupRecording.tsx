@@ -84,66 +84,66 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
     settings={director.settings} speaker={director.speaker}/> : null;
   return {recording: renderBar(), remote, director, live, video:(view?.mode ?? mode)!=='audio'};
   function renderBar(){
-  if (!room || !hostId) return null;
-  const button = 'min-h-10 rounded-full border px-3 font-semibold disabled:opacity-50';
-  const bar = 'flex shrink-0 flex-wrap items-center justify-center gap-2 border-b p-2 text-xs';
-  if (!view) {
-    if (!host) return null;
-    const selected = mode === 'full' && !sharing ? 'video' : mode;
-    return <div className={bar}>
-      {saving ? <span role="status">{uiText("A guardar gravação…")}</span> :
-        typeof MediaRecorder === 'undefined' ? <span>{uiText("Este dispositivo não suporta gravação.")}</span> : <>
-          <select className="min-h-10 max-w-full rounded-lg bg-background p-1" aria-label={uiText("Tipo de gravação")}
-            value={selected} onChange={e => setMode(e.target.value as Mode)}>
-            <option value="audio">{uiText("Apenas áudio")}</option>
-            <option value="video">{uiText("Áudio e vídeo")}</option>
-            {sharing && <option value="full">{uiText("Áudio, vídeo e ecrã")}</option>}
-          </select>
-          {!studio && selected !== 'audio' && director.controls(false)}
-          {count >= 2 && enabled && <label className="flex items-center gap-2 p-1">
-            <input type="checkbox" checked={ai} onChange={e => setAi(e.target.checked)}/>
-            {uiText("Pedir transcrição e acta por IA")}
-          </label>}
-          {count >= 2 && ai && <p>{uiText("O áudio e o texto poderão ser enviados à OpenAI com autorização de todos. Usa Parar e guardar para permitir o processamento.")}</p>}
-          <button className={button} disabled={choosing} onClick={async () => {
-            const controller = control.current;
-            setChoosing(true);
-            try {
-              const audio = getSharedAudioContext();
-              if (audio.state !== 'running') await audio.resume();
-              if (controller === control.current) controller?.request(selected, count >= 2 && enabled && ai);
-            } catch {
-              toast.error(uiText("Gravação interrompida. Verifica a ligação, o microfone e a compatibilidade do dispositivo."));
-            } finally { setChoosing(false); }
-          }}><span className="text-red-500">● </span>{uiText("Gravar")}</button>
-        </>}
-      {count < 2 && <span>{uiText("Podes gravar sozinho. Quando alguém entrar, a gravação pára para pedir autorização.")}</span>}
+    if (!room || !hostId) return null;
+    const button = 'min-h-10 rounded-full border px-3 font-semibold disabled:opacity-50';
+    const bar = 'flex shrink-0 flex-wrap items-center justify-center gap-2 border-b p-2 text-xs';
+    if (!view) {
+      if (!host) return null;
+      const selected = mode === 'full' && !sharing ? 'video' : mode;
+      return <div className={bar}>
+        {saving ? <span role="status">{uiText("A guardar gravação…")}</span> :
+          typeof MediaRecorder === 'undefined' ? <span>{uiText("Este dispositivo não suporta gravação.")}</span> : <>
+            <select className="min-h-10 max-w-full rounded-lg bg-background p-1" aria-label={uiText("Tipo de gravação")}
+              value={selected} onChange={e => setMode(e.target.value as Mode)}>
+              <option value="audio">{uiText("Apenas áudio")}</option>
+              <option value="video">{uiText("Áudio e vídeo")}</option>
+              {sharing && <option value="full">{uiText("Áudio, vídeo e ecrã")}</option>}
+            </select>
+            {!studio && selected !== 'audio' && director.controls(false)}
+            {count >= 2 && enabled && <label className="flex items-center gap-2 p-1">
+              <input type="checkbox" checked={ai} onChange={e => setAi(e.target.checked)}/>
+              {uiText("Pedir transcrição e acta por IA")}
+            </label>}
+            {count >= 2 && ai && <p>{uiText("O áudio e o texto poderão ser enviados à OpenAI com autorização de todos. Usa Parar e guardar para permitir o processamento.")}</p>}
+            <button className={button} disabled={choosing} onClick={async () => {
+              const controller = control.current;
+              setChoosing(true);
+              try {
+                const audio = getSharedAudioContext();
+                if (audio.state !== 'running') await audio.resume();
+                if (controller === control.current) controller?.request(selected, count >= 2 && enabled && ai);
+              } catch {
+                toast.error(uiText("Gravação interrompida. Verifica a ligação, o microfone e a compatibilidade do dispositivo."));
+              } finally { setChoosing(false); }
+            }}><span className="text-red-500">● </span>{uiText("Gravar")}</button>
+          </>}
+        {count < 2 && <span>{uiText("Podes gravar sozinho. Quando alguém entrar, a gravação pára para pedir autorização.")}</span>}
+      </div>;
+    }
+    const pending = view.phase === 'pending';
+    const label = view.mode === 'audio' ? uiText("Apenas áudio") :
+      view.mode === 'video' ? uiText("Áudio e vídeo") : uiText("Áudio, vídeo e ecrã");
+    return <div className={bar + (pending ? ' bg-secondary' : ' bg-red-700 text-white')} role="region" aria-label={uiText("Gravação")}>
+      {view.ai && <p className="font-semibold">{uiText("IA · O anfitrião poderá enviar o áudio e a transcrição à OpenAI para preparar a acta.")}</p>}
+      {pending ? <>
+        <p role="status">{label} · {uiText("A cópia fica no dispositivo do anfitrião.")} {host ?
+          uiText("A aguardar autorizações · 60 s") + ' (' + view.waiting + ')' :
+          view.accepted ? uiText("A aguardar os restantes participantes.") : uiText("Autoriza a gravação?")}</p>
+        {!host && !view.accepted && <button className={button} disabled={voting} onClick={async () => {
+          setVoting(true);
+          try { await control.current?.accept(); } finally { setVoting(false); }
+        }}>{view.ai ? uiText("Autorizar gravação e IA") : uiText("Aceitar gravação")}</button>}
+      </> : <>
+        <strong role="status">● {view.phase === 'paused' ? uiText("Em pausa") : uiText("A gravar")} · {label}</strong>
+        {!studio && host && view.mode !== 'audio' && director.controls(true)}
+        {host && <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} · {bytes.toLocaleString()} bytes</span>}
+        {host && <button className={button} onClick={() => control.current?.pause()}>
+          {view.phase === 'paused' ? uiText("Retomar") : uiText("Pausar")}</button>}
+      </>}
+      <button className={button} onClick={() => control.current?.stop()}>
+        {host ? pending ? uiText("Cancelar pedido") : uiText("Parar e guardar") :
+          view.accepted ? uiText("Retirar autorização") : uiText("Recusar")}
+      </button>
     </div>;
   }
-  const pending = view.phase === 'pending';
-  const label = view.mode === 'audio' ? uiText("Apenas áudio") :
-    view.mode === 'video' ? uiText("Áudio e vídeo") : uiText("Áudio, vídeo e ecrã");
-  return <div className={bar + (pending ? ' bg-secondary' : ' bg-red-700 text-white')} role="region" aria-label={uiText("Gravação")}>
-    {view.ai && <p className="font-semibold">{uiText("IA · O anfitrião poderá enviar o áudio e a transcrição à OpenAI para preparar a acta.")}</p>}
-    {pending ? <>
-      <p role="status">{label} · {uiText("A cópia fica no dispositivo do anfitrião.")} {host ?
-        uiText("A aguardar autorizações · 60 s") + ' (' + view.waiting + ')' :
-        view.accepted ? uiText("A aguardar os restantes participantes.") : uiText("Autoriza a gravação?")}</p>
-      {!host && !view.accepted && <button className={button} disabled={voting} onClick={async () => {
-        setVoting(true);
-        try { await control.current?.accept(); } finally { setVoting(false); }
-      }}>{view.ai ? uiText("Autorizar gravação e IA") : uiText("Aceitar gravação")}</button>}
-    </> : <>
-      <strong role="status">● {view.phase === 'paused' ? uiText("Em pausa") : uiText("A gravar")} · {label}</strong>
-      {!studio && host && view.mode !== 'audio' && director.controls(true)}
-      {host && <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} · {bytes.toLocaleString()} bytes</span>}
-      {host && <button className={button} onClick={() => control.current?.pause()}>
-        {view.phase === 'paused' ? uiText("Retomar") : uiText("Pausar")}</button>}
-    </>}
-    <button className={button} onClick={() => control.current?.stop()}>
-      {host ? pending ? uiText("Cancelar pedido") : uiText("Parar e guardar") :
-        view.accepted ? uiText("Retirar autorização") : uiText("Recusar")}
-    </button>
-  </div>;
-}
 }

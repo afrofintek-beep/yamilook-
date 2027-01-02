@@ -14,8 +14,15 @@ test('studio grants are isolated, administrator-only and audited',async()=>{
  grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;
  insert into auth.users values('${uid(1)}'),('${uid(2)}'),('${uid(3)}');`);
  await db.exec(readFileSync('supabase/studio-premium/access.sql','utf8'));
+ await db.exec(`create table public.mokubico_conversas(id uuid,host_id uuid,livekit_room_name text,status text,media_enabled boolean,space text);
+ create table public.mokubico_conversa_guests(conversa_id uuid,user_id uuid);
+ insert into public.mokubico_conversas values('${uid(4)}','${uid(1)}','private','live',true,'sala');
+ insert into public.mokubico_conversa_guests values('${uid(4)}','${uid(2)}'),('${uid(4)}','${uid(3)}');`);
+ await db.exec(readFileSync('supabase/studio-premium/crew.sql','utf8'));
+ const crew=async()=> (await db.query("select public.onjango_crew_v2('private') as id")).rows.map(r=>r.id).sort();
  const as=async(n,live='yes')=>db.exec(`reset role;select set_config('test.uid','${uid(n)}',false),set_config('test.live','${live}',false);set role authenticated;`);
  await db.exec('set role anon');await assert.rejects(()=>db.query('select * from public.studio_access'));
+ await assert.rejects(crew);
  await as(2);
  await db.query("insert into public.studio_access(user_id) values($1)",[uid(2)]);
  await db.query("insert into public.studio_access(user_id) values($1) on conflict do nothing",[uid(2)]);
@@ -27,10 +34,11 @@ test('studio grants are isolated, administrator-only and audited',async()=>{
  await db.query("update public.studio_access set state='approved',plan='trial',expires_at=now()+interval '7 days',reason='approved' where user_id=$1",[uid(2)]);
  assert.equal((await db.query('select * from public.studio_access_audit')).rows.length,2);
  await assert.rejects(()=>db.query("update public.studio_access set plan='premium' where user_id=$1",[uid(2)]));
- await as(3);assert.equal((await db.query('select * from public.studio_access')).rows.length,0);
+ assert.deepEqual(await crew(),[uid(1),uid(2)]);
+ await as(3);assert.deepEqual(await crew(),[]);assert.equal((await db.query('select * from public.studio_access')).rows.length,0);
  await as(2);assert.equal((await db.query('select state from public.studio_access')).rows[0].state,'approved');
  await as(1);await db.query("update public.studio_access set state='revoked',plan=null,expires_at=null,reason='revoked' where user_id=$1",[uid(2)]);
- await as(2);assert.equal((await db.query('select state from public.studio_access')).rows[0].state,'revoked');
+ await as(2);assert.deepEqual(await crew(),[]);assert.equal((await db.query('select state from public.studio_access')).rows[0].state,'revoked');
  await as(2,'no');await assert.rejects(()=>db.query('select * from public.studio_access'));
  }finally{await db.close();}
 });

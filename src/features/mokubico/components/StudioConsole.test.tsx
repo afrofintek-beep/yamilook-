@@ -1,0 +1,37 @@
+// @vitest-environment jsdom
+import {afterEach,expect,it,vi} from 'vitest';
+import {cleanup,fireEvent,render,screen} from '@testing-library/react';
+import {StudioConsole} from './StudioConsole';
+vi.mock('@/components/calls/AudioInterruption',()=>({AudioInterruption:()=>null}));
+vi.mock('@/components/live/VideoTrack',()=>({VideoTrack:()=> <video/>}));
+afterEach(cleanup);
+function setup(host=true,allowed=true){
+  const leave=vi.fn(),end=vi.fn(),share=vi.fn(),send=vi.fn();
+  const room={selfId:'a',avatars:{},micOn:true,peers:[{id:'a',name:'Ana'},{id:'b',name:'Manuel',screenTrack:{}}],
+    messages:[],screenShareAllowed:allowed,toggleScreenShare:share,sendMessage:send};
+  const production={director:{controls:()=> <div>Controlos</div>},recording:<button>Gravar</button>};
+  render(<StudioConsole room={room as never} production={production as never} host={host} title="Sala"
+    invite={null} back={vi.fn()} onChatChange={vi.fn()} leave={leave} end={end}/>);
+  return {leave,end,share,send};
+}
+const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}));
+it('switches views and enlarges a screen without hanging up or losing recording controls',()=>{
+  const {leave,end}=setup();
+  click('Conversa');click('Apresentação');click('Ampliar ou restaurar ecrã de Manuel');
+  expect(screen.getByText('Gravar')).toBeTruthy();
+  fireEvent.keyDown(window,{key:'Escape'});click('Estúdio');click('Lado a lado');
+  expect(leave).not.toHaveBeenCalled();expect(end).not.toHaveBeenCalled();
+  click('Terminar');expect(end).not.toHaveBeenCalled();click('Terminar para todos');expect(end).toHaveBeenCalledOnce();
+});
+it('never starts publishing without server permission',()=>{
+  const {share}=setup(false,false);click('Partilhar ecrã');expect(share).not.toHaveBeenCalled();
+  expect(screen.queryByText('Terminar')).toBeNull();
+});
+it('keeps the script out of group chat',()=>{
+  const {send}=setup();click('Teleponto');
+  fireEvent.change(screen.getByLabelText('Guião'),{target:{value:'Privado'}});
+  click('Chat');expect(screen.queryByText('Privado',{selector:'textarea'})).toBeNull();
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Mensagem para a sala'),{target:{value:'Olá'}});
+  click('Enviar');expect(send).toHaveBeenCalledWith('Olá');
+});

@@ -95,5 +95,7 @@
  .oj-info b{max-width:36%}
  .oj-info{justify-content:space-between;gap:3px}
  .oj footer button{padding:.4em;width:42px}
- .oj-header{flex-wrap:wrap}
+ .oj header>button{max-width:38vw;white-space:normal;font-size:12px}
+ .oj header button svg{flex-shrink:0}
+ .oj header button{overflow-wrap:anywhere}
 }

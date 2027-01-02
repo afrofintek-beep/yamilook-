@@ -46,7 +46,7 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
   const chatEnd=useRef<HTMLDivElement>(null);
   const chat=panel==='Chat';
   const {selfId,peers}=room;
-  const screens=peers.filter(p=>p.screenTrack);
+  const screens=room.screenShareAllowed ? peers.filter(p=>p.screenTrack) : [];
   const sharing=screens.some(p=>p.id===selfId);
   const presenting=mode==='Apresentação';
   const focus=(presenting?screens:peers).find(p=>p.id===pin) ?? (presenting?screens[0]:undefined) ?? peers[0];
