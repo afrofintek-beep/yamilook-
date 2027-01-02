@@ -99,3 +99,31 @@
  .oj header button svg{flex-shrink:0}
  .oj header button{overflow-wrap:anywhere}
 }
+
+/* Preserve brand and recording controls at mobile widths. */
+.oj header .oj-brand{display:block;width:clamp(52px,9vw,100px);height:30px;object-fit:contain;margin-left:auto;flex:none}
+.oj-stage{position:relative}
+.oj-watermark{position:absolute;top:8px;right:8px;width:clamp(70px,14%,140px);height:32px;z-index:1;pointer-events:none;overflow:hidden;background:#1119;border-radius:6px}
+.oj-watermark img{width:140%;height:auto;position:absolute;left:-20%;top:50%;transform:translateY(-50%);mix-blend-mode:screen}
+.oj-stage .oj-tile i{top:auto;bottom:.55em}
+.oj-record-note{font-size:.85em;color:#c3c3ca;text-align:center}
+.oj-record-layout{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5em;padding:.6em;border:1px solid var(--edge);border-radius:.75em;margin:0 1vw .5em;max-height:28dvh;overflow:auto;flex:none}
+.oj-record-layout>b,.oj-record-layout>small{width:100%;text-align:center}
+.oj-record-layout select{background:#202024;color:white;border:1px solid var(--edge)}
+.oj-record-layout button{border:1px solid var(--edge)}
+@media(max-width:620px){
+ .oj header b{flex:1;min-width:0;font-size:.9em}
+ .oj header .oj-brand{width:55px;height:26px}
+ .oj main:has(.oj-stage[data-single=true]){min-height:190px}
+ .oj-stage[data-single=true] .oj-tile video{object-fit:contain}
+ .oj-record-layout{max-height:30dvh;font-size:12px}
+}
+
+.oj-shot-options{display:flex;width:100%;gap:.45rem}
+.oj-shot-options button{flex:1;min-width:0;min-height:44px;border:1px solid #48484f;border-radius:9px;padding:.35rem;font-size:.9em}
+.oj-shot-options button[aria-pressed=true]{border-color:#f1c344;color:#f1c344}
+.oj-shot-icon{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:3px;height:28px;margin-bottom:4px}
+.oj-shot-icon i{background:#62626c;border-radius:3px}
+.oj-shot-speaker,.oj-shot-director{grid-template-columns:2fr 1fr 1fr}
+.oj-shot-speaker i:first-child,.oj-shot-director i:first-child{grid-row:span 2;background:#d9ac42}
+.oj-shot-director i:first-child{outline:1px solid #fff}

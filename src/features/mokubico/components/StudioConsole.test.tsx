@@ -35,3 +35,16 @@ it('keeps the script out of group chat',()=>{
   fireEvent.change(screen.getByLabelText('Mensagem para a sala'),{target:{value:'Olá'}});
   click('Enviar');expect(send).toHaveBeenCalledWith('Olá');
 });
+
+it('keeps the official brand and recording composition accessible in Studio',()=>{
+  setup();
+  expect(screen.getByAltText('YAMILOOK')).toBeTruthy();
+  expect(screen.getByAltText('YAMILOOK · pré-visualização')).toBeTruthy();
+  expect(screen.getByRole('region',{name:'Composição da gravação'})).toBeTruthy();
+  expect(screen.getByText('Controlos')).toBeTruthy();
+  expect(screen.getByRole('button',{name:'Gravar'})).toBeTruthy();
+});
+it('does not expose host recording composition to a guest',()=>{
+  setup(false);
+  expect(screen.queryByRole('region',{name:'Composição da gravação'})).toBeNull();
+});
