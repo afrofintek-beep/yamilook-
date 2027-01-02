@@ -24,7 +24,7 @@ export function StudioLibrary({owner,program,live,blocked,select}:{owner:string;
   finally{setBusy(false);}
  }
  const css='min-h-11 rounded-lg border bg-background p-2 text-foreground';
- return <details className="w-full min-w-0 rounded-lg border p-2">
+ return <details open className="w-full min-w-0 rounded-lg border p-2">
   <summary className="cursor-pointer font-semibold">{uiText("Mediateca ONJANGO STUDIO · piloto")}</summary>
   <p>{uiText("Ficheiros locais deste programa e conta. Não sincronizados nem protegidos por encriptação própria. Não guardar conteúdos confidenciais em dispositivos partilhados.")}</p>
   <p>{entries.length}/30 · {(entries.reduce((n,e)=>n+e.file.size,0)/1024/1024).toFixed(1)}/200 MB</p>
@@ -36,7 +36,8 @@ export function StudioLibrary({owner,program,live,blocked,select}:{owner:string;
   <label>{uiText("Filtrar conteúdos")}<select className={css} value={filter} onChange={e=>setFilter(e.target.value as Category|'all')}><option value="all">{uiText("Todos")}</option>{categories.map(c=><option key={c.id} value={c.id}>{uiText(c.label)}</option>)}</select></label>
   <div className="max-h-56 overflow-auto">{entries.filter(e=>filter==='all'||e.category===filter).map(e=><div key={e.id} className="flex flex-wrap items-center gap-2 border-b py-2">
    <span className="min-w-0 flex-1 break-all">{e.name} · {uiText(categories.find(c=>c.id===e.category)?.label||'Conteúdo')}</span>
-   {live?<button type="button" className={css} disabled={blocked||busy} onClick={()=>select(new File([e.file],e.name,{type:e.file.type}))}>{uiText("Preparar para o programa")}</button>:confirm===e.id?<><button type="button" className={css} disabled={busy} onClick={()=>void remove(e.id)}>{uiText("Confirmar remoção")}</button><button type="button" className={css} onClick={()=>setConfirm('')}>{uiText("Cancelar")}</button></>:<button type="button" className={css} disabled={busy} onClick={()=>setConfirm(e.id)}>{uiText("Remover")}</button>}
+   <button type="button" className={css} disabled={blocked||busy} onClick={()=>select(new File([e.file],e.name,{type:e.file.type}))}>{uiText("Preparar para o programa")}</button>
+   {!live&&(confirm===e.id?<><button type="button" className={css} disabled={busy} onClick={()=>void remove(e.id)}>{uiText("Confirmar remoção")}</button><button type="button" className={css} onClick={()=>setConfirm('')}>{uiText("Cancelar")}</button></>:<button type="button" className={css} disabled={busy} onClick={()=>setConfirm(e.id)}>{uiText("Remover")}</button>)}
   </div>)}</div>
   <p role="status">{status}</p>
  </details>;
