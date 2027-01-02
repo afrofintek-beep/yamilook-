@@ -4,7 +4,7 @@ import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
 import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
 import { drawRecordingLogo } from './recordingLogo';
 import { drawStudioLabel, drawStudioTitle } from './studioGraphics';
-import { drawScene, validVisual, type ProgramScene, type VisualAsset } from './StudioMedia';
+import { drawScene, validVisual, mediaFrames, type MediaLayout, type ProgramScene, type VisualAsset } from './StudioMedia';
 import { StudioLibrary } from './StudioLibrary';
 import { uiText } from '@/i18n/ui-copy';
 import { arrange, frames, paint, type Settings, type Shot, type Source } from './composition';
@@ -30,6 +30,10 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   const mediaPilot=studio;
   const [scene,setScene]=useState<ProgramScene>('cameras');
   const [nextScene,setNextScene]=useState<ProgramScene>('cameras');
+  const [mediaLayout,setMediaLayout]=useState<MediaLayout>('split');
+  const [nextMediaLayout,setNextMediaLayout]=useState<MediaLayout>('split');
+  const [mediaCamera,setMediaCamera]=useState('');
+  const [nextMediaCamera,setNextMediaCamera]=useState('');
   const [asset,setAsset]=useState<VisualAsset|null>(null);
   const [mediaStatus,setMediaStatus]=useState('');
   const [mediaName,setMediaName]=useState('');
@@ -76,7 +80,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       if(nextScene==='media'){try{asset.element.currentTime=0;await asset.element.play();}catch{setMediaStatus(uiText("Não foi possível reproduzir o vídeo"));return;}}
       else asset.element.pause();
     }
-    if(version===sceneVersion.current)setScene(nextScene);
+    if(version===sceneVersion.current){setScene(nextScene);setMediaLayout(nextMediaLayout);setMediaCamera(nextMediaCamera);}
   }
   const [programTitle, setProgramTitle] = useState('');
   const [showNames, setShowNames] = useState(false);
@@ -135,9 +139,21 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         const video = elements.get(track);
         return video && track.readyState === 'live' && !track.muted ? [{...source, video}] : [];
       });
-      const render = (ctx: CanvasRenderingContext2D, settings: Settings, selected:ProgramScene) => {
+      const render = (ctx: CanvasRenderingContext2D, settings: Settings, selected:ProgramScene, layout:MediaLayout, cameraKey:string) => {
       if(mediaPilot && studio && selected!=='cameras'){
-        try{if(drawScene(ctx,selected,programTitle,asset,uiText("Obrigado pela participação"),uiText("Bem-vindos"))){drawRecordingLogo(ctx,logo.current);return;}}catch{/* fallback to cameras */}
+        try{
+          const cameras=active.filter(item=>!item.screen);
+          const camera=cameraKey?cameras.find(item=>item.key===cameraKey):cameras.find(item=>item.person===speaker.current.id)??cameras[0];
+          const boxes=mediaFrames(ctx.canvas.width,ctx.canvas.height,layout,!!camera);
+          if(drawScene(ctx,selected,programTitle,asset,uiText("Obrigado pela participação"),uiText("Bem-vindos"),selected==='media'?boxes.media:undefined)){
+            if(selected==='media'&&camera&&boxes.camera){
+              ctx.fillStyle='#101319';ctx.fillRect(boxes.camera.x,boxes.camera.y,boxes.camera.w,boxes.camera.h);
+              paint(ctx,camera.video,boxes.camera,true);
+              if(showNames){const participant=room?.localParticipant.identity===camera.person?room.localParticipant:room?.remoteParticipants.get(camera.person);drawStudioLabel(ctx,boxes.camera,participant?.name||'');}
+            }
+            drawRecordingLogo(ctx,logo.current);return;
+          }
+        }catch{/* fallback to cameras */}
       }
       const ordered = arrange(active, settings, speaker.current.id);
       const {width:w,height:h} = ctx.canvas;
@@ -164,7 +180,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       }
       drawRecordingLogo(ctx, logo.current);
       };
-      render(ctx, settings, scene);
+      render(ctx, settings, scene,mediaLayout,mediaCamera);
       // Preview uses the same consent-scoped video elements, but never the recording canvas.
       if (now-lastPreview.current > 200) {
         lastPreview.current = now;
@@ -172,13 +188,13 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           const small = preview.current;
           if (small) small.getContext('2d')?.drawImage(ctx.canvas,0,0,small.width,small.height);
           const next = nextPreview.current?.getContext('2d');
-          if (studio && next) render(next, pending ?? settings, nextScene);
+          if (studio && next) render(next, pending ?? settings, nextScene,nextMediaLayout,nextMediaCamera);
         } catch {
           // A preview failure must not stop or modify the recording.
         }
       }
     }};
-  }, [room, settings, tracks, pending, studio, programTitle, showNames, mediaPilot, scene, nextScene, asset]);
+  }, [room, settings, tracks, pending, studio, programTitle, showNames, mediaPilot, scene, nextScene, asset,mediaLayout,mediaCamera,nextMediaLayout,nextMediaCamera]);
 
   function controls(live: boolean, panel = 'Realização') {
     const options = [...tracks.values()];
@@ -239,6 +255,15 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           <option value="cameras">{uiText("Câmaras")}</option><option value="opening">{uiText("Genérico de abertura")}</option>
           <option value="closing">{uiText("Genérico de encerramento")}</option><option value="media">{uiText("Imagem ou vídeo")}</option>
         </select>
+        <label className="w-full">Composição multimédia<select className={css} value={nextMediaLayout} onChange={e=>setNextMediaLayout(e.target.value as MediaLayout)}>
+          <option value="split">Multimédia + câmara · adaptativo</option><option value="pip">Multimédia + câmara em janela</option><option value="full">Só multimédia</option>
+        </select></label>
+        {nextMediaLayout!=='full'&&<label className="w-full">Câmara no programa<select className={css} value={nextMediaCamera} onChange={e=>setNextMediaCamera(e.target.value)}>
+          <option value="">Orador automático</option>
+          {nextMediaCamera&&!options.some(o=>o.key===nextMediaCamera&&!o.screen)&&<option value={nextMediaCamera}>Câmara indisponível</option>}
+          {options.filter(o=>!o.screen).map(o=><option key={o.key} value={o.key}>{o.label}</option>)}
+        </select></label>}
+        <p>16:9: lado a lado. 9:16: conteúdo em cima e câmara em baixo. Sem câmara disponível, mantém o conteúdo.</p>
         <label className="w-full"><input type="checkbox" checked={mediaRights} onChange={e=>setMediaRights(e.target.checked)}/> {uiText("Tenho autorização para utilizar este conteúdo.")}</label>
         <label className="w-full">{uiText("Seleccionar ficheiro autorizado")}<input className="block w-full min-h-11" aria-label={uiText("Carregar ficheiro multimédia")} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={!mediaRights||scene==='media'||loadingMedia} onChange={e=>{const f=e.target.files?.[0];if(f)void loadMedia(f,true);e.target.value='';}}/></label>
         {loadingMedia&&<p role="status">A carregar ficheiro…</p>}
