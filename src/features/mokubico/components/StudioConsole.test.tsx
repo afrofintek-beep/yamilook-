@@ -5,11 +5,11 @@ import {StudioConsole} from './StudioConsole';
 vi.mock('@/components/calls/AudioInterruption',()=>({AudioInterruption:()=>null}));
 vi.mock('@/components/live/VideoTrack',()=>({VideoTrack:()=> <video/>}));
 afterEach(cleanup);
-function setup(host=true,allowed=true){
+function setup(host=true,allowed=true,live=false){
   const leave=vi.fn(),end=vi.fn(),share=vi.fn(),send=vi.fn();
   const room={selfId:'a',avatars:{},micOn:true,peers:[{id:'a',name:'Ana'},{id:'b',name:'Manuel',screenTrack:{}}],
     messages:[],screenShareAllowed:allowed,toggleScreenShare:share,sendMessage:send};
-  const production={director:{controls:()=> <div>Controlos</div>},recording:<button>Gravar</button>};
+  const production={director:{controls:()=> <div>Controlos</div>,settings:{portrait:true},programMonitor:{current:null}},live,video:true,recording:<button>Gravar</button>};
   render(<StudioConsole room={room as never} production={production as never} host={host} title="Sala"
     invite={null} back={vi.fn()} onChatChange={vi.fn()} leave={leave} end={end}/>);
   return {leave,end,share,send};
@@ -47,4 +47,14 @@ it('keeps the official brand and recording composition accessible in Studio',()=
 it('does not expose host recording composition to a guest',()=>{
   setup(false);
   expect(screen.queryByRole('region',{name:'Composição da gravação'})).toBeNull();
+});
+
+it('shows the actual local program only to the recording host and restores cameras without leaving',()=>{
+ const {leave,end}=setup(true,true,true);
+ click('Ver programa gravado');
+ expect(screen.getByLabelText('Programa local da gravação')).toBeTruthy();
+ click('Maximizar ou restaurar programa');
+ click('Ver câmaras');
+ expect(screen.queryByLabelText('Programa local da gravação')).toBeNull();
+ expect(leave).not.toHaveBeenCalled();expect(end).not.toHaveBeenCalled();
 });

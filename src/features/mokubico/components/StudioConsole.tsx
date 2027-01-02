@@ -40,6 +40,7 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
   const [pin,select]=useState('');
   const [split,divide]=useState(false);
   const [full,maximize]=useState(false);
+  const [showProgram,setShowProgram]=useState(false);
   const [text,write]=useState('');
   const [script,edit]=useState('');
   const [size,resize]=useState(28);
@@ -54,6 +55,7 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
   const other=peers.find(p=>p.id!==focus?.id);
   const shareReady=room.screenShareAllowed && !!navigator.mediaDevices?.getDisplayMedia;
   const {director,recording,remote,live,video}=production;
+  const programVisible=host&&live&&video&&showProgram&&mode==='Estúdio';
   const changePanel=(name:string)=>{open(name===panel?'':name);maximize(false);};
   useEffect(()=>{onChatChange(chat);},[chat]); // The room remains mounted across view changes.
   useEffect(()=>{if(chat)chatEnd.current?.scrollIntoView?.({block:'end'});},[chat,room.messages.length]);
@@ -93,14 +95,15 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
       <img className="oj-brand" src={YAMILOOK_LOGO_DARK} alt="YAMILOOK"/>
     </header>
     <div className="oj-info"><b>{title}</b><span>● {peers.length} {peers.length===1?'participante':'participantes'}</span><Timer/></div>
-    <div className="oj-record">{recording}{!host&&!recording&&<p className="oj-record-note">A gravação é iniciada pelo anfitrião.</p>}</div>
+    <div className="oj-record">{recording}{host&&live&&video&&<button className="oj-program-toggle" aria-pressed={showProgram} onClick={()=>{setShowProgram(v=>!v);setMode('Estúdio');open('');}}> {showProgram?'Ver câmaras':'Ver programa gravado'}</button>}{!host&&!recording&&<p className="oj-record-note">A gravação é iniciada pelo anfitrião.</p>}</div>
     {title==='Réveillon 2027'&&<p>A chamada poderá ser projectada no salão.</p>}
     {presenting&&!screens.length&&<p role="status">A aguardar partilha de ecrã.</p>}
     <main>
       <div className="oj-stage" data-single={peers.length===1&&!presenting}>
+        {programVisible?<div className="oj-program-view"><canvas ref={director.programMonitor} width={director.settings.portrait?360:640} height={director.settings.portrait?640:360} aria-label="Programa local da gravação"/><span>PROGRAMA · gravação local</span><button aria-label="Maximizar ou restaurar programa" onClick={()=>maximize(v=>!v)}>{full?<Minimize2/>:<Maximize2/>}</button></div>:<>
         <div className="oj-watermark"><img src={YAMILOOK_LOGO_DARK} alt="YAMILOOK · pré-visualização"/></div>
         {focus&&tile(focus,true,presenting&&!!focus.screenTrack)}
-        {split&&!full&&other&&!presenting&&tile(other,true)}
+        {split&&!full&&other&&!presenting&&tile(other,true)}</>}
       </div>
       {(peers.length>1||screens.length>0)&&<aside><b>Participantes</b>
         {screens.map(p=>tile(p,false,true))}
