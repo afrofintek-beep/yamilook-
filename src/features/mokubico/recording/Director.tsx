@@ -3,13 +3,14 @@ import {studioPalette} from './studioPalette';
 import {BrandEditor} from './BrandEditor';
 import type { StudioAudio } from '@/lib/studio-media-audio';
 import { StudioMixer } from '@/lib/studio-mixer';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StudioLiveRehearsal } from './StudioLiveRehearsal';
 import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
 import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
 import { drawRecordingLogo } from './recordingLogo';
 import { drawStudioLabel, drawGraphics, emptyGraphics, type Graphics } from './studioGraphics';
 import { drawScene, visualFrame, validVisual, mediaFrames, type MediaLayout, type ProgramScene, type VisualAsset } from './StudioMedia';
+import { StudioFilePicker } from './StudioFilePicker';
 import { StudioLibrary } from './StudioLibrary';
 import { uiText } from '@/i18n/ui-copy';
 import { arrange, containedFrame, frames, paint, type Settings, type Shot, type Source } from './composition';
@@ -44,7 +45,6 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   const [asset,setAsset]=useState<VisualAsset|null>(null);
   const [mediaStatus,setMediaStatus]=useState('');
   const [mediaName,setMediaName]=useState('');
-  const [mediaRights,setMediaRights]=useState(false);
   const [mediaSound,setMediaSound]=useState(false);
   const [mediaVolume,setMediaVolume]=useState(.5);
   const assetRef=useRef<VisualAsset|null>(null);
@@ -52,6 +52,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   const fadeUntil=useRef(0);
   const [assetId,setAssetId]=useState('');
   const loadVersion=useRef(0);
+  const cancelDecode=useRef<(()=>void)|null>(null);
   const sceneVersion=useRef(0);
   const [loadingMedia,setLoadingMedia]=useState(false);
   function release(a:VisualAsset|null){
@@ -59,15 +60,39 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     if(a.element instanceof HTMLVideoElement){a.element.pause();a.element.removeAttribute('src');a.element.load();}
     URL.revokeObjectURL(a.url);
   }
+  const invalidateLoad=useCallback(()=>{
+    loadVersion.current++;
+    cancelDecode.current?.();
+    cancelDecode.current=null;
+  },[]);
+  const releasePreview=useCallback(()=>{
+    invalidateLoad();
+    sceneVersion.current++;
+    release(assetRef.current);
+    assetRef.current=null;
+  },[invalidateLoad]);
+  function removePreview(){
+    if(scene==='media')return;
+    releasePreview();
+    setAsset(null);setAssetId('');setMediaName('');
+    setMediaSound(false);setMediaVolume(.5);setLoadingMedia(false);
+    setNextScene(next=>next==='media'?'cameras':next);
+    setMediaStatus(uiText("Pré-visualização removida. O ficheiro original foi mantido."));
+  }
   useEffect(()=>{
-    setScene('cameras');setNextScene('cameras');setAsset(null);setAssetId('');setMediaStatus('');setMediaName('');setMediaRights(false);setMediaSound(false);setMediaVolume(.5);setLoadingMedia(false);
-    return()=>{loadVersion.current++;sceneVersion.current++;release(assetRef.current);assetRef.current=null;};
-  },[room]);
+    setScene('cameras');setNextScene('cameras');setAsset(null);setAssetId('');setMediaStatus('');setMediaName('');setMediaSound(false);setMediaVolume(.5);setLoadingMedia(false);
+    return releasePreview;
+  },[room,releasePreview]);
   useEffect(()=>{if(!live){sceneVersion.current++;setScene('cameras');if(assetRef.current?.element instanceof HTMLVideoElement)assetRef.current.element.pause();}},[live]);
   async function loadMedia(file:File,prepare=false,valid=()=>true){
     if(scene==='media'||!valid())return false;
     if(!validVisual(file)){setMediaStatus(uiText("Formato não suportado ou ficheiro superior a 50 MB"));return false;}
-    const version=++loadVersion.current,url=URL.createObjectURL(file);setLoadingMedia(true);
+    // A previous video's play() may still be resolving while a new file is chosen.
+    sceneVersion.current++;
+    if(assetRef.current?.element instanceof HTMLVideoElement)assetRef.current.element.pause();
+    invalidateLoad();
+    const version=loadVersion.current,url=URL.createObjectURL(file);
+    setLoadingMedia(true);setMediaStatus('');
     const kind=file.type.startsWith('video/')?'video':'image';
     const element=kind==='video'?document.createElement('video'):new Image();
     const candidate:VisualAsset={url,kind,element};
@@ -76,15 +101,25 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         const timeout=setTimeout(()=>reject(new Error('timeout')),10000);
         const ok=()=>{clearTimeout(timeout);resolve();};
         const fail=()=>{clearTimeout(timeout);reject(new Error('decode'));};
+        cancelDecode.current=fail;
         element.onerror=fail;
         if(element instanceof HTMLVideoElement){element.muted=true;element.playsInline=true;element.preload='auto';element.onloadeddata=ok;}
         else element.onload=ok;
         element.src=url;
       });
       if(version!==loadVersion.current||!valid()){release(candidate);return false;}
-      release(assetRef.current);assetRef.current=candidate;setAsset(candidate);setAssetId(String(version));setMediaSound(false);setMediaName(file.name);if(prepare)setNextScene('media');setMediaStatus(uiText("Conteúdo preparado"));return true;
+      release(assetRef.current);
+      assetRef.current=candidate;
+      setAsset(candidate);setAssetId(String(version));setMediaName(file.name);setMediaSound(false);
+      if(prepare)setNextScene('media');
+      return true;
     }catch{release(candidate);if(version===loadVersion.current)setMediaStatus(uiText("Não foi possível abrir o conteúdo"));return false;}
-    finally{if(version===loadVersion.current)setLoadingMedia(false); }
+    finally{
+      element.onerror=null;
+      if(element instanceof HTMLVideoElement)element.onloadeddata=null;
+      else element.onload=null;
+      if(version===loadVersion.current){cancelDecode.current=null;setLoadingMedia(false);}
+    }
   }
   async function applyScene(target=nextScene,layout=nextMediaLayout,camera=nextMediaCamera,valid=()=>true,fade=false){
     if(!live||!studio||loadingMedia||(target==='media'&&!asset)||!valid())return false;
@@ -92,7 +127,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     if(asset?.element instanceof HTMLVideoElement){
       if(target==='media'&&scene!=='media'){
         try{asset.element.currentTime=0;await asset.element.play();}
-        catch{setMediaStatus(uiText("Não foi possível reproduzir o vídeo"));return false;}
+        catch{if(version===sceneVersion.current&&asset===assetRef.current)setMediaStatus(uiText("Não foi possível reproduzir o vídeo"));return false;}
       }else if(target!=='media')asset.element.pause();
     }
     if(version!==sceneVersion.current)return false;
@@ -289,7 +324,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       {studio && mediaPilot && panel === 'Multimédia' && room && <StudioLibrary key={JSON.stringify([room.localParticipant.identity,room.name])}
         owner={room.localParticipant.identity} program={room.name} live={live} blocked={scene==='media'||loadingMedia}
         select={file=>{void loadMedia(file,true);}}/>}
-      {studio && mediaPilot && panel === 'Multimédia' && <section className="flex w-full flex-wrap gap-2 rounded border p-2">
+      {studio && mediaPilot && panel === 'Multimédia' && <section className="flex w-full min-w-0 flex-wrap gap-2 rounded border p-2">
         <strong>{uiText("Genéricos e conteúdos · piloto")}</strong>
         <select className={css} aria-label={uiText("Próxima cena")} value={nextScene} onChange={e=>setNextScene(e.target.value as ProgramScene)}>
           <option value="cameras">{uiText("Câmaras")}</option><option value="opening">{uiText("Genérico de abertura")}</option>
@@ -304,18 +339,25 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           {options.filter(o=>!o.screen).map(o=><option key={o.key} value={o.key}>{o.label}</option>)}
         </select></label>}
         <p>16:9: lado a lado. 9:16: conteúdo em cima e câmara em baixo. Sem câmara disponível, mantém o conteúdo.</p>
-        <label className="w-full"><input type="checkbox" checked={mediaRights} onChange={e=>setMediaRights(e.target.checked)}/> {uiText("Tenho autorização para utilizar este conteúdo.")}</label>
-        <label className="w-full">{uiText("Seleccionar ficheiro autorizado")}<input className="block w-full min-h-11" aria-label={uiText("Carregar ficheiro multimédia")} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={!mediaRights||scene==='media'||loadingMedia} onChange={e=>{const f=e.target.files?.[0];if(f)void loadMedia(f,true);e.target.value='';}}/></label>
-        {loadingMedia&&<p role="status">A carregar ficheiro…</p>}
-        {asset&&<div className="w-full min-w-0"><p className="break-all">{mediaName} · Pré-visualização local</p>{asset.kind==='image'?<img src={asset.url} alt="Conteúdo preparado" className="max-h-40 max-w-full object-contain"/>:<video src={asset.url} controls muted playsInline preload="metadata" className="max-h-40 max-w-full"/>}</div>}
-        {!live&&<p>Ficheiro preparado localmente. Inicia uma gravação de áudio e vídeo para o inserir no programa.</p>}
+        {asset&&<div className="w-full min-w-0">
+          <p className="break-all">{mediaName} · {scene==='media'?uiText("No programa"):uiText("Pré-visualização local")}</p>
+          {asset.kind==='image'?<img src={asset.url} alt="Conteúdo preparado" className="max-h-40 max-w-full object-contain"/>:<video key={assetId} src={asset.url} controls muted playsInline preload="metadata" className="max-h-40 max-w-full"/>}
+        </div>}
+        {scene==='media'?<p>{uiText("Volta às câmaras para trocar ou remover o ficheiro. A gravação continua.")}</p>
+          :loadingMedia?<>
+            <p role="status">{uiText("A carregar ficheiro…")}</p>
+            <button type="button" className="min-h-11 rounded-lg border px-3" onClick={()=>{
+              invalidateLoad();setLoadingMedia(false);setMediaStatus(uiText("Carregamento cancelado."));
+            }}>{uiText("Cancelar carregamento")}</button>
+          </>:<StudioFilePicker key={JSON.stringify([room?.name,room?.localParticipant.identity,assetId])} prepared={!!asset} choose={file=>void loadMedia(file,true)} remove={removePreview}/>}
+        {mediaStatus&&<span className="w-full" role="status">{mediaStatus}</span>}
+        {!live&&asset&&<p>{uiText("Inicia uma gravação de áudio e vídeo para inserir este ficheiro no programa.")}</p>}
         <p>JPEG, PNG, WebP, MP4 ou WebM · até 50 MB. PDF e PowerPoint ainda não suportados.</p>
         <button type="button" className={css} disabled={!live||loadingMedia||(nextScene==='media'&&!asset)} onClick={()=>void applyScene()}>{uiText("Aplicar cena ao programa")}</button>
-        <button type="button" className={css} onClick={()=>{sceneVersion.current++;if(asset?.element instanceof HTMLVideoElement)asset.element.pause();setScene('cameras');setNextScene('cameras');}}>{uiText("Voltar às câmaras")}</button>
+        {live&&(scene!=='cameras'||nextScene!=='cameras')&&<button type="button" className={css+' min-h-11 border px-3'} onClick={()=>{sceneVersion.current++;if(asset?.element instanceof HTMLVideoElement)asset.element.pause();setScene('cameras');setNextScene('cameras');}}>{uiText("Voltar às câmaras")}</button>}
         {asset?.kind==='video'&&<div className="w-full space-y-2"><label><input type="checkbox" checked={mediaSound} onChange={e=>setMediaSound(e.target.checked)}/> Incluir som original do vídeo na gravação</label>
         {mediaSound&&<label className="block">Volume do vídeo · {Math.round(mediaVolume*100)}%<input type="range" min="0" max="1" step=".05" value={mediaVolume} onChange={e=>setMediaVolume(Number(e.target.value))}/></label>}</div>}
         <p>O conteúdo e o som do vídeo são inseridos apenas na gravação local, não são transmitidos aos restantes participantes. O áudio da conversa continua a ser gravado.</p>
-        <span role="status">{mediaStatus}</span>
       </section>}
       {live && studio && pending && <>
         <button type="button" className="min-h-11 rounded-lg bg-background px-3 text-foreground"
