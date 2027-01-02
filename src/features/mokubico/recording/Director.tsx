@@ -1,3 +1,4 @@
+import type { StudioAudio } from '@/lib/studio-media-audio';
 import { useEffect, useRef, useState } from 'react';
 import { StudioLiveRehearsal } from './StudioLiveRehearsal';
 import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
@@ -38,6 +39,8 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   const [mediaStatus,setMediaStatus]=useState('');
   const [mediaName,setMediaName]=useState('');
   const [mediaRights,setMediaRights]=useState(false);
+  const [mediaSound,setMediaSound]=useState(false);
+  const [mediaVolume,setMediaVolume]=useState(.5);
   const assetRef=useRef<VisualAsset|null>(null);
   const loadVersion=useRef(0);
   const sceneVersion=useRef(0);
@@ -48,7 +51,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     URL.revokeObjectURL(a.url);
   }
   useEffect(()=>{
-    setScene('cameras');setNextScene('cameras');setAsset(null);setMediaStatus('');setMediaName('');setMediaRights(false);setLoadingMedia(false);
+    setScene('cameras');setNextScene('cameras');setAsset(null);setMediaStatus('');setMediaName('');setMediaRights(false);setMediaSound(false);setMediaVolume(.5);setLoadingMedia(false);
     return()=>{loadVersion.current++;sceneVersion.current++;release(assetRef.current);assetRef.current=null;};
   },[room]);
   useEffect(()=>{if(!live){sceneVersion.current++;setScene('cameras');if(assetRef.current?.element instanceof HTMLVideoElement)assetRef.current.element.pause();}},[live]);
@@ -123,9 +126,9 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     return () => { camera?.off(TrackEvent.Restarted, update); for (const event of events) room.off(event, update); };
   }, [room, includeScreen]);
 
-  const composition = useRef({ portrait:true, draw: (_ctx: CanvasRenderingContext2D, _videos: HTMLVideoElement[]) => {} });
+  const composition = useRef({ portrait:true, audio:null as StudioAudio|null, draw: (_ctx: CanvasRenderingContext2D, _videos: HTMLVideoElement[]) => {} });
   useEffect(() => {
-    composition.current = { portrait:settings.portrait, draw(ctx, videos) {
+    composition.current = { portrait:settings.portrait, audio:studio&&live&&scene==='media'&&mediaSound&&asset?.element instanceof HTMLVideoElement?{element:asset.element,volume:mediaVolume}:null, draw(ctx, videos) {
       const now = performance.now();
       const who = room?.activeSpeakers[0]?.identity;
       if (who && who !== speaker.current.id && (!speaker.current.id || now-speaker.current.time > 1800))
@@ -194,7 +197,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         }
       }
     }};
-  }, [room, settings, tracks, pending, studio, programTitle, showNames, mediaPilot, scene, nextScene, asset,mediaLayout,mediaCamera,nextMediaLayout,nextMediaCamera]);
+  }, [room, settings, tracks, pending, studio, programTitle, showNames, mediaPilot, scene, nextScene, asset,mediaLayout,mediaCamera,nextMediaLayout,nextMediaCamera,live,mediaSound,mediaVolume]);
 
   function controls(live: boolean, panel = 'Realização') {
     const options = [...tracks.values()];
@@ -272,7 +275,9 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         <p>JPEG, PNG, WebP, MP4 ou WebM · até 50 MB. PDF e PowerPoint ainda não suportados.</p>
         <button type="button" className={css} disabled={!live||loadingMedia||(nextScene==='media'&&!asset)} onClick={()=>void applyScene()}>{uiText("Aplicar cena ao programa")}</button>
         <button type="button" className={css} onClick={()=>{sceneVersion.current++;if(asset?.element instanceof HTMLVideoElement)asset.element.pause();setScene('cameras');setNextScene('cameras');}}>{uiText("Voltar às câmaras")}</button>
-        <p>{uiText("O conteúdo é inserido apenas na gravação local, não é transmitido aos restantes participantes. O áudio da conversa continua a ser gravado; os vídeos inseridos não têm som.")}</p>
+        {asset?.kind==='video'&&<div className="w-full space-y-2"><label><input type="checkbox" checked={mediaSound} onChange={e=>setMediaSound(e.target.checked)}/> Incluir som original do vídeo na gravação</label>
+        {mediaSound&&<label className="block">Volume do vídeo · {Math.round(mediaVolume*100)}%<input type="range" min="0" max="1" step=".05" value={mediaVolume} onChange={e=>setMediaVolume(Number(e.target.value))}/></label>}</div>}
+        <p>O conteúdo e o som do vídeo são inseridos apenas na gravação local, não são transmitidos aos restantes participantes. O áudio da conversa continua a ser gravado.</p>
         <span role="status">{mediaStatus}</span>
       </section>}
       {live && studio && pending && <>
