@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2, Lock, Mic, MicOff, Send, PhoneOff, Users, Check, CheckCheck, Video, VideoOff, SwitchCamera } from 'lucide-react';
+import { ArrowLeft, Loader2, Lock, Mic, MicOff, Send, PhoneOff, Users, Check, CheckCheck, Video, VideoOff, SwitchCamera, MonitorUp, MonitorOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { VideoTrack } from '@/components/live/VideoTrack';
 import { MokubicoParticipants } from '../components/MokubicoParticipants';
@@ -49,10 +49,12 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
 
   const isHost = !!conversa && conversa.host_id === user?.id;
   const room = useMokubicoRoom(state === 'ok' ? id : null, conversa?.livekit_room_name ?? null, !minimized && !expanded);
-  const screen = room.connected ? room.peers.find(peer => peer.id === conversa?.host_id)?.screenTrack : undefined;
+  const shares = room.connected ? room.peers.filter(peer => peer.screenTrack) : [];
+  const sharing = shares.some(peer => peer.id === room.selfId);
+  const canShare = !!navigator.mediaDevices?.getDisplayMedia;
   const finishRecording = useRef<(() => Promise<void>) | null>(null);
   const recording = useGroupRecording(conversa?.status === 'live' ? room.liveRoom : null,
-    conversa?.host_id ?? '', conversa?.title ?? 'MOKUBICO', room.peers.length, !!screen, finishRecording);
+    conversa?.host_id ?? '', conversa?.title ?? 'MOKUBICO', room.peers.length, shares.length > 0, finishRecording);
   const directBusy = useActiveCall()?.mediaBusy;
   const [paused, setPaused] = useState(false);
   const [resumeMic, setResumeMic] = useState<boolean | null>(null);
@@ -139,9 +141,11 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
   if (minimized && directBusy) return null;
   if (minimized) return <aside className="fixed right-3 top-[max(1rem,env(safe-area-inset-top))] z-[80] max-h-[80dvh] overflow-y-auto max-w-48 rounded-xl border bg-background p-2 shadow-lg">
     {recording}
-    {remotePreview?.videoTrack && <VideoTrack track={remotePreview.videoTrack} className="h-24 w-full rounded-lg object-cover" />}
+    {shares[0]?.screenTrack ? <VideoTrack track={shares[0].screenTrack} muted className="h-24 w-full rounded-lg bg-black object-contain" /> :
+      remotePreview?.videoTrack && <VideoTrack track={remotePreview.videoTrack} muted className="h-24 w-full rounded-lg object-cover" />}
     <button className="block p-2"
     onClick={() => navigate(`/mokubico/conversa/${id}`)}>{conversa?.title} · {uiText("Voltar à chamada")}</button>
+    {sharing && <Button variant="ghost" disabled={room.shareBusy} onClick={room.toggleScreenShare}>{uiText("Parar partilha")}</Button>}
     {room.connected && <Button variant="ghost" onClick={room.toggleMic}>{room.micOn ? uiText("Desligar microfone") : uiText("Ligar microfone")}</Button>}
     <AudioInterruption stream={room.micStream} muted={!room.micOn || paused} recover={room.recoverAudio} />
   </aside>;
@@ -204,7 +208,6 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
         )}
       </header>
       {recording}
-      {screen && <VideoTrack track={screen} muted className="h-[25dvh] w-full shrink-0 bg-black object-contain" />}
       {!ended && conversa?.space === 'sala' && conversa.title === 'Réveillon 2027' &&
         <p className="shrink-0 border-b p-2 text-center text-sm">Sala {id.slice(0,8).toUpperCase()} · A chamada poderá ser projectada no salão.</p>}
 
@@ -283,6 +286,15 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
               >
                 {room.camOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
               </Button>
+              <Button type="button" size="icon" variant={sharing ? 'default' : 'secondary'}
+                className="rounded-full h-11 w-11 shrink-0"
+                onClick={room.toggleScreenShare}
+                disabled={!room.connected || room.shareBusy || (!sharing && !canShare)}
+                aria-pressed={sharing}
+                aria-label={sharing ? uiText("Parar partilha") : uiText("Partilhar ecrã")}
+                title={!sharing && !canShare ? uiText("Partilha de ecrã não suportada neste navegador") : sharing ? uiText("Parar partilha") : uiText("Partilhar ecrã")}>
+                {room.shareBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : sharing ? <MonitorOff className="h-5 w-5" /> : <MonitorUp className="h-5 w-5" />}
+              </Button>
               {room.camOn && <Button type="button" size="icon" variant="secondary"
                 className="rounded-full h-11 w-11 shrink-0" onClick={room.flipCamera}
                 disabled={!room.connected || room.cameraBusy}
@@ -299,6 +311,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
             >
               <Lock className="h-4 w-4" />{uiText(" Pro")}</button>
           )}
+          {media && room.connected && !canShare && !sharing && <span className="text-xs text-muted-foreground">{uiText("Partilha de ecrã não suportada neste navegador")}</span>}
           {!showExpanded && (
             <div className="order-first flex w-full min-w-0 items-center gap-2 sm:order-none sm:w-auto sm:flex-1">
               <EmojiInput wrapperClassName="flex-1"
