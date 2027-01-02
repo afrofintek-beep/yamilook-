@@ -80,7 +80,7 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
 
   const live = !!view && view.phase !== 'pending';
   const remote = studio && room && hostId ? <RemoteDirector room={room} hostId={hostId}
-    enabled={!!host && director.studio} sources={director.sources} apply={director.applyRemote}
+    enabled={!!host && director.studio} sources={director.sources} apply={director.applyRemote} applyEditorial={director.applyEditorial}
     settings={director.settings} speaker={director.speaker}/> : null;
   return {recording: renderBar(), remote, director, live, video:(view?.mode ?? mode)!=='audio'};
   function renderBar(){

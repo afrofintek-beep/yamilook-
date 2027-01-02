@@ -1,3 +1,4 @@
+import type { EditorialCommand } from './remoteDirectorProtocol';
 import {studioPalette} from './studioPalette';
 import {BrandEditor} from './BrandEditor';
 import type { StudioAudio } from '@/lib/studio-media-audio';
@@ -311,6 +312,18 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     </>;
   }
   return { composition, controls, programMonitor, studio, settings, speaker, sources:[...tracks.values()],
+    applyEditorial: async (command:EditorialCommand):Promise<boolean> => {
+      if(!studio||!live)return false;
+      if(command.kind==='graphics'){setGraphics(g=>({...g,...command.graphics}));return true;}
+      if(command.scene==='media'&&!asset)return false;
+      const version=++sceneVersion.current;
+      if(asset?.element instanceof HTMLVideoElement){
+        if(command.scene==='media'){try{asset.element.currentTime=0;await asset.element.play();}catch{return false;}}
+        else asset.element.pause();
+      }
+      if(version!==sceneVersion.current)return false;
+      setScene(command.scene);setNextScene(command.scene);return true;
+    },
     applyRemote: (shot: Pick<Settings,'shot'|'focus'|'solo'>) => {
       if(!studio)return;
       set(s => ({...s,...shot})); setPending(null);
