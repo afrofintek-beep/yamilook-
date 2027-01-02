@@ -98,7 +98,8 @@ export function useContacts() {
 
       // Batch fetch all profiles at once
       const contactUserIds = contactsData.map(c => c.contact_user_id);
-      const { data: profiles } = await fetchPublicProfilesBatched(contactUserIds);
+      const { data: profiles, error: profileError } = await fetchPublicProfilesBatched(contactUserIds);
+      if (profileError) throw profileError;
 
       const profileMap = new Map<string, Contact['profile']>(
         (profiles ?? [])
