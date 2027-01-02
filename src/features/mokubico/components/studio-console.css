@@ -103,8 +103,8 @@
 /* Preserve brand and recording controls at mobile widths. */
 .oj header .oj-brand{display:block;width:clamp(52px,9vw,100px);height:30px;object-fit:contain;margin-left:auto;flex:none}
 .oj-stage{position:relative}
-.oj-watermark{position:absolute;top:8px;right:8px;width:clamp(76px,17%,150px);aspect-ratio:560/376;z-index:1;pointer-events:none;overflow:hidden;background:#1119;border-radius:6px}
-.oj-watermark img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;mix-blend-mode:screen}
+.oj-watermark{position:absolute;top:8px;right:8px;width:clamp(76px,17%,150px);aspect-ratio:560/376;z-index:1;pointer-events:none;overflow:hidden;background:transparent;mix-blend-mode:screen}
+.oj-watermark img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
 .oj-stage .oj-tile i{top:auto;bottom:.55em}
 .oj-record-note{font-size:.85em;color:#c3c3ca;text-align:center}
 .oj-record-layout{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5em;padding:.6em;border:1px solid var(--edge);border-radius:.75em;margin:0 1vw .5em;max-height:28dvh;overflow:auto;flex:none}
