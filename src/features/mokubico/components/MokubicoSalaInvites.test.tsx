@@ -13,6 +13,7 @@ const fixture = vi.hoisted(() => ({
   unread: [] as { conversa_id: string; title: string }[],
   connect: vi.fn(),
   leave: vi.fn(),
+  toggleScreenShare: vi.fn(),
   rpc: vi.fn(),
   toast: vi.fn<(_notice: ReactNode) => string>(),
 }));
@@ -58,6 +59,7 @@ vi.mock('@/components/calls/AudioInterruption', () => ({ AudioInterruption: () =
 vi.mock('../hooks/useMokubicoRoom', () => ({
   useMokubicoRoom: () => ({
     connect: fixture.connect, leave: fixture.leave, micOn: true, camOn: false,
+    toggleScreenShare: fixture.toggleScreenShare, shareBusy: false,
     connected: true, peers: [], messages: [], reads: {}, avatars: {}, selfId: fixture.userId,
   }),
 }));
@@ -145,4 +147,24 @@ describe('convidar para uma Sala do MOKUBICO', () => {
     await waitFor(() => expect(fixture.connect).toHaveBeenCalledExactlyOnceWith(false));
     expect(screen.queryByRole('button', { name: 'Convidar pessoas' })).not.toBeInTheDocument();
   });
+});
+
+it('allows an authorized non-host to start screen sharing without leaving the room', async () => {
+  fixture.userId = 'new';
+  const original = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia: vi.fn() } });
+  try {
+    render(<QueryClientProvider client={queryClient}>
+      <MemoryRouter><RoomFromRoute /></MemoryRouter>
+    </QueryClientProvider>);
+    const share = await screen.findByRole('button', { name: 'Partilhar ecrã' });
+    expect(share).toBeEnabled();
+    fireEvent.click(share);
+    expect(fixture.toggleScreenShare).toHaveBeenCalledOnce();
+    expect(fixture.connect).toHaveBeenCalledExactlyOnceWith(true);
+    expect(fixture.leave).not.toHaveBeenCalled();
+  } finally {
+    if (original) Object.defineProperty(navigator, 'mediaDevices', original);
+    else Reflect.deleteProperty(navigator, 'mediaDevices');
+  }
 });
