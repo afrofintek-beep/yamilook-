@@ -80,7 +80,7 @@ export function session(room: Room, hostId: string, recorder: Recorder,
       if (s.phase === 'pending') {
         const streams = [local, ...remote.values()];
         if (!streams.some(x => x.getAudioTracks().length) ||
-          (s.mode === 'full' && !room.localParticipant.isScreenShareEnabled) ||
+          (s.mode === 'full' && ![room.localParticipant, ...room.remoteParticipants.values()].some(p => p.isScreenShareEnabled)) ||
           !recorder.start(local, remote, null, new Map(), s.mode !== 'audio',
             checkpoint ? chunk => checkpoint(s.id, chunk) : undefined)) return end('failed');
         s.phase = 'recording';
