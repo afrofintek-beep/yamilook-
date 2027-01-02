@@ -1,30 +1,39 @@
-/** Keep the official white wordmark and gold wave in the encoded frame. */
-export function drawRecordingLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null) {
+export type Branding = {
+  side?: 'left' | 'right';
+  scale?: number;
+  badge?: HTMLImageElement;
+};
+
+export function drawRecordingLogo(ctx: CanvasRenderingContext2D, logo: HTMLImageElement | null, brand: Branding = {}) {
   const {width, height} = ctx.canvas;
   const unit = Math.min(width, height);
-  const w = Math.round(unit * .23);
-  const h = Math.round(w * 128 / 400);
+  const w = Math.round(unit * Math.min(.38,Math.max(.2,brand.scale ?? .32)));
   const pad = Math.round(unit * .035);
-  const x = width - pad - w;
+  const x = brand.side === 'left' ? pad : width - pad - w;
+  const h = Math.round(w * .68);
+  function contain(image: HTMLImageElement, y: number, limit: number) {
+    const ratio = Math.min(w/image.naturalWidth,limit/image.naturalHeight);
+    const dw=image.naturalWidth*ratio, dh=image.naturalHeight*ratio;
+    ctx.drawImage(image,x+(w-dw)/2,y+(limit-dh)/2,dw,dh);
+  }
   ctx.save();
   try {
-    const shade = ctx.createRadialGradient(x+w/2, pad+h/2, 0, x+w/2, pad+h/2, w*.78);
-    shade.addColorStop(0,'rgba(0,0,0,.66)');
-    shade.addColorStop(.62,'rgba(0,0,0,.52)');
-    shade.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle = shade;
-    ctx.fillRect(x-w*.3,0,w*1.6,pad+h/2+w*.8);
+    ctx.fillStyle='rgba(0,0,0,.5)';
+    ctx.fillRect(x,pad,w,h);
     if (logo?.complete && logo.naturalWidth && logo.naturalHeight) {
-      // Skip the black margins of the 560 × 376 source, preserving the full mark.
-      ctx.globalCompositeOperation = 'screen';
-      ctx.drawImage(logo, logo.naturalWidth*80/560, logo.naturalHeight*124/376,
-        logo.naturalWidth*400/560, logo.naturalHeight*128/376, x,pad,w,h);
+      ctx.globalCompositeOperation='screen';
+      contain(logo,pad,h);
     } else {
-      ctx.fillStyle = '#fff';
-      ctx.font = '600 ' + Math.round(h*.67) + 'px sans-serif';
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'center';
-      ctx.fillText('yamilook', x+w/2, pad+h/2,w);
+      ctx.fillStyle='#fff';
+      ctx.font='600 '+Math.round(w*.15)+'px sans-serif';
+      ctx.textBaseline='middle';
+      ctx.textAlign='center';
+      ctx.fillText('yamilook',x+w/2,pad+h/2,w);
+    }
+    const image=brand.badge;
+    if(image?.complete && image.naturalWidth && image.naturalHeight){
+      ctx.globalCompositeOperation='source-over';
+      contain(image,pad+h+unit*.01,unit*.1);
     }
   } finally { ctx.restore(); }
 }

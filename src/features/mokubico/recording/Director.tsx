@@ -1,3 +1,4 @@
+import {BrandEditor} from './BrandEditor';
 import type { StudioAudio } from '@/lib/studio-media-audio';
 import { useEffect, useRef, useState } from 'react';
 import { StudioLiveRehearsal } from './StudioLiveRehearsal';
@@ -89,12 +90,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   const [graphicsDraft,setGraphicsDraft]=useState<Graphics>(emptyGraphics);
   const programTitle=graphics.title,showNames=graphics.names;
   useEffect(()=>{setGraphics(emptyGraphics);setGraphicsDraft(emptyGraphics);},[room]);
-  const graphicsPreview=useRef<HTMLCanvasElement>(null);
-  useEffect(()=>{
-    const canvas=graphicsPreview.current,ctx=canvas?.getContext('2d');if(!canvas||!ctx)return;
-    const render=()=>{ctx.fillStyle='#30333b';ctx.fillRect(0,0,canvas.width,canvas.height);drawGraphics(ctx,graphicsDraft);drawRecordingLogo(ctx,logo.current);};
-    render();const timer=setInterval(render,100);return()=>clearInterval(timer);
-  },[graphicsDraft,settings.portrait]);
+  const [resetBrand,resetEditor]=useState(0);
   const [pending, setPending] = useState<Settings | null>(null);
   useEffect(() => { setPending(null); }, [room, live]);
   const [tracks, setTracks] = useState(new Map<MediaStreamTrack, Source>());
@@ -160,10 +156,10 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
             if(selected==='media'&&camera&&boxes.camera){
               ctx.fillStyle='#101319';ctx.fillRect(boxes.camera.x,boxes.camera.y,boxes.camera.w,boxes.camera.h);
               paint(ctx,camera.video,boxes.camera,true);
-              if(showNames){const participant=room?.localParticipant.identity===camera.person?room.localParticipant:room?.remoteParticipants.get(camera.person);drawStudioLabel(ctx,boxes.camera,participant?.name||'');}
+              if(showNames){const participant=room?.localParticipant.identity===camera.person?room.localParticipant:room?.remoteParticipants.get(camera.person);drawStudioLabel(ctx,boxes.camera,participant?.name||'',graphics);}
             }
             if(studio)drawGraphics(ctx,graphics);
-            drawRecordingLogo(ctx,logo.current);return;
+            drawRecordingLogo(ctx,logo.current,graphics);return;
           }
         }catch{/* fallback to cameras */}
       }
@@ -178,7 +174,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           // Do not encode account IDs or infer titles. Only a declared display name.
           const participant = room?.localParticipant.identity === item.person
             ? room.localParticipant : room?.remoteParticipants.get(item.person);
-          try { drawStudioLabel(ctx, boxes[i], participant?.name || ''); } catch { /* optional graphic */ }
+          try { drawStudioLabel(ctx, boxes[i], participant?.name || '',graphics); } catch { /* optional graphic */ }
         }
       });
       if(studio) {try{drawGraphics(ctx,graphics);}catch{/* optional graphics */}}
@@ -188,7 +184,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         ctx.textAlign = 'center';
         ctx.fillText(uiText("Sem imagem disponível"), w/2,h/2);
       }
-      drawRecordingLogo(ctx, logo.current);
+      drawRecordingLogo(ctx, logo.current,studio?graphics:undefined);
       };
       render(ctx, settings, scene,mediaLayout,mediaCamera);
       // Preview uses the same consent-scoped video elements, but never the recording canvas.
@@ -222,10 +218,10 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       {([['title','Título do programa'],['subtitle','Subtítulo'],['caption','Nome e cargo · faixa editorial'],['ticker','Faixa de notícias'],['sponsor','Patrocinador · texto']] as const).map(([key,label])=><label key={key} className="block">{label}<input className={css+' block w-full'} maxLength={key==='ticker'?160:80} value={graphicsDraft[key]} onChange={e=>setGraphicsDraft(g=>({...g,[key]:e.target.value}))}/></label>)}
       {([['names','Mostrar nomes dos participantes'],['clock','Relógio e data de Luanda'],['recording','Indicador A GRAVAR']] as const).map(([key,label])=><label key={key} className="flex gap-2"><input type="checkbox" checked={graphicsDraft[key]} onChange={e=>setGraphicsDraft(g=>({...g,[key]:e.target.checked}))}/>{label}</label>)}
       <p>Confirma nomes, cargos e direitos de utilização. O logótipo oficial YAMILOOK permanece na gravação.</p>
-      <p>Pré-visualização dos grafismos · fundo ilustrativo</p>
-      <canvas ref={el=>{graphicsPreview.current=el;if(el){const ctx=el.getContext('2d');if(ctx){ctx.fillStyle='#30333b';ctx.fillRect(0,0,el.width,el.height);drawGraphics(ctx,graphicsDraft);drawRecordingLogo(ctx,logo.current);}}}} width={settings.portrait?180:320} height={settings.portrait?320:180} className="mx-auto max-w-full rounded border" aria-label="Pré-visualização dos grafismos"/>
-      <div className="flex flex-wrap gap-2"><button type="button" className={css} onClick={()=>setGraphics({...graphicsDraft})}>Aplicar grafismos</button><button type="button" className={css} onClick={()=>{setGraphics(emptyGraphics);setGraphicsDraft(emptyGraphics);}}>Retirar grafismos</button><button type="button" className={css} onClick={()=>setGraphicsDraft({...graphics})}>Cancelar alterações</button></div>
-      <p>Aplicação à gravação local; não é uma transmissão em directo.</p>
+      <BrandEditor key={JSON.stringify([room?.name,resetBrand])} value={graphicsDraft} logo={logo} portrait={settings.portrait}
+        edit={patch=>setGraphicsDraft(g=>({...g,...patch}))}/>
+      <div className="flex flex-wrap gap-2"><button type="button" className={css} onClick={()=>setGraphics({...graphicsDraft})}>Aplicar grafismos</button><button type="button" className={css} onClick={()=>{resetEditor(n=>n+1);setGraphics(emptyGraphics);}}>Retirar grafismos</button><button type="button" className={css} onClick={()=>{resetEditor(n=>n+1);setGraphicsDraft({...graphics});}}>Cancelar alterações</button></div>
+      <p>Apenas na gravação local. Retirar mantém o rascunho para reutilização.</p>
     </section>;
     return <>
       {studio && import.meta.env.VITE_STUDIO_LIVE_REHEARSAL==='true' && room &&
