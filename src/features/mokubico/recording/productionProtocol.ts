@@ -28,6 +28,7 @@ export type DeskState=z.infer<typeof stateSchema>;
 export type Action=z.infer<typeof action>;
 export type Titles=z.infer<typeof graphic>;
 export type HostDesk={
+  mixer?:import('@/lib/studio-mixer').StudioMixer;
   state:DeskState;
   load:(file:File,valid:()=>boolean)=>Promise<boolean>;
   apply:(command:Action,valid:()=>boolean)=>Promise<boolean>;

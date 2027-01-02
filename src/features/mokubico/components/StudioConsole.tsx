@@ -1,6 +1,8 @@
+import {LocalMixer,LevelMeter,mixerName} from '../recording/MixerPanel';
+import {master} from '@/lib/studio-mixer';
 import { cloneElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Mic, MicOff, Video, VideoOff, MonitorUp, MessageSquare, PhoneOff, LockKeyhole,
-  ScrollText, Layers, Images, Maximize2, Minimize2, Settings, Users, Clapperboard, SwitchCamera, X, Clock3, AudioLines } from 'lucide-react';
+  ScrollText, Layers, Images, Maximize2, Minimize2, Settings, Users, Clapperboard, SwitchCamera, X, Clock3, AudioLines, SlidersHorizontal } from 'lucide-react';
 import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
 import { VideoTrack } from '@/components/live/VideoTrack';
 import { AudioInterruption } from '@/components/calls/AudioInterruption';
@@ -17,17 +19,22 @@ type Props = {
 };
 const modes = [['Conversa',Users],['Apresentação',MonitorUp],['Estúdio',Clapperboard]] as const;
 const tools = [['Teleponto',ScrollText],['Bastidores',LockKeyhole],['Grafismos',Layers],['Multimédia',Images]] as const;
-function Meter({room}:{room:Props['room']}) {
-  const bar=useRef<HTMLMeterElement>(null);
+function Meter({room,desk,host}:{room:Props['room'];desk:Props['production']['director']['desk'];host:boolean}) {
+  const [level,show]=useState(-60);
   useEffect(()=>{
     const live=room.liveRoom;
-    if (!live) return;
+    if(!live)return;
     const timer=setInterval(()=>{
-      if(bar.current) bar.current.value=Math.max(live.localParticipant.audioLevel,...Array.from(live.remoteParticipants.values(),p=>p.audioLevel));
-    },150);
+      if(host&&desk?.mixer&&desk.mixer.status!=='ready')show(desk.mixer.level(master));
+      else{
+        const peak=Math.max(live.localParticipant.audioLevel,...Array.from(live.remoteParticipants.values(),p=>p.audioLevel));
+        show(peak>0?Math.max(-60,Math.round(20*Math.log10(peak))):-60);
+      }
+    },160);
     return ()=>clearInterval(timer);
-  },[room.liveRoom]);
-  return <label className="oj-meter">Áudio do estúdio<meter ref={bar} min={0} max={1} value={0}/></label>;
+  },[room.liveRoom,host,desk?.mixer]);
+  const label=host&&desk?.mixer&&desk.mixer.status!=='ready'?'Saída da gravação':'Vozes da chamada';
+  return <div className="oj-meter">{label}<LevelMeter level={level} label={label}/></div>;
 }
 function Timer(){
   const [start]=useState(Date.now);
@@ -56,8 +63,9 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
   const other=peers.find(p=>p.id!==focus?.id);
   const shareReady=room.screenShareAllowed && !!navigator.mediaDevices?.getDisplayMedia;
   const {director,recording,remote,live,video}=production;
+  const mixing=panel===mixerName;
   const editing=['Grafismos','Multimédia','Realização'].includes(panel);
-  const privatePanel=['Bastidores','Teleponto'].includes(panel)||(!host&&editing);
+  const privatePanel=['Bastidores','Teleponto'].includes(panel)||(!host&&(editing||mixing));
   const programVisible=host&&live&&video&&showProgram&&mode==='Estúdio';
   const changePanel=(name:string)=>{open(name===panel?'':name);maximize(false);};
   useEffect(()=>{onChatChange(chat);},[chat]); // The room remains mounted across view changes.
@@ -113,7 +121,7 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
       {(peers.length>1||screens.length>0)&&<aside><b>Participantes</b>
         {screens.map(p=>tile(p,false,true))}
         {peers.map(p=>p.id===selfId?<button key={p.id} className="oj-self" onClick={()=>{select(selfId);if(presenting)setMode('Estúdio');}}><AudioLines/>Tu{room.micOn?<Mic/>:<MicOff/>}</button>:tile(p))}
-        <Meter room={room}/>
+        <Meter room={room} desk={director.desk} host={host}/>
       </aside>}
     </main>
     {mode==='Estúdio'&&<div className="oj-deck">
@@ -123,7 +131,11 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
           <i><span/>{j!==2&&<span/>}</i>{name}</button>)}
       </div></section>
       <section><b>Produção</b><div className="oj-tools">{tools.map(([name,Icon])=>
-        <button key={name} onClick={()=>changePanel(name)}><Icon/>{name}{name==='Bastidores'&&<small>Privado</small>}</button>)}</div></section>
+        <button key={name} onClick={()=>changePanel(name)}><Icon/>{name}{name==='Bastidores'&&<small>Privado</small>}</button>)}
+        <button type="button" className="oj-mix-open" aria-expanded={mixing} onClick={()=>changePanel(mixerName)}>
+          <SlidersHorizontal/>{mixerName}
+        </button>
+      </div></section>
     </div>}
     {mode==='Estúdio'&&host&&!full&&!['Multimédia','Realização'].includes(panel)&&<section className="oj-record-layout" aria-label="Composição da gravação">
       <b>Composição da gravação</b>
@@ -141,6 +153,7 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
         <div className="oj-script" style={{fontSize:size}}>{script}</div></>}
       {sharing&&privatePanel&&<p>Interrompe a partilha antes de abrir o painel privado.</p>}
       <div hidden={sharing||!privatePanel}>{remote&&cloneElement(remote,{panel})}</div>
+      {host&&mixing&&room.liveRoom&&<LocalMixer room={room.liveRoom} desk={director.desk}/>}
       {host&&editing&&<div className="oj-director">
         {!video&&<p>Selecciona Áudio e vídeo na barra de gravação para incluir a produção no vídeo.</p>}
         {director.controls(live,panel)}

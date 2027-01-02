@@ -12,7 +12,7 @@ function endpoint(identity:string){
   const handlers=new Map<string,Set<Callback>>(),streams=new Map<string,Callback>();
   return {
     name:'test',state:'connected',remoteParticipants:new Map(),activeSpeakers:[],
-    localParticipant:{identity,name:identity,sid:'sid-'+identity,audioLevel:0,trackPublications:new Map(),
+    localParticipant:{identity,name:identity,isMicrophoneEnabled:true,sid:'sid-'+identity,audioLevel:0,trackPublications:new Map(),
       getTrackPublication:()=>undefined,publishData:null as unknown as Callback,streamBytes:null as unknown as Callback},
     on(event:string,fn:Callback){if(!handlers.has(event))handlers.set(event,new Set());handlers.get(event)!.add(fn);},
     off(event:string,fn:Callback){handlers.get(event)?.delete(fn);},
@@ -67,7 +67,25 @@ function Device({sdk}:{sdk:typeof pc}){
     const timer=setInterval(()=>d.composition.current.draw(ctx,[]),100);
     return ()=>clearInterval(timer);
   },[]);
-  if(host)document.body.dataset.scene=d.desk.state.scene;
+  if(host){
+    document.body.dataset.scene=d.desk.state.scene;
+    (window as any).renderMix=async()=>{
+      // Non-overlapping test pulses, rendered offline without microphone or speakers.
+      const ctx=new OfflineAudioContext(1,12288,48000);
+      const graph=d.desk.mixer!.connect(ctx,ctx.destination,['phone']);
+      try{
+        const channels=[graph.channel(null),graph.channel('phone'),graph.media];
+        for(const [i,node] of channels.entries()){
+          const buffer=ctx.createBuffer(1,12288,48000);
+          buffer.getChannelData(0).fill(i===2?.1:.4,i*4096,(i+1)*4096);
+          const source=ctx.createBufferSource();
+          source.buffer=buffer;source.connect(node);source.start(0);
+        }
+        const samples=(await ctx.startRendering()).getChannelData(0);
+        return channels.map((_,i)=>samples[i*4096+2048]);
+      }finally{graph.dispose();}
+    };
+  }
   return <StudioConsole room={room as never} production={production as never} title="Ensaio" onChatChange={()=>{}}
     host={host} invite={null} back={()=>{}} leave={()=>{}} end={()=>{}}/>;
 }

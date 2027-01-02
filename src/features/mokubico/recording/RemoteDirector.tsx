@@ -1,3 +1,4 @@
+import {mixerName} from './MixerPanel';
 import { ProductionLink } from './ProductionLink';
 import type { HostDesk } from './productionProtocol';
 import { supabase } from '@/integrations/supabase/client';
@@ -154,7 +155,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     {backstagePilot&&assigned&&!room.localParticipant.isScreenShareEnabled&&<BackstagePanel key={grant.current?.token} host lines={lines} cue={cue} send={sendBackstage}/>}
   </section>:null;
   if(!lease)return <p>O anfitrião deve abrir Bastidores, escolher o teu nome e tocar em «Nomear realizador». A gravação fica no computador dele.</p>;
-  const editing=panel==='Multimédia'||panel==='Grafismos';
+  const editing=panel==='Multimédia'||panel==='Grafismos'||panel===mixerName;
   return <section className="flex w-full flex-wrap items-center gap-2">
     <strong>{uiText("Mesa de realização · piloto")}</strong>
     {link}

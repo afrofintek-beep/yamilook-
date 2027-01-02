@@ -80,3 +80,28 @@ it('nomination unlocks guest panels across switches, drives the host canvas and 
   expect(host.desk.state.scene).toBe('opening');
   expect(host.settings.portrait).toBe(true);
 });
+
+it('uses the same host media control for the remote fader, mute and volume reset',async()=>{
+  const {pc,phone}=connection();
+  const apply=vi.fn().mockResolvedValue(true);
+  function Device({room}:{room:typeof pc}){
+    const sdk=room as unknown as Room;
+    const d=useDirector(sdk,false,true,true);
+    const host=room===pc;
+    const desk=host?{...d.desk,apply,state:{...d.desk.state,kind:'video' as const,asset:'demo',sound:true}}:d.desk;
+    return <RemoteDirector room={sdk} hostId="pc" panel={host?'Bastidores':'Mesa de mistura'} enabled={host}
+      desk={desk} sources={d.sources} apply={d.applyRemote} settings={d.settings} speaker={d.speaker}/>;
+  }
+  render(<><Device room={pc}/><Device room={phone}/></>);
+  fireEvent.change(screen.getByLabelText('Nomear realizador'),{target:{value:'phone'}});
+  fireEvent.click(screen.getByRole('button',{name:'Nomear realizador'}));
+  const slider=await screen.findByRole('slider',{name:'Volume · Multimédia'}, {timeout:2500});
+  fireEvent.change(slider,{target:{value:'32'}});
+  await waitFor(()=>expect(apply).toHaveBeenCalledWith({kind:'audio',asset:'demo',on:true,volume:.32},expect.any(Function)));
+  fireEvent.click(screen.getByLabelText('Silenciar na mistura · Multimédia'));
+  await waitFor(()=>expect(apply).toHaveBeenCalledWith({kind:'audio',asset:'demo',on:false,volume:.5},expect.any(Function)));
+  fireEvent.click(screen.getByLabelText('Repor volume · Multimédia'));
+  await waitFor(()=>expect(apply).toHaveBeenCalledWith({kind:'audio',asset:'demo',on:true,volume:.5},expect.any(Function)));
+  fireEvent.click(screen.getByText('Revogar'));
+  expect(screen.queryByRole('slider',{name:'Volume · Multimédia'})).toBeNull();
+});
