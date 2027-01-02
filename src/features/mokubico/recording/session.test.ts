@@ -169,3 +169,21 @@ it('waits for the final save on exit without duplicating it on disconnect', asyn
   expect(t.recorder.stop).toHaveBeenCalledOnce();
   expect(t.save).toHaveBeenCalledOnce();
 });
+
+it('records a guest screen only after all participants consent to full recording', () => {
+  const t = setup();
+  t.controller.stop();
+  t.publishData.mockClear();
+  t.remoteParticipants.get('a')!.trackPublications.set('screen', {
+    source: Track.Source.ScreenShare, track: { mediaStreamTrack: { kind: 'video', readyState: 'live' } },
+  });
+  t.controller.request('full');
+  const id = JSON.parse(new TextDecoder().decode(t.publishData.mock.calls[0][0])).id;
+  t.receive('a', 'yes', id, 'full');
+  t.receive('b', 'yes', id, 'video');
+  expect(t.recorder.start).not.toHaveBeenCalled();
+  t.receive('b', 'yes', id, 'full');
+  expect(t.recorder.start).toHaveBeenCalledOnce();
+  expect(t.current()?.phase).toBe('recording');
+  t.controller.dispose();
+});
