@@ -4,7 +4,7 @@ import { StudioLiveRehearsal } from './StudioLiveRehearsal';
 import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
 import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
 import { drawRecordingLogo } from './recordingLogo';
-import { drawStudioLabel, drawStudioTitle } from './studioGraphics';
+import { drawStudioLabel, drawGraphics, emptyGraphics, type Graphics } from './studioGraphics';
 import { drawScene, validVisual, mediaFrames, type MediaLayout, type ProgramScene, type VisualAsset } from './StudioMedia';
 import { StudioLibrary } from './StudioLibrary';
 import { uiText } from '@/i18n/ui-copy';
@@ -85,9 +85,16 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     }
     if(version===sceneVersion.current){setScene(nextScene);setMediaLayout(nextMediaLayout);setMediaCamera(nextMediaCamera);}
   }
-  const [programTitle, setProgramTitle] = useState('');
-  const [showNames, setShowNames] = useState(false);
-  useEffect(() => { setProgramTitle(''); setShowNames(false); }, [room]);
+  const [graphics,setGraphics]=useState<Graphics>(emptyGraphics);
+  const [graphicsDraft,setGraphicsDraft]=useState<Graphics>(emptyGraphics);
+  const programTitle=graphics.title,showNames=graphics.names;
+  useEffect(()=>{setGraphics(emptyGraphics);setGraphicsDraft(emptyGraphics);},[room]);
+  const graphicsPreview=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{
+    const canvas=graphicsPreview.current,ctx=canvas?.getContext('2d');if(!canvas||!ctx)return;
+    const render=()=>{ctx.fillStyle='#30333b';ctx.fillRect(0,0,canvas.width,canvas.height);drawGraphics(ctx,graphicsDraft);drawRecordingLogo(ctx,logo.current);};
+    render();const timer=setInterval(render,100);return()=>clearInterval(timer);
+  },[graphicsDraft,settings.portrait]);
   const [pending, setPending] = useState<Settings | null>(null);
   useEffect(() => { setPending(null); }, [room, live]);
   const [tracks, setTracks] = useState(new Map<MediaStreamTrack, Source>());
@@ -155,6 +162,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
               paint(ctx,camera.video,boxes.camera,true);
               if(showNames){const participant=room?.localParticipant.identity===camera.person?room.localParticipant:room?.remoteParticipants.get(camera.person);drawStudioLabel(ctx,boxes.camera,participant?.name||'');}
             }
+            if(studio)drawGraphics(ctx,graphics);
             drawRecordingLogo(ctx,logo.current);return;
           }
         }catch{/* fallback to cameras */}
@@ -173,9 +181,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           try { drawStudioLabel(ctx, boxes[i], participant?.name || ''); } catch { /* optional graphic */ }
         }
       });
-      if (studio && programTitle) {
-        try { drawStudioTitle(ctx, programTitle); } catch { /* optional graphic */ }
-      }
+      if(studio) {try{drawGraphics(ctx,graphics);}catch{/* optional graphics */}}
       if (!ordered.length) {
         ctx.fillStyle = '#ffffff';
         ctx.font = Math.max(10, Math.round(w * 0.035)) + 'px sans-serif';
@@ -200,7 +206,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         }
       }
     }};
-  }, [room, settings, tracks, pending, studio, programTitle, showNames, mediaPilot, scene, nextScene, asset,mediaLayout,mediaCamera,nextMediaLayout,nextMediaCamera,live,mediaSound,mediaVolume]);
+  }, [room, settings, tracks, pending, studio, programTitle, showNames, mediaPilot, scene, nextScene, asset,mediaLayout,mediaCamera,nextMediaLayout,nextMediaCamera,live,mediaSound,mediaVolume,graphics]);
 
   function controls(live: boolean, panel = 'Realização') {
     const options = [...tracks.values()];
@@ -211,15 +217,17 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     };
     const css = 'min-h-10 max-w-full rounded-lg bg-background text-foreground p-1';
     const chosen = options.some(s => s.key === draft.focus);
+    if(studio&&panel==='Grafismos')return <section className="w-full space-y-3" aria-label="Editor de grafismos">
+      <p>Prepara os elementos gráficos e aplica à gravação sem mudar a composição das câmaras.</p>
+      {([['title','Título do programa'],['subtitle','Subtítulo'],['caption','Nome e cargo · faixa editorial'],['ticker','Faixa de notícias'],['sponsor','Patrocinador · texto']] as const).map(([key,label])=><label key={key} className="block">{label}<input className={css+' block w-full'} maxLength={key==='ticker'?160:80} value={graphicsDraft[key]} onChange={e=>setGraphicsDraft(g=>({...g,[key]:e.target.value}))}/></label>)}
+      {([['names','Mostrar nomes dos participantes'],['clock','Relógio e data de Luanda'],['recording','Indicador A GRAVAR']] as const).map(([key,label])=><label key={key} className="flex gap-2"><input type="checkbox" checked={graphicsDraft[key]} onChange={e=>setGraphicsDraft(g=>({...g,[key]:e.target.checked}))}/>{label}</label>)}
+      <p>Confirma nomes, cargos e direitos de utilização. O logótipo oficial YAMILOOK permanece na gravação.</p>
+      <p>Pré-visualização dos grafismos · fundo ilustrativo</p>
+      <canvas ref={el=>{graphicsPreview.current=el;if(el){const ctx=el.getContext('2d');if(ctx){ctx.fillStyle='#30333b';ctx.fillRect(0,0,el.width,el.height);drawGraphics(ctx,graphicsDraft);drawRecordingLogo(ctx,logo.current);}}}} width={settings.portrait?180:320} height={settings.portrait?320:180} className="mx-auto max-w-full rounded border" aria-label="Pré-visualização dos grafismos"/>
+      <div className="flex flex-wrap gap-2"><button type="button" className={css} onClick={()=>setGraphics({...graphicsDraft})}>Aplicar grafismos</button><button type="button" className={css} onClick={()=>{setGraphics(emptyGraphics);setGraphicsDraft(emptyGraphics);}}>Retirar grafismos</button><button type="button" className={css} onClick={()=>setGraphicsDraft({...graphics})}>Cancelar alterações</button></div>
+      <p>Aplicação à gravação local; não é uma transmissão em directo.</p>
+    </section>;
     return <>
-      {studio && panel === 'Grafismos' && <div className="flex w-full flex-wrap items-center justify-center gap-2">
-        <label className="flex flex-wrap items-center gap-1">{uiText("Título do programa")}
-          <input className={css} maxLength={80} value={programTitle} onChange={e => setProgramTitle(e.target.value)}/>
-        </label>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={showNames}
-          onChange={e => setShowNames(e.target.checked)}/>{uiText("Mostrar nomes na gravação")}</label>
-        {showNames && <p>{uiText("Confirma com os participantes os nomes e a autorização para os mostrar no vídeo.")}</p>}
-      </div>}
       {studio && import.meta.env.VITE_STUDIO_LIVE_REHEARSAL==='true' && room &&
         <StudioLiveRehearsal key={room.name} title={programTitle}/>}
       {live && studio && <span className="font-semibold">{uiText("Estúdio · Preparar próxima composição")}</span>}
