@@ -133,3 +133,11 @@
 .oj-program-view span{left:.6em;color:var(--gold);font-size:.8em}
 .oj-program-view button{right:.6em}
 .oj-program-toggle{border:1px solid var(--edge);border-radius:8px;padding:.5em;min-height:40px}
+.oj-desk{display:grid;grid-template-columns:minmax(0,1fr);gap:.7em;min-width:0}
+.oj-desk :is(input:not([type=checkbox]),select){display:block;width:100%;font-size:16px;min-height:44px}
+.oj-desk :is(img,video){max-height:24dvh;max-width:100%;margin:auto;object-fit:contain}
+.oj-desk button{min-height:44px;background:#28282d;padding:.65em 1em;border:1px solid #515155;border-radius:1.5em}
+.oj-desk .oj-gold{color:#171617;background:var(--gold)}
+.oj-desk .oj-signal,.oj-desk [role=status]{color:var(--gold)}
+.oj-desk [role=status]:not(:empty){position:sticky;bottom:0;background:#1c1c20;padding:.6em}
+.oj-desk figcaption{text-align:center;font-size:.9em}
