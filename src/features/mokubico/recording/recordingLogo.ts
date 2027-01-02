@@ -15,10 +15,13 @@ export function drawRecordingLogo(ctx: CanvasRenderingContext2D, logo: HTMLImage
     ctx.fillStyle = shade;
     ctx.fillRect(x-w*.3,0,w*1.6,pad+h/2+w*.8);
     if (logo?.complete && logo.naturalWidth && logo.naturalHeight) {
-      // Skip the black margins of the 560 × 376 source, preserving the full mark.
+      // Preserve the entire official asset; never crop the wordmark or wave.
       ctx.globalCompositeOperation = 'screen';
-      ctx.drawImage(logo, logo.naturalWidth*80/560, logo.naturalHeight*124/376,
-        logo.naturalWidth*400/560, logo.naturalHeight*128/376, x,pad,w,h);
+      const imageWidth = Math.round(unit * .32);
+      const imageHeight = Math.round(imageWidth * logo.naturalHeight / logo.naturalWidth);
+      const scale = Math.min(1, (height - 2 * pad) / imageHeight);
+      const dw = Math.round(imageWidth * scale), dh = Math.round(imageHeight * scale);
+      ctx.drawImage(logo, width - pad - dw, pad, dw, dh);
     } else {
       ctx.fillStyle = '#fff';
       ctx.font = '600 ' + Math.round(h*.67) + 'px sans-serif';
