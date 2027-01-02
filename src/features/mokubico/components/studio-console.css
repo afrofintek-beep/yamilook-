@@ -5,7 +5,7 @@
 .oj button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .oj svg{width:1.25em;height:1.25em;flex:none}
 .oj header,.oj footer{padding:.7em 1vw;background:#19191c;justify-content:center;flex-wrap:wrap;border-bottom:1px solid var(--edge)}
-.oj header img{width:8em;height:3em;object-fit:cover;mix-blend-mode:screen}
+.oj header img{width:8em;height:3em;object-fit:contain;mix-blend-mode:screen}
 .oj header b{font-size:1.22em;letter-spacing:-.04em;border-left:1px solid var(--edge);padding-left:.8em}
 .oj em,.oj-tools svg,.oj-self svg:first-child{color:var(--gold);font-size:.8em;font-style:normal}
 .oj nav{background:#0e0e10;padding:4px;border-radius:3em;margin:auto;gap:0}
@@ -103,8 +103,8 @@
 /* Preserve brand and recording controls at mobile widths. */
 .oj header .oj-brand{display:block;width:clamp(52px,9vw,100px);height:30px;object-fit:contain;margin-left:auto;flex:none}
 .oj-stage{position:relative}
-.oj-watermark{position:absolute;top:8px;right:8px;width:clamp(70px,14%,140px);height:32px;z-index:1;pointer-events:none;overflow:hidden;background:#1119;border-radius:6px}
-.oj-watermark img{width:140%;height:auto;position:absolute;left:-20%;top:50%;transform:translateY(-50%);mix-blend-mode:screen}
+.oj-watermark{position:absolute;top:8px;right:8px;width:clamp(76px,17%,150px);aspect-ratio:560/376;z-index:1;pointer-events:none;overflow:hidden;background:#1119;border-radius:6px}
+.oj-watermark img{display:block;width:100%;height:100%;object-fit:contain;object-position:center;mix-blend-mode:screen}
 .oj-stage .oj-tile i{top:auto;bottom:.55em}
 .oj-record-note{font-size:.85em;color:#c3c3ca;text-align:center}
 .oj-record-layout{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5em;padding:.6em;border:1px solid var(--edge);border-radius:.75em;margin:0 1vw .5em;max-height:28dvh;overflow:auto;flex:none}
@@ -113,7 +113,7 @@
 .oj-record-layout button{border:1px solid var(--edge)}
 @media(max-width:620px){
  .oj header b{flex:1;min-width:0;font-size:.9em}
- .oj header .oj-brand{width:55px;height:26px}
+ .oj header .oj-brand{width:68px;height:44px}
  .oj main:has(.oj-stage[data-single=true]){min-height:190px}
  .oj-stage[data-single=true] .oj-tile video{object-fit:contain}
  .oj-record-layout{max-height:30dvh;font-size:12px}
