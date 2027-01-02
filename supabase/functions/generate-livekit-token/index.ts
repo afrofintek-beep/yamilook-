@@ -1,3 +1,4 @@
+import { mayShare, allowedSources } from './screen-share-policy.ts';
 import { canJoinCall } from './call-access.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import * as jose from "https://deno.land/x/jose@v4.14.4/index.ts";
@@ -215,13 +216,11 @@ serve(async (req) => {
         const session = await supabase.rpc('account_current_session_id');
         if (!session.error && session.data) {
           const role = await supabase.rpc('has_role', {_user_id:userId, _role:'admin'});
-          if (!role.error && role.data === true) screenShareAllowed = true;
+          if (!role.error && role.data === true) screenShareAllowed = mayShare({mokubico:isMokubico,publish:canPublish,session:true,admin:true,grant:null});
           else if (!role.error) {
             const grant = await supabase.from('studio_access').select('state,plan,expires_at')
               .eq('user_id',userId).maybeSingle();
-            screenShareAllowed = !grant.error && grant.data?.state === 'approved' &&
-              ['trial','courtesy'].includes(grant.data.plan) &&
-              Date.parse(grant.data.expires_at) > Date.now();
+            screenShareAllowed = !grant.error && mayShare({mokubico:isMokubico,publish:canPublish,session:true,admin:false,grant:grant.data});
           }
         }
       } catch { screenShareAllowed = false; }
@@ -236,7 +235,7 @@ serve(async (req) => {
         roomJoin: true,
         canPublish, // conversa: everyone talks; live: host only
         canSubscribe: true, // Everyone allowed in can subscribe/hear
-        ...(isMokubico && canPublish ? {canPublishSources: screenShareAllowed ? ['camera','microphone','screen_share'] : ['camera','microphone']} : {}),
+        ...(isMokubico && canPublish ? {canPublishSources: allowedSources(isMokubico,canPublish,screenShareAllowed)} : {}),
         canPublishData: true, // Everyone allowed in can send chat messages
         roomCreate: dbIsHost, // Only the real host can create rooms
       },
