@@ -4,11 +4,13 @@ on:
     paths:
       - 'supabase/functions/generate-livekit-token/**'
       - '.github/workflows/studio-screen-share.yml'
+      - 'vitest.studio-policy.config.ts'
   push:
     branches: [main]
     paths:
       - 'supabase/functions/generate-livekit-token/**'
       - '.github/workflows/studio-screen-share.yml'
+      - 'vitest.studio-policy.config.ts'
 permissions:
   contents: read
 jobs:
@@ -22,4 +24,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx vitest run supabase/functions/generate-livekit-token/screen-share-policy.test.ts
+      - run: npx vitest run --config vitest.studio-policy.config.ts
