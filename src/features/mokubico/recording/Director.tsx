@@ -1,3 +1,4 @@
+import type { HostDesk } from './productionProtocol';
 import {studioPalette} from './studioPalette';
 import {BrandEditor} from './BrandEditor';
 import type { StudioAudio } from '@/lib/studio-media-audio';
@@ -44,6 +45,9 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   const [mediaSound,setMediaSound]=useState(false);
   const [mediaVolume,setMediaVolume]=useState(.5);
   const assetRef=useRef<VisualAsset|null>(null);
+  const monitor=useRef<HostDesk['monitor']['current']>(null);
+  const fadeUntil=useRef(0);
+  const [assetId,setAssetId]=useState('');
   const loadVersion=useRef(0);
   const sceneVersion=useRef(0);
   const [loadingMedia,setLoadingMedia]=useState(false);
@@ -53,12 +57,13 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     URL.revokeObjectURL(a.url);
   }
   useEffect(()=>{
-    setScene('cameras');setNextScene('cameras');setAsset(null);setMediaStatus('');setMediaName('');setMediaRights(false);setMediaSound(false);setMediaVolume(.5);setLoadingMedia(false);
+    setScene('cameras');setNextScene('cameras');setAsset(null);setAssetId('');setMediaStatus('');setMediaName('');setMediaRights(false);setMediaSound(false);setMediaVolume(.5);setLoadingMedia(false);
     return()=>{loadVersion.current++;sceneVersion.current++;release(assetRef.current);assetRef.current=null;};
   },[room]);
   useEffect(()=>{if(!live){sceneVersion.current++;setScene('cameras');if(assetRef.current?.element instanceof HTMLVideoElement)assetRef.current.element.pause();}},[live]);
-  async function loadMedia(file:File,prepare=false){
-    if(!validVisual(file)){setMediaStatus(uiText("Formato não suportado ou ficheiro superior a 50 MB"));return;}
+  async function loadMedia(file:File,prepare=false,valid=()=>true){
+    if(scene==='media'||!valid())return false;
+    if(!validVisual(file)){setMediaStatus(uiText("Formato não suportado ou ficheiro superior a 50 MB"));return false;}
     const version=++loadVersion.current,url=URL.createObjectURL(file);setLoadingMedia(true);
     const kind=file.type.startsWith('video/')?'video':'image';
     const element=kind==='video'?document.createElement('video'):new Image();
@@ -73,19 +78,28 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         else element.onload=ok;
         element.src=url;
       });
-      if(version!==loadVersion.current){release(candidate);return;}
-      release(assetRef.current);assetRef.current=candidate;setAsset(candidate);setMediaName(file.name);if(prepare)setNextScene('media');setMediaStatus(uiText("Conteúdo preparado"));
-    }catch{release(candidate);if(version===loadVersion.current)setMediaStatus(uiText("Não foi possível abrir o conteúdo"));}
+      if(version!==loadVersion.current||!valid()){release(candidate);return false;}
+      release(assetRef.current);assetRef.current=candidate;setAsset(candidate);setAssetId(String(version));setMediaSound(false);setMediaName(file.name);if(prepare)setNextScene('media');setMediaStatus(uiText("Conteúdo preparado"));return true;
+    }catch{release(candidate);if(version===loadVersion.current)setMediaStatus(uiText("Não foi possível abrir o conteúdo"));return false;}
     finally{if(version===loadVersion.current)setLoadingMedia(false); }
   }
-  async function applyScene(){
-    if(!live||!studio||loadingMedia||(nextScene==='media'&&!asset))return;
+  async function applyScene(target=nextScene,layout=nextMediaLayout,camera=nextMediaCamera,valid=()=>true,fade=false){
+    if(!live||!studio||loadingMedia||(target==='media'&&!asset)||!valid())return false;
     const version=++sceneVersion.current;
     if(asset?.element instanceof HTMLVideoElement){
-      if(nextScene==='media'){try{asset.element.currentTime=0;await asset.element.play();}catch{setMediaStatus(uiText("Não foi possível reproduzir o vídeo"));return;}}
-      else asset.element.pause();
+      if(target==='media'&&scene!=='media'){
+        try{asset.element.currentTime=0;await asset.element.play();}
+        catch{setMediaStatus(uiText("Não foi possível reproduzir o vídeo"));return false;}
+      }else if(target!=='media')asset.element.pause();
     }
-    if(version===sceneVersion.current){setScene(nextScene);setMediaLayout(nextMediaLayout);setMediaCamera(nextMediaCamera);}
+    if(version!==sceneVersion.current)return false;
+    if(!valid()||asset!==assetRef.current){
+      if(scene!=='media'&&asset?.element instanceof HTMLVideoElement)asset.element.pause();
+      return false;
+    }
+    fadeUntil.current=fade?performance.now()+400:0;
+    setScene(target);setMediaLayout(layout);setMediaCamera(camera);
+    return true;
   }
   const [graphics,setGraphics]=useState<Graphics>(emptyGraphics);
   const [graphicsDraft,setGraphicsDraft]=useState<Graphics>(emptyGraphics);
@@ -193,12 +207,19 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       drawRecordingLogo(ctx, logo.current,studio?graphics:undefined,mark);
       };
       render(ctx, settings, scene,mediaLayout,mediaCamera);
+      if(fadeUntil.current>now){
+        ctx.save();
+        ctx.globalAlpha=Math.min(1,(fadeUntil.current-now)/400);
+        ctx.fillStyle=studioPalette.background;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
+        ctx.restore();
+      }
       // Preview uses the same consent-scoped video elements, but never the recording canvas.
       if (now-lastPreview.current > 200) {
         lastPreview.current = now;
         try {
-          const monitor=programMonitor.current;
-          if(monitor)monitor.getContext('2d')?.drawImage(ctx.canvas,0,0,monitor.width,monitor.height);
+          const localMonitor=programMonitor.current;
+          if(localMonitor)localMonitor.getContext('2d')?.drawImage(ctx.canvas,0,0,localMonitor.width,localMonitor.height);
+          monitor.current?.(ctx.canvas);
           const small = preview.current;
           if (small) small.getContext('2d')?.drawImage(ctx.canvas,0,0,small.width,small.height);
           const next = nextPreview.current?.getContext('2d');
@@ -315,9 +336,45 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       </div>}
     </>;
   }
-  return { composition, controls, programMonitor, studio, settings, speaker, sources:[...tracks.values()],
+  const desk:HostDesk={
+    state:{scene,asset:assetId,kind:asset?.kind??'none',video:live,loading:loadingMedia,
+      sound:mediaSound,volume:mediaVolume,playing:asset?.element instanceof HTMLVideoElement&&!asset.element.paused,portrait:settings.portrait},
+    monitor,
+    load:(file,valid)=>loadMedia(file,true,valid),
+    async apply(cmd,valid){
+      if(!studio||!valid())return false;
+      if(cmd.kind==='graphics'){
+        const next=cmd.value?{...cmd.value,badge:graphics.badge}:emptyGraphics;
+        setGraphics(next);
+        if(cmd.value)setGraphicsDraft(next);
+        return true;
+      }
+      if(cmd.kind==='scene'){
+        if(cmd.scene==='media'&&(!asset||cmd.asset!==assetId))return false;
+        if(cmd.camera&&![...tracks.values()].some(s=>!s.screen&&s.key===cmd.camera))return false;
+        const ok=await applyScene(cmd.scene,cmd.layout,cmd.camera,valid,cmd.fade);
+        if(ok){setNextScene(cmd.scene);setNextMediaLayout(cmd.layout);setNextMediaCamera(cmd.camera);}
+        return ok;
+      }
+      if(!asset||assetId!==cmd.asset||!(asset.element instanceof HTMLVideoElement))return false;
+      if(cmd.kind==='audio'){setMediaSound(cmd.on);setMediaVolume(cmd.volume);return true;}
+      if(!live||scene!=='media')return false;
+      const video=asset.element;
+      if(cmd.command==='pause'){video.pause();return true;}
+      if(cmd.command==='restart')video.currentTime=0;
+      const version=++sceneVersion.current;
+      try{await video.play();}catch{return false;}
+      if(version!==sceneVersion.current)return false;
+      if(!valid()){video.pause();return false;}
+      return true;
+    }
+  };
+  return { desk, composition, controls, programMonitor, studio, settings, speaker, sources:[...tracks.values()],
     applyRemote: (shot: Pick<Settings,'shot'|'focus'|'solo'>) => {
       if(!studio)return;
+      ++sceneVersion.current;
+      if(assetRef.current?.element instanceof HTMLVideoElement)assetRef.current.element.pause();
+      setScene('cameras');setNextScene('cameras');
       set(s => ({...s,...shot})); setPending(null);
     } };
 }

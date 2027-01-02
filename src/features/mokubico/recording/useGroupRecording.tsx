@@ -81,6 +81,7 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
   const live = !!view && view.phase !== 'pending';
   const remote = studio && room && hostId ? <RemoteDirector room={room} hostId={hostId}
     enabled={!!host && director.studio} sources={director.sources} apply={director.applyRemote}
+    desk={{...director.desk,state:{...director.desk.state,video:view?.phase==='recording'&&view.mode!=='audio'}}}
     settings={director.settings} speaker={director.speaker}/> : null;
   return {recording: renderBar(), remote, director, live, video:(view?.mode ?? mode)!=='audio'};
   function renderBar(){

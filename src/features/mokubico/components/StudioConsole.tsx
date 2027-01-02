@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { cloneElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Mic, MicOff, Video, VideoOff, MonitorUp, MessageSquare, PhoneOff, LockKeyhole,
   ScrollText, Layers, Images, Maximize2, Minimize2, Settings, Users, Clapperboard, SwitchCamera, X, Clock3, AudioLines } from 'lucide-react';
 import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
@@ -56,6 +56,8 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
   const other=peers.find(p=>p.id!==focus?.id);
   const shareReady=room.screenShareAllowed && !!navigator.mediaDevices?.getDisplayMedia;
   const {director,recording,remote,live,video}=production;
+  const editing=['Grafismos','Multimédia','Realização'].includes(panel);
+  const privatePanel=['Bastidores','Teleponto'].includes(panel)||(!host&&editing);
   const programVisible=host&&live&&video&&showProgram&&mode==='Estúdio';
   const changePanel=(name:string)=>{open(name===panel?'':name);maximize(false);};
   useEffect(()=>{onChatChange(chat);},[chat]); // The room remains mounted across view changes.
@@ -137,13 +139,11 @@ export function StudioConsole({room,production,host,title,invite,back,leave,end,
       {panel==='Teleponto'&&!sharing&&<><textarea value={script} onChange={e=>edit(e.target.value)} placeholder="Escreve ou cola o teu guião privado" aria-label="Guião"/>
         <label>Tamanho <input type="range" min="18" max="56" value={size} onChange={e=>resize(+e.target.value)}/></label>
         <div className="oj-script" style={{fontSize:size}}>{script}</div></>}
-      {sharing&&['Teleponto','Bastidores'].includes(panel)&&<p>Interrompe a partilha antes de abrir o painel privado.</p>}
-      <div hidden={sharing||!['Bastidores','Teleponto'].includes(panel)}>{remote}</div>
-      {['Grafismos','Multimédia','Realização'].includes(panel)&&<div className="oj-director">
-        {!host?<p>O anfitrião controla a gravação. Para realizar, solicita a nomeação nos Bastidores.</p>:<>
-          {!video&&<p>Selecciona Áudio e vídeo na barra de gravação para incluir a produção no vídeo.</p>}
-          {director.controls(live,panel)}
-        </>}
+      {sharing&&privatePanel&&<p>Interrompe a partilha antes de abrir o painel privado.</p>}
+      <div hidden={sharing||!privatePanel}>{remote&&cloneElement(remote,{panel})}</div>
+      {host&&editing&&<div className="oj-director">
+        {!video&&<p>Selecciona Áudio e vídeo na barra de gravação para incluir a produção no vídeo.</p>}
+        {director.controls(live,panel)}
       </div>}
     </div>
     {closing&&<div className="oj-end" role="dialog" aria-label="Terminar conversa"><b>Terminar a conversa para todos?</b>

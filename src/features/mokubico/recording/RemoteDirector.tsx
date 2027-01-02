@@ -1,3 +1,5 @@
+import { ProductionLink } from './ProductionLink';
+import type { HostDesk } from './productionProtocol';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -11,8 +13,8 @@ import { readBackstage, cleanBackstage, type BackstageKind } from './backstagePr
 
 const topic='mokubico.studio.director.v1';
 const backstagePilot=import.meta.env.VITE_STUDIO_BACKSTAGE_PILOT!=='false';
-type Lease={token:string;expires:number};
-export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speaker}:{room:Room;hostId:string;enabled:boolean;sources:Source[];apply:(shot:RemoteShot)=>void;settings:Settings;speaker:{current:{id:string}}}) {
+type Lease={token:string;expires:number;sid:string};
+export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speaker,desk,panel=''}:{desk:HostDesk;panel?:string;room:Room;hostId:string;enabled:boolean;sources:Source[];apply:(shot:RemoteShot)=>void;settings:Settings;speaker:{current:{id:string}}}) {
   const host=room.localParticipant.identity===hostId;
   const crew = useQuery({
     queryKey:['onjango-crew',room.name,room.localParticipant.identity],
@@ -77,7 +79,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
         void send(peer.identity,{type:'ack',token:g.token,seq:g.seq}).catch(()=>{});
       }else if(peer.identity===hostId){
         if(m.type==='grant' && typeof m.token==='string' && m.token.length<=80 && typeof m.expires==='number' && Number.isFinite(m.expires) && m.expires>Date.now() && m.expires<=Date.now()+46*60000){
-          clearBackstage();remote.current={token:m.token,expires:m.expires};seq.current=0;setLease(remote.current);setProgram(null);setStatus('');
+          clearBackstage();remote.current={token:m.token,expires:m.expires,sid:peer.sid};seq.current=0;setLease(remote.current);setProgram(null);setStatus('');
         }else if(m.token===remote.current?.token && m.type==='revoke'){remote.current=null;setLease(null);setProgram(null);clearBackstage();setStatus('');}
         else if(remote.current && m.token===remote.current.token && m.type==='state' && remote.current.expires>Date.now() &&
           typeof m.portrait==='boolean' && ['gallery','speaker','director'].includes(m.shot) &&
@@ -133,6 +135,13 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
   const css='min-h-11 rounded-lg bg-background p-2 text-foreground max-w-full';
   if(crew.isError) return <p role="alert">Não foi possível validar a equipa.</p>;
   if(!ids.current.includes(hostId)) return <p>Os bastidores requerem uma Sala com anfitrião autorizado.</p>;
+  const session=host?grant.current:lease;
+  const target=host?grant.current?.peer:hostId;
+  const link=session&&target?<ProductionLink key={'production-'+session.token} room={room} host={host} peer={target}
+    sid={session.sid} token={session.token} expires={session.expires} desk={desk} sources={sources} panel={panel}
+    active={()=>session===(host?grant.current:remote.current)&&session.expires>Date.now()&&
+      ids.current.includes(room.localParticipant.identity)&&ids.current.includes(target)&&
+      (host?latest.current.enabled:!room.localParticipant.isScreenShareEnabled)}/>:null;
   if(host) return enabled?<section className="flex w-full flex-wrap items-center gap-2">
     <strong>{uiText("Realizador independente · piloto")}</strong>
     <select className={css} aria-label={uiText("Nomear realizador")} value={selected} onChange={e=>setSelected(e.target.value)}>
@@ -141,18 +150,22 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     </select><button type="button" className={css} disabled={!selected} onClick={()=>void nominate()}>{uiText("Nomear realizador")}</button>
     {assigned&&<><span>{assigned}</span><button type="button" className={css} onClick={revoke}>{uiText("Revogar")}</button></>}
     <span role="status">{status}</span>
+    {link}
     {backstagePilot&&assigned&&!room.localParticipant.isScreenShareEnabled&&<BackstagePanel key={grant.current?.token} host lines={lines} cue={cue} send={sendBackstage}/>}
   </section>:null;
-  if(!lease)return <p>A aguardar nomeação pelo anfitrião.</p>;
+  if(!lease)return <p>O anfitrião deve abrir Bastidores, escolher o teu nome e tocar em «Nomear realizador». A gravação fica no computador dele.</p>;
+  const editing=panel==='Multimédia'||panel==='Grafismos';
   return <section className="flex w-full flex-wrap items-center gap-2">
     <strong>{uiText("Mesa de realização · piloto")}</strong>
+    {link}
+    {!editing&&<>
     <div className="flex w-full gap-2">
       <RemoteMonitor room={room} sources={sources} settings={program && clock-program.received<4000?{...program.settings,...shot}:null}
         speaker={program?.speaker||''} label={uiText("Pré-visualização")}/>
       <RemoteMonitor room={room} sources={sources} settings={program && clock-program.received<4000?program.settings:null}
         speaker={program?.speaker||''} label={uiText("Programa · reconstrução local")}/>
     </div>
-    <p>{uiText("Monitores reconstruídos com as câmaras recebidas neste dispositivo; não são uma cópia exacta do ficheiro gravado.")}</p>
+    <p>{uiText("Estes monitores simulam as câmaras. A prévia do computador inclui os grafismos e a multimédia quando activada pelo anfitrião.")}</p>
     {(!program || clock-program.received>=4000)&&<p role="status">{uiText("A aguardar sincronização do programa")}</p>}
     <select className={css} aria-label={uiText("Composição")} value={shot.shot} onChange={e=>setShot({shot:e.target.value as RemoteShot['shot'],focus:'',solo:false})}>
       <option value="gallery">{uiText("Galeria")}</option><option value="speaker">{uiText("Orador")}</option><option value="director">{uiText("Realizador")}</option>
@@ -163,5 +176,6 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     <button type="button" className={css} disabled={shot.shot==='director'&&!sources.some(s=>s.key===shot.focus)} onClick={()=>void submit()}>{uiText("Aplicar ao programa")}</button>
     {backstagePilot&&!room.localParticipant.isScreenShareEnabled&&<BackstagePanel key={lease.token} host={false} lines={lines} cue="" send={sendBackstage}/>}
     <span role="status">{status}</span><p>{uiText("O anfitrião mantém o controlo da gravação. Usa a galeria da sala para ver as câmaras.")}</p>
+    </>}
   </section>;
 }
