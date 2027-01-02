@@ -2,7 +2,8 @@ import type { HostDesk } from './productionProtocol';
 import {studioPalette} from './studioPalette';
 import {BrandEditor} from './BrandEditor';
 import type { StudioAudio } from '@/lib/studio-media-audio';
-import { useEffect, useRef, useState } from 'react';
+import { StudioMixer } from '@/lib/studio-mixer';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StudioLiveRehearsal } from './StudioLiveRehearsal';
 import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
 import { YAMILOOK_LOGO_DARK } from '@/lib/brand-assets';
@@ -32,6 +33,8 @@ function sources(room: Room, includeScreen: boolean) {
 export function useDirector(room: Room | null, includeScreen: boolean, live = false, studio = false) {
   const [settings, set] = useState<Settings>({portrait:true, shot:'gallery', focus:'', solo:false});
   const mediaPilot=studio;
+  const mixer=useMemo(()=>studio&&room?new StudioMixer(id=>id===null?
+    room.localParticipant.sid:room.remoteParticipants.get(id)?.sid??''):undefined,[room,studio]);
   const [scene,setScene]=useState<ProgramScene>('cameras');
   const [nextScene,setNextScene]=useState<ProgramScene>('cameras');
   const [mediaLayout,setMediaLayout]=useState<MediaLayout>('split');
@@ -145,9 +148,9 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     return () => { camera?.off(TrackEvent.Restarted, update); for (const event of events) room.off(event, update); };
   }, [room, includeScreen]);
 
-  const composition = useRef({ portrait:true, audio:null as StudioAudio|null, draw: (_ctx: CanvasRenderingContext2D, _videos: HTMLVideoElement[]) => {} });
+  const composition = useRef({ portrait:true, mixer, audio:null as StudioAudio|null, draw: (_ctx: CanvasRenderingContext2D, _videos: HTMLVideoElement[]) => {} });
   useEffect(() => {
-    composition.current = { portrait:settings.portrait, audio:studio&&live&&scene==='media'&&mediaSound&&asset?.element instanceof HTMLVideoElement?{element:asset.element,volume:mediaVolume}:null, draw(ctx, videos) {
+    composition.current = { mixer, portrait:settings.portrait, audio:studio&&live&&scene==='media'&&mediaSound&&asset?.element instanceof HTMLVideoElement?{element:asset.element,volume:mediaVolume}:null, draw(ctx, videos) {
       const now = performance.now();
       const who = room?.activeSpeakers[0]?.identity;
       if (who && who !== speaker.current.id && (!speaker.current.id || now-speaker.current.time > 1800))
@@ -229,7 +232,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
         }
       }
     }};
-  }, [room, settings, tracks, pending, studio, programTitle, showNames, mediaPilot, scene, nextScene, asset,mediaLayout,mediaCamera,nextMediaLayout,nextMediaCamera,live,mediaSound,mediaVolume,graphics]);
+  }, [room, mixer, settings, tracks, pending, studio, programTitle, showNames, mediaPilot, scene, nextScene, asset,mediaLayout,mediaCamera,nextMediaLayout,nextMediaCamera,live,mediaSound,mediaVolume,graphics]);
 
   function controls(live: boolean, panel = 'Realização') {
     const options = [...tracks.values()];
@@ -337,6 +340,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     </>;
   }
   const desk:HostDesk={
+    mixer,
     state:{scene,asset:assetId,kind:asset?.kind??'none',video:live,loading:loadingMedia,
       sound:mediaSound,volume:mediaVolume,playing:asset?.element instanceof HTMLVideoElement&&!asset.element.paused,portrait:settings.portrait},
     monitor,

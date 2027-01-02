@@ -1,3 +1,5 @@
+import {MixerLink} from './MixerLink';
+import {mixerName} from './MixerPanel';
 import { useEffect, useRef, useState } from 'react';
 import { RoomEvent, type Room, type RemoteParticipant } from 'livekit-client';
 import { deskTopic, mediaTopic, readAction, readVisual, sendVisual, stateSchema,
@@ -153,14 +155,21 @@ export function ProductionLink(props:Props){
       if(available())void publish({type:'clear'}).catch(()=>{});
     };
   },[host,feedback,desk.state.video,desk.monitor,token]);
+  const mixing=panel===mixerName;
+  const link=<MixerLink room={room} token={token} peer={peer} sid={sid} host={host}
+    desk={desk} visible={mixing} available={available}/>;
   if(host)return <div className="w-full">
-    <p>O realizador pode mudar a imagem, os grafismos e o som dos vídeos. Só tu podes iniciar e guardar a gravação.</p>
+    {link}
+    <p>O realizador pode mudar a imagem, os grafismos e a mistura de vozes e multimédia da gravação. Só tu podes iniciar e guardar a gravação.</p>
     <label><input type="checkbox" checked={feedback} onChange={e=>setFeedback(e.target.checked)}/> Enviar ao realizador uma prévia do programa gravado a cada segundo</label>
     <p role="status">{message}</p>
   </div>;
   return <section className="oj-desk w-full">
+    {link}
+    {!mixing&&<>
     {info?.video&&picture&&<figure><img alt="Programa recebido do anfitrião" src={picture}/><figcaption>Programa · prévia do computador</figcaption></figure>}
     {info?<ProductionControls panel={panel} info={info} sources={sources} busy={busy} uploaded={uploaded} submit={submit}/>:<p role="status">A sincronizar com o computador do anfitrião. Se demorar, confirma que ambos actualizaram a página antes da chamada.</p>}
     <p role="status" aria-live="polite">{message}</p>
+    </>}
   </section>;
 }
