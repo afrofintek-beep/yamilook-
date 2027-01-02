@@ -1,0 +1,4 @@
+# ONJANGO ReplayKit — isolated capture probe
+Issue #539. This is a compile-only first step, not a working screen-share extension. It receives only video samples, handles pause/resume/finish and discards all pixels. It is not registered, signed or shipped with YAMILOOK. No production permissions or credentials are changed.
+
+Next gate: create a signed Broadcast Upload Extension in an isolated pilot target, configure App Group and system picker, then validate actual sample delivery and orientation on a physical iPhone. Review native LiveKit transport and authorization before sending any frame. Verify existing WebView call continuity while backgrounded; if it cannot be maintained, plan native call ownership instead of a second microphone or duplicate identity. Android MediaProjection remains a separate implementation.
