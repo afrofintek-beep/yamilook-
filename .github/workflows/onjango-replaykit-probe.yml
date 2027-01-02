@@ -9,7 +9,7 @@ permissions:
 jobs:
   compile:
     runs-on: macos-26
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,3 +17,13 @@ jobs:
       - name: Typecheck isolated ReplayKit handler
         run: |
           xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" scripts/onjango-ios/SampleHandler.swift
+      - name: Generate isolated pilot project
+        run: |
+          brew install xcodegen
+          cd scripts/onjango-ios
+          xcodegen generate
+      - name: Build unsigned pilot and embedded broadcast extension
+        run: |
+          cd scripts/onjango-ios
+          xcodebuild -project OnjangoCapturePilot.xcodeproj -scheme OnjangoCapturePilot -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          test -d build/Build/Products/Debug-iphoneos/OnjangoCapturePilot.app/PlugIns/Broadcast.appex
