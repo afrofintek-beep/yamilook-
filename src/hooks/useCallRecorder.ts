@@ -1,5 +1,6 @@
 import { useRef, useCallback, useEffect } from "react";
 import { getSharedAudioContext } from "@/lib/audio-context";
+import { StudioMediaAudio, type StudioAudio } from "@/lib/studio-media-audio";
 import { CallRecordingInputs } from "@/lib/call-recording-inputs";
 
 // Records the whole call: composites every video tile onto a canvas and mixes
@@ -11,6 +12,7 @@ interface RecorderState {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   inputs: CallRecordingInputs;
+  mediaAudio: StudioMediaAudio;
   audioCtx: AudioContext;
   dest: MediaStreamAudioDestinationNode;
   recorder: MediaRecorder;
@@ -36,7 +38,7 @@ export function pickMimeType(audioOnly = false): string | undefined {
 }
 
 export function useCallRecorder(composition?: { current: {
-  portrait: boolean; draw: (ctx: CanvasRenderingContext2D, videos: HTMLVideoElement[]) => void;
+  portrait: boolean; audio?: StudioAudio | null; draw: (ctx: CanvasRenderingContext2D, videos: HTMLVideoElement[]) => void;
 } }) {
   const stateRef = useRef<RecorderState | null>(null);
   const stoppingRef = useRef<Promise<Blob | null> | null>(null);
@@ -46,6 +48,7 @@ export function useCallRecorder(composition?: { current: {
     if (stateRef.current || stoppingRef.current || typeof MediaRecorder === "undefined") return false;
     let allocatedStream: MediaStream | null = null;
     let allocatedInputs: CallRecordingInputs | null = null;
+    let allocatedMedia: StudioMediaAudio | null = null;
     try {
       const streams: MediaStream[] = [];
       if (localStream) streams.push(localStream);
@@ -66,6 +69,8 @@ export function useCallRecorder(composition?: { current: {
       const audioCtx = getSharedAudioContext();
       if (audioCtx.state !== "running") return false;
       const dest = audioCtx.createMediaStreamDestination();
+      const mediaAudio = new StudioMediaAudio(audioCtx,dest);
+      allocatedMedia=mediaAudio;
       const inputs = new CallRecordingInputs(audioCtx, dest, remoteStreams.keys());
       allocatedInputs = inputs;
       inputs.sync(localStream, remoteStreams, localScreen, remoteScreens);
@@ -76,6 +81,7 @@ export function useCallRecorder(composition?: { current: {
         if (layout) {
           const st = stateRef.current;
           if (st) st.raf = requestAnimationFrame(drawFrame);
+          mediaAudio.sync(st?.recorder.state === 'recording' ? layout.current.audio ?? null : null);
           layout.current.draw(ctx, active);
           return;
         }
@@ -126,10 +132,11 @@ export function useCallRecorder(composition?: { current: {
       // Short slices also make fragmented MP4 yield media beyond its initial header.
       recorder.start(1000);
 
-      stateRef.current = { canvas, ctx, inputs, audioCtx, dest, recorder, chunks, progressive: !!checkpoint, raf: 0, combined };
+      stateRef.current = { canvas, ctx, inputs, mediaAudio, audioCtx, dest, recorder, chunks, progressive: !!checkpoint, raf: 0, combined };
       stateRef.current.raf = requestAnimationFrame(drawFrame);
       return true;
     } catch (e) {
+      allocatedMedia?.dispose();
       allocatedInputs?.dispose();
       allocatedStream?.getTracks().forEach(t => t.stop());
       console.error("[rec] failed to start:", e);
@@ -150,6 +157,7 @@ export function useCallRecorder(composition?: { current: {
         finished = true;
         clearTimeout(timeout);
         cancelAnimationFrame(st.raf);
+        st.mediaAudio.dispose();
         st.inputs.dispose();
         st.combined.getTracks().forEach(t => t.stop());
         st.dest.disconnect(); // Shared call AudioContext must remain running.
@@ -178,7 +186,7 @@ export function useCallRecorder(composition?: { current: {
     const st = stateRef.current;
     if (!st) return false;
     try {
-      if (paused) st.recorder.pause(); else st.recorder.resume();
+      if (paused) { st.mediaAudio.dispose(); st.recorder.pause(); } else st.recorder.resume();
       return st.recorder.state === (paused ? "paused" : "recording");
     } catch { return false; }
   }, []);
