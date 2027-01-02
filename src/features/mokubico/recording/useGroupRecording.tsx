@@ -83,7 +83,6 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
   const bar = 'flex shrink-0 flex-wrap items-center justify-center gap-2 border-b p-2 text-xs';
   if (!view) {
     if (!host) return null;
-    const canShare = !!navigator.mediaDevices?.getDisplayMedia;
     const selected = mode === 'full' && !sharing ? 'video' : mode;
     return <div className={bar}>
       {saving ? <span role="status">{uiText("A guardar gravação…")}</span> :
@@ -112,14 +111,6 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
             } finally { setChoosing(false); }
           }}><span className="text-red-500">● </span>{uiText("Gravar")}</button>
         </>}
-      {(sharing || canShare) && <button className={button} disabled={choosing} onClick={async () => {
-        setChoosing(true);
-        try {
-          await room.localParticipant.setScreenShareEnabled(!sharing, { audio: false });
-          if (!sharing) setMode('full');
-        } catch { toast.info(uiText("A partilha de ecrã não foi iniciada ou foi interrompida.")); }
-        finally { setChoosing(false); }
-      }}>{sharing ? uiText("Parar partilha") : uiText("Partilhar ecrã")}</button>}
       {count < 2 && <span>{uiText("Podes gravar sozinho. Quando alguém entrar, a gravação pára para pedir autorização.")}</span>}
     </div>;
   }
@@ -145,9 +136,6 @@ export function useGroupRecording(room: Room | null, hostId: string, title: stri
       {host && <button className={button} onClick={() => control.current?.pause()}>
         {view.phase === 'paused' ? uiText("Retomar") : uiText("Pausar")}</button>}
     </>}
-    {host && sharing && <button className={button} onClick={() => {
-      void room.localParticipant.setScreenShareEnabled(false).catch(() => toast.error(uiText("Não foi possível parar a partilha.")));
-    }}>{uiText("Parar partilha")}</button>}
     <button className={button} onClick={() => control.current?.stop()}>
       {host ? pending ? uiText("Cancelar pedido") : uiText("Parar e guardar") :
         view.accepted ? uiText("Retirar autorização") : uiText("Recusar")}
