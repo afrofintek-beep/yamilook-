@@ -1,3 +1,4 @@
+import {studioPalette} from './studioPalette';
 import { type Frame } from './composition';
 import { editorialText } from './studioGraphics';
 export type MediaLayout='split'|'pip'|'full';
@@ -21,7 +22,7 @@ export function drawScene(ctx:CanvasRenderingContext2D,scene:ProgramScene,title:
   const {width:w,height:h}=ctx.canvas;
   ctx.save();
   try{
-    ctx.fillStyle='#103e36';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle=studioPalette.background;ctx.fillRect(0,0,w,h);
     if(scene==='media'){
       const el=asset?.element;
       const sw=el instanceof HTMLVideoElement?el.videoWidth:el instanceof HTMLImageElement?el.naturalWidth:0;
@@ -32,11 +33,11 @@ export function drawScene(ctx:CanvasRenderingContext2D,scene:ProgramScene,title:
       ctx.drawImage(el,box.x+(box.w-sw*scale)/2,box.y+(box.h-sh*scale)/2,sw*scale,sh*scale);
     }else{
       const u=Math.min(w,h);
-      ctx.fillStyle='#e8c77c';ctx.fillRect(w*.12,h*.35,w*.76,Math.max(2,u*.006));
+      ctx.fillStyle=studioPalette.gold;ctx.fillRect(w*.12,h*.35,w*.76,Math.max(2,u*.006));
       ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.font='600 '+Math.max(8,Math.round(u*.045))+'px sans-serif';
       ctx.fillText('ONJANGO STUDIO',w/2,h*.27,w*.85);
-      ctx.fillStyle='#fff7e9';ctx.font='600 '+Math.max(10,Math.round(u*.065))+'px sans-serif';
+      ctx.fillStyle=studioPalette.text;ctx.font='600 '+Math.max(10,Math.round(u*.065))+'px sans-serif';
       ctx.fillText(editorialText(title)||'ONJANGO STUDIO',w/2,h*.48,w*.85);
       ctx.font='400 '+Math.max(8,Math.round(u*.035))+'px sans-serif';
       ctx.fillText(scene==='opening'?opening:closing,w/2,h*.65,w*.85);

@@ -15,7 +15,7 @@
 .oj-info{padding:.4em 1vw;flex:none}
 .oj-info b{font-size:1.25em;max-width:48%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .oj-info span,.oj time,.oj>small,.oj>p{color:#c3c3ca;font-size:.91em;text-align:center}
-.oj-info span:first-letter{color:#69dcb1}
+.oj-info span:first-letter{color:var(--gold)}
 .oj time{font-variant-numeric:tabular-nums}
 .oj-record{max-height:24dvh;overflow:auto;flex:none}
 .oj-record>div{border:0;padding:.25rem;gap:.6rem}

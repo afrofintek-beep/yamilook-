@@ -1,3 +1,4 @@
+import {studioPalette} from './studioPalette';
 import type { Frame } from './composition';
 
 export function editorialText(value: string, max = 80) {
@@ -17,11 +18,11 @@ export function drawStudioLabel(ctx: CanvasRenderingContext2D, frame: Frame, nam
   const w = frame.w-2*pad;
   ctx.save();
   try {
-    ctx.fillStyle = 'rgba(16,62,54,.94)';
+    ctx.fillStyle = studioPalette.overlay;
     ctx.fillRect(x,y,w,h);
-    ctx.fillStyle = '#e8c77c';
+    ctx.fillStyle = studioPalette.gold;
     ctx.fillRect(x,y,Math.max(2,pad*.4),h);
-    ctx.fillStyle = '#fff7e9';
+    ctx.fillStyle = studioPalette.text;
     ctx.font = '600 '+size+'px sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -39,13 +40,13 @@ export function drawStudioTitle(ctx: CanvasRenderingContext2D, title: string, ri
   ctx.save();
   try {
     if(right)ctx.translate(w-width-2*pad,0);
-    ctx.fillStyle='rgba(16,62,54,.94)';
+    ctx.fillStyle=studioPalette.overlay;
     ctx.fillRect(pad,pad,width,size*2+pad);
-    ctx.fillStyle='#e8c77c';
+    ctx.fillStyle=studioPalette.gold;
     ctx.font='600 '+size+'px sans-serif';
     ctx.textAlign='left';ctx.textBaseline='middle';
     ctx.fillText('ONJANGO STUDIO',pad*2,pad+size*.65,width-pad*2);
-    ctx.fillStyle='#fff7e9';
+    ctx.fillStyle=studioPalette.text;
     ctx.fillText(label,pad*2,pad+size*1.65,width-pad*2);
   } finally { ctx.restore(); }
 }
@@ -59,9 +60,9 @@ export function drawGraphics(ctx:CanvasRenderingContext2D,g:Graphics,now=Date.no
   ctx.font='600 '+size+'px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
   function line(value:string,x:number,y:number,width:number){
    const label=editorialText(value,160);if(!label)return;
-   ctx.fillStyle='#16161a';ctx.fillRect(x,y,width,size*1.8);
-   ctx.fillStyle='#eac34d';ctx.fillRect(x,y,Math.max(2,pad*.16),size*1.8);
-   ctx.fillStyle='#fff';ctx.fillText(label,x+pad,y+size*.9,width-pad*2);
+   ctx.fillStyle=studioPalette.panel;ctx.fillRect(x,y,width,size*1.8);
+   ctx.fillStyle=studioPalette.gold;ctx.fillRect(x,y,Math.max(2,pad*.16),size*1.8);
+   ctx.fillStyle=studioPalette.text;ctx.fillText(label,x+pad,y+size*.9,width-pad*2);
   }
   const left=g.side==='left', start=left?w*.45-pad:pad;
   if(g.title)drawStudioTitle(ctx,g.title,left);
@@ -70,6 +71,6 @@ export function drawGraphics(ctx:CanvasRenderingContext2D,g:Graphics,now=Date.no
   line(g.sponsor,pad,h-size*3-pad,w*.55);
   if(g.recording||g.clock)line([g.recording?'● A GRAVAR':'',g.clock?new Date(now).toLocaleString('pt-PT',{timeZone:'Africa/Luanda'}):''].filter(Boolean).join(' · '),start,pad+size*4+pad,w*.55);
   const ticker=editorialText(g.ticker,160);
-  if(ticker){const y=h-size*1.8;ctx.fillStyle='#16161a';ctx.fillRect(0,y,w,size*1.8);ctx.fillStyle='#fff';const tw=ctx.measureText(ticker).width;ctx.fillText(ticker,w-(now/25%(w+tw)),y+size*.9);}
+  if(ticker){const y=h-size*1.8;ctx.fillStyle=studioPalette.panel;ctx.fillRect(0,y,w,size*1.8);ctx.fillStyle=studioPalette.text;const tw=ctx.measureText(ticker).width;ctx.fillText(ticker,w-(now/25%(w+tw)),y+size*.9);}
  }finally{ctx.restore();}
 }

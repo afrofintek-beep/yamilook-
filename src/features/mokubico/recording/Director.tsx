@@ -1,3 +1,4 @@
+import {studioPalette} from './studioPalette';
 import {BrandEditor} from './BrandEditor';
 import type { StudioAudio } from '@/lib/studio-media-audio';
 import { useEffect, useRef, useState } from 'react';
@@ -154,7 +155,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           const boxes=mediaFrames(ctx.canvas.width,ctx.canvas.height,layout,!!camera);
           if(drawScene(ctx,selected,programTitle,asset,uiText("Obrigado pela participação"),uiText("Bem-vindos"),selected==='media'?boxes.media:undefined)){
             if(selected==='media'&&camera&&boxes.camera){
-              ctx.fillStyle='#101319';ctx.fillRect(boxes.camera.x,boxes.camera.y,boxes.camera.w,boxes.camera.h);
+              ctx.fillStyle=studioPalette.background;ctx.fillRect(boxes.camera.x,boxes.camera.y,boxes.camera.w,boxes.camera.h);
               paint(ctx,camera.video,boxes.camera,true);
               if(showNames){const participant=room?.localParticipant.identity===camera.person?room.localParticipant:room?.remoteParticipants.get(camera.person);drawStudioLabel(ctx,boxes.camera,participant?.name||'',graphics);}
             }
@@ -165,7 +166,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       }
       const ordered = arrange(active, settings, speaker.current.id);
       const {width:w,height:h} = ctx.canvas;
-      ctx.fillStyle = '#101319';
+      ctx.fillStyle = studioPalette.background;
       ctx.fillRect(0,0,w,h);
       const boxes = frames(ordered.length,w,h,settings.shot !== 'gallery' || !!ordered[0]?.screen);
       ordered.forEach((item,i) => {
@@ -179,7 +180,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       });
       if(studio) {try{drawGraphics(ctx,graphics);}catch{/* optional graphics */}}
       if (!ordered.length) {
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = studioPalette.text;
         ctx.font = Math.max(10, Math.round(w * 0.035)) + 'px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(uiText("Sem imagem disponível"), w/2,h/2);

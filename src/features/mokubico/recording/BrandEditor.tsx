@@ -1,3 +1,4 @@
+import {studioPalette} from './studioPalette';
 import {useRef,useEffect,useState} from 'react';
 import {drawRecordingLogo} from './recordingLogo';
 import {drawGraphics,drawStudioLabel,type Graphics} from './studioGraphics';
@@ -21,7 +22,7 @@ export function BrandEditor({value,edit,portrait,logo}:Props){
     if(!el||!ctx)return;
     function paintPreview(){
       if(!el||!ctx)return;
-      ctx.fillStyle='#30333b';
+      ctx.fillStyle=studioPalette.panel;
       ctx.fillRect(0,0,el.width,el.height);
       if(value.names)drawStudioLabel(ctx,{x:0,y:0,w:el.width,h:el.height},'Participante',value);
       drawGraphics(ctx,value);
