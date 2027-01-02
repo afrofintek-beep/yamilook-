@@ -52,6 +52,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
   const shares = room.connected ? room.peers.filter(peer => peer.screenTrack) : [];
   const sharing = shares.some(peer => peer.id === room.selfId);
   const canShare = !!navigator.mediaDevices?.getDisplayMedia;
+  const pilotAllowed = room.screenShareAllowed === true;
   const finishRecording = useRef<(() => Promise<void>) | null>(null);
   const recording = useGroupRecording(conversa?.status === 'live' ? room.liveRoom : null,
     conversa?.host_id ?? '', conversa?.title ?? 'MOKUBICO', room.peers.length, shares.length > 0, finishRecording);
@@ -141,7 +142,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
   if (minimized && directBusy) return null;
   if (minimized) return <aside className="fixed right-3 top-[max(1rem,env(safe-area-inset-top))] z-[80] max-h-[80dvh] overflow-y-auto max-w-48 rounded-xl border bg-background p-2 shadow-lg">
     {recording}
-    {shares[0]?.screenTrack ? <VideoTrack track={shares[0].screenTrack} muted className="h-24 w-full rounded-lg bg-black object-contain" /> :
+    {pilotAllowed && shares[0]?.screenTrack ? <VideoTrack track={shares[0].screenTrack} muted className="h-24 w-full rounded-lg bg-black object-contain" /> :
       remotePreview?.videoTrack && <VideoTrack track={remotePreview.videoTrack} muted className="h-24 w-full rounded-lg object-cover" />}
     <button className="block p-2"
     onClick={() => navigate(`/mokubico/conversa/${id}`)}>{conversa?.title} · {uiText("Voltar à chamada")}</button>
@@ -216,7 +217,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
           <p role="status" className="shrink-0 border-b border-border/50 p-4 text-center text-xs text-destructive">{room.error}</p>
         ) : (
           <MokubicoParticipants
-            peers={room.connected ? room.peers : []}
+            peers={room.connected ? room.peers.map(peer => pilotAllowed ? peer : {...peer, screenTrack: undefined}) : []}
             selfId={room.selfId}
             avatars={room.avatars}
             connecting={room.connecting}
@@ -286,7 +287,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
               >
                 {room.camOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
               </Button>
-              <Button type="button" size="icon" variant={sharing ? 'default' : 'secondary'}
+              {(pilotAllowed || sharing) && <Button type="button" size="icon" variant={sharing ? 'default' : 'secondary'}
                 className="rounded-full h-11 w-11 shrink-0"
                 onClick={room.toggleScreenShare}
                 disabled={!room.connected || room.shareBusy || (!sharing && !canShare)}
@@ -294,7 +295,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
                 aria-label={sharing ? uiText("Parar partilha") : uiText("Partilhar ecrã")}
                 title={!sharing && !canShare ? uiText("Partilha de ecrã não suportada neste navegador") : sharing ? uiText("Parar partilha") : uiText("Partilhar ecrã")}>
                 {room.shareBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : sharing ? <MonitorOff className="h-5 w-5" /> : <MonitorUp className="h-5 w-5" />}
-              </Button>
+              </Button>}
               {room.camOn && <Button type="button" size="icon" variant="secondary"
                 className="rounded-full h-11 w-11 shrink-0" onClick={room.flipCamera}
                 disabled={!room.connected || room.cameraBusy}
@@ -311,7 +312,7 @@ export default function MokubicoConversa({ id, minimized, acceptedSalaInvite, on
             >
               <Lock className="h-4 w-4" />{uiText(" Pro")}</button>
           )}
-          {media && room.connected && !canShare && !sharing && <span className="text-xs text-muted-foreground">{uiText("Partilha de ecrã não suportada neste navegador")}</span>}
+          {media && room.connected && pilotAllowed && !canShare && !sharing && <span className="text-xs text-muted-foreground">{uiText("Partilha de ecrã não suportada neste navegador")}</span>}
           {!showExpanded && (
             <div className="order-first flex w-full min-w-0 items-center gap-2 sm:order-none sm:w-auto sm:flex-1">
               <EmojiInput wrapperClassName="flex-1"

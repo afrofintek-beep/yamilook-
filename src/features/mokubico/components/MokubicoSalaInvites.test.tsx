@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fixture = vi.hoisted(() => ({
   userId: 'host',
+  screenShareAllowed: true,
   room: {
     title: 'Grupo de estudo', space: 'sala', host_id: 'host', livekit_room_name: 'mok-estudo',
     status: 'live', media_enabled: true,
@@ -59,7 +60,7 @@ vi.mock('@/components/calls/AudioInterruption', () => ({ AudioInterruption: () =
 vi.mock('../hooks/useMokubicoRoom', () => ({
   useMokubicoRoom: () => ({
     connect: fixture.connect, leave: fixture.leave, micOn: true, camOn: false,
-    toggleScreenShare: fixture.toggleScreenShare, shareBusy: false,
+    toggleScreenShare: fixture.toggleScreenShare, shareBusy: false, screenShareAllowed: fixture.screenShareAllowed,
     connected: true, peers: [], messages: [], reads: {}, avatars: {}, selfId: fixture.userId,
   }),
 }));
@@ -81,6 +82,7 @@ function RoomFromRoute() {
 beforeEach(() => {
   vi.clearAllMocks();
   fixture.userId = 'host';
+  fixture.screenShareAllowed = true;
   fixture.room.status = 'live';
   fixture.unread = [];
   fixture.toast.mockReturnValue('notice');
@@ -167,4 +169,12 @@ it('allows an authorized non-host to start screen sharing without leaving the ro
     if (original) Object.defineProperty(navigator, 'mediaDevices', original);
     else Reflect.deleteProperty(navigator, 'mediaDevices');
   }
+});
+
+ it('hides screen sharing for a normal account while preserving the call', async () => {
+  fixture.userId = 'new'; fixture.screenShareAllowed = false;
+  render(<QueryClientProvider client={queryClient}><MemoryRouter><RoomFromRoute /></MemoryRouter></QueryClientProvider>);
+  await screen.findByRole('button', {name:'Desligar microfone'});
+  expect(screen.queryByRole('button', {name:'Partilhar ecrã'})).toBeNull();
+  expect(fixture.leave).not.toHaveBeenCalled();
 });
