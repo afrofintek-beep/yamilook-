@@ -103,7 +103,7 @@ test('iPhone mixes individual voices and multimedia without changing call audio'
   await phone.getByRole('button',{name:'Silenciar na mistura · Tu'}).click();
   await expect(phone.getByRole('button',{name:'Incluir na mistura · Tu'})).toBeVisible();
   // Read the rendered output of the host graph, not the phone slider.
-  const result=await page.evaluate(()=> (window as any).renderMix());
+  const result=await page.evaluate(()=> (window as typeof window & {renderMix:()=>Promise<number[]>}).renderMix());
   expect(result[0]).toBeCloseTo(.396,3);
   expect(result[1]).toBeCloseTo(0,3);
   expect(result[2]).toBeCloseTo(.1,3);
@@ -115,4 +115,45 @@ test('iPhone mixes individual voices and multimedia without changing call audio'
   await pc.getByRole('button',{name:'Revogar'}).click();
   await desktop(false);
   await expect(phone.getByRole('slider')).toHaveCount(0);
+});
+
+test('mobile host can replace or remove a prepared item without changing the recording',async({page})=>{
+  await loadStudio(page);
+  await page.setViewportSize({width:402,height:874});
+  await page.evaluate(()=>document.body.classList.add('pc'));
+  const host=page.locator('#pc');
+  const button=(name:string)=>host.getByRole('button',{name,exact:true});
+  const open=()=>button('Multimédia').click();
+  const png=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
+  const pick=async(name:string,buffer=Buffer.from(png,'base64'))=>{
+    await expect(button('Escolher ficheiro')).toBeDisabled();
+    await host.getByLabel(/Tenho autorização/).check();
+    const next=page.waitForEvent('filechooser');
+    await button('Escolher ficheiro').click();
+    await (await next).setFiles({name,mimeType:'image/png',buffer});
+  };
+  await open();
+  await pick('original.png');
+  await expect(host.getByText(/original.png/)).toBeVisible();
+  await button('Fechar painel').click();
+  await open();
+  await button('Trocar ficheiro').click();
+  await pick('invalida.png',Buffer.from('not an image'));
+  await expect(host.getByText('Não foi possível abrir o conteúdo')).toBeVisible();
+  await expect(host.getByText(/original.png/)).toBeVisible();
+  await button('Trocar ficheiro').click();
+  await pick('segunda.png');
+  await expect(host.getByText(/segunda.png/)).toBeVisible();
+  await expect(host.getByText(/original.png/)).toHaveCount(0);
+  await button('Aplicar cena ao programa').click();
+  await expect(page.locator('body')).toHaveAttribute('data-scene','media');
+  await expect(button('Remover da pré-visualização')).toHaveCount(0);
+  await button('Voltar às câmaras').click();
+  await button('Remover da pré-visualização').click();
+  await expect(host.getByAltText('Conteúdo preparado')).toHaveCount(0);
+  await expect(host.getByLabel('Próxima cena')).toHaveValue('cameras');
+  await expect(page.locator('body')).toHaveAttribute('data-scene','cameras');
+  await expect(button('Desligar microfone')).toBeVisible();
+  await pick('segunda.png');
+  await expect(host.getByText(/segunda.png/)).toBeVisible();
 });
