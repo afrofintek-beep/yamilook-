@@ -1,10 +1,22 @@
+import { type Frame } from './composition';
 import { editorialText } from './studioGraphics';
+export type MediaLayout='split'|'pip'|'full';
+export function mediaFrames(w:number,h:number,layout:MediaLayout,hasCamera:boolean):{media:Frame;camera:Frame|null}{
+ const full={x:0,y:0,w,h};
+ if(!hasCamera||layout==='full')return {media:full,camera:null};
+ if(layout==='pip'){
+  const cw=Math.round(w*.32),ch=Math.round(h*.28),pad=Math.round(Math.min(w,h)*.035);
+  return {media:full,camera:{x:w-cw-pad,y:h-ch-pad,w:cw,h:ch}};
+ }
+ if(h>w){const main=Math.round(h*.62);return {media:{x:0,y:0,w,h:main},camera:{x:0,y:main,w,h:h-main}};}
+ const main=Math.round(w*.68);return {media:{x:0,y:0,w:main,h},camera:{x:main,y:0,w:w-main,h}};
+}
 export type ProgramScene='cameras'|'opening'|'closing'|'media';
 export type VisualAsset={url:string;kind:'image'|'video';element:HTMLImageElement|HTMLVideoElement};
 export function validVisual(file:Pick<File,'type'|'size'>){
   return file.size>0 && file.size<=50*1024*1024 && ['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(file.type);
 }
-export function drawScene(ctx:CanvasRenderingContext2D,scene:ProgramScene,title:string,asset:VisualAsset|null,closing:string,opening:string){
+export function drawScene(ctx:CanvasRenderingContext2D,scene:ProgramScene,title:string,asset:VisualAsset|null,closing:string,opening:string,frame?:Frame){
   if(scene==='cameras')return false;
   const {width:w,height:h}=ctx.canvas;
   ctx.save();
@@ -15,8 +27,9 @@ export function drawScene(ctx:CanvasRenderingContext2D,scene:ProgramScene,title:
       const sw=el instanceof HTMLVideoElement?el.videoWidth:el instanceof HTMLImageElement?el.naturalWidth:0;
       const sh=el instanceof HTMLVideoElement?el.videoHeight:el instanceof HTMLImageElement?el.naturalHeight:0;
       if(!el||!sw||!sh)return false;
-      const scale=Math.min(w/sw,h/sh);
-      ctx.drawImage(el,(w-sw*scale)/2,(h-sh*scale)/2,sw*scale,sh*scale);
+      const box=frame??{x:0,y:0,w,h};
+      const scale=Math.min(box.w/sw,box.h/sh);
+      ctx.drawImage(el,box.x+(box.w-sw*scale)/2,box.y+(box.h-sh*scale)/2,sw*scale,sh*scale);
     }else{
       const u=Math.min(w,h);
       ctx.fillStyle='#e8c77c';ctx.fillRect(w*.12,h*.35,w*.76,Math.max(2,u*.006));
