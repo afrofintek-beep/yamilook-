@@ -92,6 +92,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
   useEffect(() => { setPending(null); }, [room, live]);
   const [tracks, setTracks] = useState(new Map<MediaStreamTrack, Source>());
   const preview = useRef<HTMLCanvasElement>(null);
+  const programMonitor = useRef<HTMLCanvasElement>(null);
   const nextPreview = useRef<HTMLCanvasElement>(null);
   const lastPreview = useRef(0);
   const logo = useRef<HTMLImageElement | null>(null);
@@ -188,6 +189,8 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       if (now-lastPreview.current > 200) {
         lastPreview.current = now;
         try {
+          const monitor=programMonitor.current;
+          if(monitor)monitor.getContext('2d')?.drawImage(ctx.canvas,0,0,monitor.width,monitor.height);
           const small = preview.current;
           if (small) small.getContext('2d')?.drawImage(ctx.canvas,0,0,small.width,small.height);
           const next = nextPreview.current?.getContext('2d');
@@ -302,7 +305,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
       </div>}
     </>;
   }
-  return { composition, controls, studio, settings, speaker, sources:[...tracks.values()],
+  return { composition, controls, programMonitor, studio, settings, speaker, sources:[...tracks.values()],
     applyRemote: (shot: Pick<Settings,'shot'|'focus'|'solo'>) => {
       if(!studio)return;
       set(s => ({...s,...shot})); setPending(null);
