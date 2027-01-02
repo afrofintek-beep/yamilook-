@@ -4,7 +4,10 @@ export function editorialText(value: string, max = 80) {
   return Array.from(value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0,max).join('');
 }
 
-export function drawStudioLabel(ctx: CanvasRenderingContext2D, frame: Frame, name: string) {
+export function drawStudioLabel(ctx: CanvasRenderingContext2D, frame: Frame, name: string, graphics?: Graphics) {
+  const unit=Math.min(ctx.canvas.width,ctx.canvas.height);
+  const inset=graphics?.caption ? .18:graphics?.sponsor ? .13:graphics?.ticker ? .055:0;
+  frame={...frame,h:Math.min(frame.h,ctx.canvas.height-unit*inset-frame.y)};
   const label = editorialText(name);
   if (!label || frame.w < 45 || frame.h < 35) return;
   const size = Math.max(7, Math.round(Math.min(frame.w*.065,frame.h*.10,ctx.canvas.width*.025)));
@@ -26,7 +29,7 @@ export function drawStudioLabel(ctx: CanvasRenderingContext2D, frame: Frame, nam
   } finally { ctx.restore(); }
 }
 
-export function drawStudioTitle(ctx: CanvasRenderingContext2D, title: string) {
+export function drawStudioTitle(ctx: CanvasRenderingContext2D, title: string, right=false) {
   const label = editorialText(title);
   if (!label) return;
   const {width:w,height:h}=ctx.canvas;
@@ -35,6 +38,7 @@ export function drawStudioTitle(ctx: CanvasRenderingContext2D, title: string) {
   const width=Math.round(w*.55);
   ctx.save();
   try {
+    if(right)ctx.translate(w-width-2*pad,0);
     ctx.fillStyle='rgba(16,62,54,.94)';
     ctx.fillRect(pad,pad,width,size*2+pad);
     ctx.fillStyle='#e8c77c';
@@ -46,7 +50,7 @@ export function drawStudioTitle(ctx: CanvasRenderingContext2D, title: string) {
   } finally { ctx.restore(); }
 }
 
-export type Graphics = {title:string;subtitle:string;names:boolean;caption:string;ticker:string;sponsor:string;clock:boolean;recording:boolean};
+export type Graphics = import('./recordingLogo').Branding & {title:string;subtitle:string;names:boolean;caption:string;ticker:string;sponsor:string;clock:boolean;recording:boolean};
 export const emptyGraphics:Graphics={title:'',subtitle:'',names:false,caption:'',ticker:'',sponsor:'',clock:false,recording:false};
 export function drawGraphics(ctx:CanvasRenderingContext2D,g:Graphics,now=Date.now()){
  const {width:w,height:h}=ctx.canvas,u=Math.min(w,h),pad=Math.round(u*.035),size=Math.max(8,Math.round(u*.026));
@@ -59,11 +63,12 @@ export function drawGraphics(ctx:CanvasRenderingContext2D,g:Graphics,now=Date.no
    ctx.fillStyle='#eac34d';ctx.fillRect(x,y,Math.max(2,pad*.16),size*1.8);
    ctx.fillStyle='#fff';ctx.fillText(label,x+pad,y+size*.9,width-pad*2);
   }
-  if(g.title)drawStudioTitle(ctx,g.title);
-  line(g.subtitle,pad,pad+size*2+pad,w*.55);
+  const left=g.side==='left', start=left?w*.45-pad:pad;
+  if(g.title)drawStudioTitle(ctx,g.title,left);
+  line(g.subtitle,start,pad+size*2+pad,w*.55);
   line(g.caption,pad,h-size*5-pad,w-2*pad);
   line(g.sponsor,pad,h-size*3-pad,w*.55);
-  if(g.recording||g.clock)line([g.recording?'● A GRAVAR':'',g.clock?new Date(now).toLocaleString('pt-PT',{timeZone:'Africa/Luanda'}):''].filter(Boolean).join(' · '),pad,pad+size*4+pad,w-2*pad);
+  if(g.recording||g.clock)line([g.recording?'● A GRAVAR':'',g.clock?new Date(now).toLocaleString('pt-PT',{timeZone:'Africa/Luanda'}):''].filter(Boolean).join(' · '),start,pad+size*4+pad,w*.55);
   const ticker=editorialText(g.ticker,160);
   if(ticker){const y=h-size*1.8;ctx.fillStyle='#16161a';ctx.fillRect(0,y,w,size*1.8);ctx.fillStyle='#fff';const tw=ctx.measureText(ticker).width;ctx.fillText(ticker,w-(now/25%(w+tw)),y+size*.9);}
  }finally{ctx.restore();}
