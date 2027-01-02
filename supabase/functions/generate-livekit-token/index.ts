@@ -19,6 +19,7 @@ interface VideoGrant {
   room?: string;
   roomJoin?: boolean;
   canPublish?: boolean;
+  canPublishSources?: string[];
   canSubscribe?: boolean;
   canPublishData?: boolean;
   roomCreate?: boolean;
@@ -206,6 +207,26 @@ serve(async (req) => {
     // broadcasts stay host-only.
     const canPublish = isCall ? true : isMokubico ? access.media_enabled === true : dbIsHost;
 
+    // Restricted pilot: ordinary MOKUBICO audio/video stays available.
+    // Missing entitlement table, invalid session or lookup failure denies screen publishing.
+    let screenShareAllowed = false;
+    if (isMokubico && canPublish) {
+      try {
+        const session = await supabase.rpc('account_current_session_id');
+        if (!session.error && session.data) {
+          const role = await supabase.rpc('has_role', {_user_id:userId, _role:'admin'});
+          if (!role.error && role.data === true) screenShareAllowed = true;
+          else if (!role.error) {
+            const grant = await supabase.from('studio_access').select('state,plan,expires_at')
+              .eq('user_id',userId).maybeSingle();
+            screenShareAllowed = !grant.error && grant.data?.state === 'approved' &&
+              ['trial','courtesy'].includes(grant.data.plan) &&
+              Date.parse(grant.data.expires_at) > Date.now();
+          }
+        }
+      } catch { screenShareAllowed = false; }
+    }
+
     // Create grants based on role
     const grants: ClaimGrants = {
       identity: secureIdentity,
@@ -215,6 +236,7 @@ serve(async (req) => {
         roomJoin: true,
         canPublish, // conversa: everyone talks; live: host only
         canSubscribe: true, // Everyone allowed in can subscribe/hear
+        ...(isMokubico && canPublish ? {canPublishSources: screenShareAllowed ? ['camera','microphone','screen_share'] : ['camera','microphone']} : {}),
         canPublishData: true, // Everyone allowed in can send chat messages
         roomCreate: dbIsHost, // Only the real host can create rooms
       },
@@ -229,6 +251,7 @@ serve(async (req) => {
         token: livekitToken, 
         url: LIVEKIT_URL,
         roomName: sanitizedRoomName,
+        screenShareAllowed,
         isHost
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
