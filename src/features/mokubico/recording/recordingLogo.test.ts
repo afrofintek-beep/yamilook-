@@ -9,6 +9,7 @@ it.each([[720,1280],[1280,720]])('keeps complete logos inside %i × %i', (width,
     const ctx=c as unknown as CanvasRenderingContext2D;
     drawRecordingLogo(ctx,image,{side,scale,badge});
     expect(c.drawImage).toHaveBeenCalledTimes(2);
+    expect(c.fillRect).not.toHaveBeenCalled();
     for(const call of c.drawImage.mock.calls){
       expect(call).toHaveLength(5);
       const [src,x,y,w,h]=call;
@@ -21,6 +22,7 @@ it.each([[720,1280],[1280,720]])('keeps complete logos inside %i × %i', (width,
     }
     expect(c.restore).toHaveBeenCalledOnce();
     drawRecordingLogo(ctx,null);
+    expect(c.fillRect).not.toHaveBeenCalled();
     expect(c.fillText).toHaveBeenCalledWith('yamilook',expect.any(Number),expect.any(Number),230);
   }
 });
