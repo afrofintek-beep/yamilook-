@@ -1,0 +1,19 @@
+name: ONJANGO ReplayKit compile probe
+on:
+  pull_request:
+    paths:
+      - 'scripts/onjango-ios/**'
+      - '.github/workflows/onjango-replaykit-probe.yml'
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Typecheck isolated ReplayKit handler
+        run: |
+          xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios16.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" scripts/onjango-ios/SampleHandler.swift
