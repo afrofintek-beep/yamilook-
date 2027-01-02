@@ -1,3 +1,5 @@
+import { supabase } from '@/integrations/supabase/client';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { RoomEvent, type Room, type RemoteParticipant } from 'livekit-client';
 import { uiText } from '@/i18n/ui-copy';
@@ -8,11 +10,21 @@ import { BackstagePanel, type BackstageLine } from './BackstagePanel';
 import { readBackstage, cleanBackstage, type BackstageKind } from './backstageProtocol';
 
 const topic='mokubico.studio.director.v1';
-// Explicit opt-in for isolated test builds until server authorization is ready.
-const backstagePilot=import.meta.env.VITE_STUDIO_BACKSTAGE_PILOT==='true';
+const backstagePilot=import.meta.env.VITE_STUDIO_BACKSTAGE_PILOT!=='false';
 type Lease={token:string;expires:number};
 export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speaker}:{room:Room;hostId:string;enabled:boolean;sources:Source[];apply:(shot:RemoteShot)=>void;settings:Settings;speaker:{current:{id:string}}}) {
   const host=room.localParticipant.identity===hostId;
+  const crew = useQuery({
+    queryKey:['onjango-crew',room.name,room.localParticipant.identity],
+    queryFn:async () => {
+      const {data,error}=await supabase.rpc('onjango_crew_v2' as never,{room_name:room.name} as never);
+      if(error || !Array.isArray(data)) throw new Error('crew unavailable');
+      return data as string[];
+    }, refetchInterval:10000, gcTime:0, retry:false
+  });
+  const ids = useRef<string[]>([]);
+  ids.current = crew.isError ? [] : crew.data ?? [];
+  const eligible = (peer:RemoteParticipant) => ids.current.includes(peer.identity);
   const [selected,setSelected]=useState('');
   const [assigned,setAssigned]=useState('');
   const [lease,setLease]=useState<Lease|null>(null);
@@ -39,7 +51,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
   useEffect(()=>{
     function reset(){revoke();remote.current=null;setLease(null);setProgram(null);setStatus('');}
     function receive(data:Uint8Array,peer?:RemoteParticipant,_kind?:unknown,channel?:string){
-      if(channel!==topic || !peer || data.length>4096 || room.state!=='connected' || room.remoteParticipants.get(peer.identity)?.sid!==peer.sid) return;
+      if(channel!==topic || !peer || !eligible(peer) || data.length>4096 || room.state!=='connected' || room.remoteParticipants.get(peer.identity)?.sid!==peer.sid) return;
       let m;try{m=JSON.parse(new TextDecoder().decode(data));}catch{return;}
       if(!m || typeof m!=='object')return;
       if(m.type==='backstage'){
@@ -78,11 +90,11 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     const timer=setInterval(()=>{
       const now=Date.now();setClock(now);
       const g=grant.current;
-      if(g && g.expires<=now)revoke();
+      if(g && (!ids.current.includes(g.peer) || g.expires<=now))revoke();
       else if(host && g && latest.current.enabled && room.state==='connected' && room.remoteParticipants.get(g.peer)?.sid===g.sid){
         void send(g.peer,{type:'state',token:g.token,...latest.current.settings,speaker:latest.current.speaker.current.id}).catch(()=>{});
       }
-      if(remote.current && remote.current.expires<=now){remote.current=null;setLease(null);setProgram(null);clearBackstage();}
+      if(remote.current && (!ids.current.includes(hostId) || remote.current.expires<=now)){remote.current=null;setLease(null);setProgram(null);clearBackstage();}
     },1000);
     room.on(RoomEvent.DataReceived,receive);
     const boundaries=[RoomEvent.ParticipantConnected,RoomEvent.ParticipantDisconnected,RoomEvent.Reconnecting,RoomEvent.Disconnected] as const;
@@ -92,7 +104,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
   useEffect(()=>{if(!enabled && host)revoke();},[enabled,host]);
   async function nominate(){
     if(!host || !enabled || room.state!=='connected')return;
-    const peer=room.remoteParticipants.get(selected);if(!peer)return;
+    const peer=room.remoteParticipants.get(selected);if(!peer || !eligible(peer))return;
     revoke();
     const g={peer:peer.identity,sid:peer.sid,token:crypto.randomUUID(),expires:Date.now()+45*60000,seq:0};
     grant.current=g;setAssigned(peer.name||uiText("Participante"));
@@ -109,7 +121,7 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     const g=grant.current,l=remote.current,now=Date.now();
     const active=host?g:l;
     const to=host?g?.peer:hostId;
-    if(!backstagePilot||room.localParticipant.isScreenShareEnabled||!active||!to||active.expires<=now||room.state!=='connected'||(host&&(!latest.current.enabled||kind!=='chat'||room.remoteParticipants.get(to)?.sid!==g?.sid)))return false;
+    if(!to||!ids.current.includes(to)||!backstagePilot||room.localParticipant.isScreenShareEnabled||!active||active.expires<=now||room.state!=='connected'||(host&&(!latest.current.enabled||kind!=='chat'||room.remoteParticipants.get(to)?.sid!==g?.sid)))return false;
     const msg={type:'backstage',token:active.token,seq:++backSeq.current,kind,text:cleanBackstage(text)};
     if(!readBackstage(msg,active.token,0,!host))return false;
     try{await send(to,msg);
@@ -119,17 +131,19 @@ export function RemoteDirector({room,hostId,enabled,sources,apply,settings,speak
     }catch{return false;}
   }
   const css='min-h-11 rounded-lg bg-background p-2 text-foreground max-w-full';
+  if(crew.isError) return <p role="alert">Não foi possível validar a equipa.</p>;
+  if(!ids.current.includes(hostId)) return <p>Os bastidores requerem uma Sala com anfitrião autorizado.</p>;
   if(host) return enabled?<section className="flex w-full flex-wrap items-center gap-2">
     <strong>{uiText("Realizador independente · piloto")}</strong>
     <select className={css} aria-label={uiText("Nomear realizador")} value={selected} onChange={e=>setSelected(e.target.value)}>
       <option value="">{uiText("Escolher participante")}</option>
-      {[...room.remoteParticipants.values()].map(p=><option key={p.identity} value={p.identity}>{p.name||uiText("Participante")}</option>)}
+      {[...room.remoteParticipants.values()].filter(eligible).map(p=><option key={p.identity} value={p.identity}>{p.name||uiText("Participante")}</option>)}
     </select><button type="button" className={css} disabled={!selected} onClick={()=>void nominate()}>{uiText("Nomear realizador")}</button>
     {assigned&&<><span>{assigned}</span><button type="button" className={css} onClick={revoke}>{uiText("Revogar")}</button></>}
     <span role="status">{status}</span>
     {backstagePilot&&assigned&&!room.localParticipant.isScreenShareEnabled&&<BackstagePanel key={grant.current?.token} host lines={lines} cue={cue} send={sendBackstage}/>}
   </section>:null;
-  if(!lease)return null;
+  if(!lease)return <p>A aguardar nomeação pelo anfitrião.</p>;
   return <section className="flex w-full flex-wrap items-center gap-2">
     <strong>{uiText("Mesa de realização · piloto")}</strong>
     <div className="flex w-full gap-2">

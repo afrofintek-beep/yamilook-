@@ -57,7 +57,7 @@ Deno.serve(async req=>{
     const result=await client.from('studio_access').select('state,plan,expires_at').eq('user_id',user.id).maybeSingle();
     if(result.error)return reply(503,{error:'status'});
     const row=result.data;
-    const allowed=row?.state==='approved'&&['trial','courtesy'].includes(row.plan)&&Date.parse(row.expires_at)>Date.now();
+    const allowed=admin || row?.state==='approved'&&['trial','courtesy'].includes(row.plan)&&Date.parse(row.expires_at)>Date.now();
     return reply(200,{state:row?.state??'none',plan:row?.plan??null,expires_at:row?.expires_at??null,allowed,admin});
   } catch {return reply(503,{error:'unavailable'});}
 });

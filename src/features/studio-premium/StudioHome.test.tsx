@@ -27,7 +27,7 @@ describe('Studio portal — YAMILOOK design preserves authorization',()=>{
   it('shows the real MOKUBICO entry only with server authorization',()=>{
     mocks.status.allowed=true;mocks.status.data={state:'approved',admin:true,expires_at:'2099-01-01'};
     show();expect(screen.getByText('Módulos do estúdio')).toBeTruthy();
-    expect(screen.getByRole('link',{name:'Abrir sala de produção'}).getAttribute('href')).toBe('/mokubico');
+    expect(screen.getByRole('link',{name:'Abrir sala de produção'}).getAttribute('href')).toBe('/mokubico/sala');
     expect(screen.getByRole('link',{name:'Gerir autorizações'}).getAttribute('href')).toBe('/admin#studio');
   });
   it('does not expose studio actions when pilot is disabled',()=>{

@@ -1,4 +1,3 @@
-import { studioPilot, useStudioAccess } from '@/features/studio-premium/access';
 import { useEffect, useRef, useState } from 'react';
 import { StudioLiveRehearsal } from './StudioLiveRehearsal';
 import { RoomEvent, Track, TrackEvent, type Room } from 'livekit-client';
@@ -26,14 +25,9 @@ function sources(room: Room, includeScreen: boolean) {
   return map;
 }
 
-export function useDirector(room: Room | null, includeScreen: boolean, live = false) {
+export function useDirector(room: Room | null, includeScreen: boolean, live = false, studio = false) {
   const [settings, set] = useState<Settings>({portrait:true, shot:'gallery', focus:'', solo:false});
-  const [studioRequested, setStudio] = useState(false);
-  const entitlement=useStudioAccess(!!room);
-  const canStudio=!studioPilot||entitlement.allowed;
-  const studio=studioRequested&&canStudio;
-  useEffect(()=>{if(!canStudio)setStudio(false);},[canStudio]);
-  const mediaPilot=import.meta.env.VITE_STUDIO_MEDIA_PILOT==='true';
+  const mediaPilot=studio;
   const [scene,setScene]=useState<ProgramScene>('cameras');
   const [nextScene,setNextScene]=useState<ProgramScene>('cameras');
   const [asset,setAsset]=useState<VisualAsset|null>(null);
@@ -183,7 +177,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     }};
   }, [room, settings, tracks, pending, studio, programTitle, showNames, mediaPilot, scene, nextScene, asset]);
 
-  function controls(live: boolean) {
+  function controls(live: boolean, panel = 'Realização') {
     const options = [...tracks.values()];
     const draft = live && studio ? pending ?? settings : settings;
     const change = (next: Settings) => {
@@ -193,10 +187,7 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
     const css = 'min-h-10 max-w-full rounded-lg bg-background text-foreground p-1';
     const chosen = options.some(s => s.key === draft.focus);
     return <>
-      {!live && canStudio && <label className="flex items-center gap-1"><input type="checkbox" checked={studio}
-        onChange={e => { setStudio(e.target.checked); setPending(null); }}/>{uiText("Modo Estúdio")}</label>}
-      {!live && !canStudio && <span>{uiText("ONJANGO Studio · acesso Premium necessário")}</span>}
-      {!live && studio && <div className="flex w-full flex-wrap items-center justify-center gap-2">
+      {studio && panel === 'Grafismos' && <div className="flex w-full flex-wrap items-center justify-center gap-2">
         <label className="flex flex-wrap items-center gap-1">{uiText("Título do programa")}
           <input className={css} maxLength={80} value={programTitle} onChange={e => setProgramTitle(e.target.value)}/>
         </label>
@@ -230,10 +221,10 @@ export function useDirector(room: Room | null, includeScreen: boolean, live = fa
           {uiText("Só esta imagem")}</label>
         {draft.solo && <span>{uiText("O áudio de todos continua a ser gravado.")}</span>}
       </>}
-      {studio && mediaPilot && room && <StudioLibrary key={JSON.stringify([room.localParticipant.identity,room.name])}
+      {studio && mediaPilot && panel === 'Multimédia' && room && <StudioLibrary key={JSON.stringify([room.localParticipant.identity,room.name])}
         owner={room.localParticipant.identity} program={room.name} live={live} blocked={scene==='media'||loadingMedia}
         select={file=>{void loadMedia(file,true);}}/>}
-      {live && studio && mediaPilot && <section className="flex w-full flex-wrap gap-2 rounded border p-2">
+      {live && studio && mediaPilot && panel === 'Multimédia' && <section className="flex w-full flex-wrap gap-2 rounded border p-2">
         <strong>{uiText("Genéricos e conteúdos · piloto")}</strong>
         <select className={css} aria-label={uiText("Próxima cena")} value={nextScene} onChange={e=>setNextScene(e.target.value as ProgramScene)}>
           <option value="cameras">{uiText("Câmaras")}</option><option value="opening">{uiText("Genérico de abertura")}</option>
