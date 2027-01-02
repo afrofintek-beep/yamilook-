@@ -118,3 +118,12 @@
  .oj-stage[data-single=true] .oj-tile video{object-fit:contain}
  .oj-record-layout{max-height:30dvh;font-size:12px}
 }
+
+.oj-shot-options{display:flex;width:100%;gap:.45rem}
+.oj-shot-options button{flex:1;min-width:0;min-height:44px;border:1px solid #48484f;border-radius:9px;padding:.35rem;font-size:.9em}
+.oj-shot-options button[aria-pressed=true]{border-color:#f1c344;color:#f1c344}
+.oj-shot-icon{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:3px;height:28px;margin-bottom:4px}
+.oj-shot-icon i{background:#62626c;border-radius:3px}
+.oj-shot-speaker,.oj-shot-director{grid-template-columns:2fr 1fr 1fr}
+.oj-shot-speaker i:first-child,.oj-shot-director i:first-child{grid-row:span 2;background:#d9ac42}
+.oj-shot-director i:first-child{outline:1px solid #fff}
